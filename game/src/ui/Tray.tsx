@@ -211,7 +211,7 @@ export function Demo({ piece, rect, layout, to }: { piece: Piece; rect: Rect; la
   useEffect(() => {
     v.value = withDelay(
       700,
-      withRepeat(withSequence(withTiming(1, { duration: 950, easing: Easing.inOut(Easing.cubic) }), withDelay(500, withTiming(1.2, { duration: 220 })), withDelay(500, withTiming(0, { duration: 0 }))), -1),
+      withRepeat(withSequence(withTiming(1, { duration: 950, easing: Easing.inOut(Easing.cubic) }), withDelay(500, withTiming(1.2, { duration: 220 })), withTiming(0, { duration: 0 }), withDelay(1600, withTiming(0, { duration: 1 }))), -1),
     );
   }, [v]);
   const style = useAnimatedStyle(() => {
