@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { bottleneck, checkStep, isComplete, largest } from '../engine/check';
 import { listed } from '../engine/hand';
@@ -49,13 +49,15 @@ export function FitView() {
     setTyped({ w: true, d: true, h: true });
   };
 
+  // Typing stays quick: the answers follow a moment later.
+  const settled = useDeferredValue(draft);
   const { onWay, others, results } = useMemo(() => {
     const byId = new Map(places.map((p) => [p.id, p]));
     const on = way.flatMap((i) => byId.get(i) ?? []);
     const rest = places.filter((p) => !way.includes(p.id));
-    const res = new Map(places.filter(isComplete).map((p) => [p.id, checkStep(draft, p)]));
+    const res = new Map(places.filter(isComplete).map((p) => [p.id, checkStep(settled, p)]));
     return { onWay: on, others: rest, results: res };
-  }, [places, way, draft]);
+  }, [places, way, settled]);
   const wayResults = onWay.flatMap((p) => results.get(p.id) ?? []);
   const worst = bottleneck(wayResults);
 
@@ -91,7 +93,7 @@ export function FitView() {
       </View>
       {more && (
         <Appear>
-          <CarryFields kind={draft.kind} turn={draft.turn} onTurn={(turn) => set({ turn })} diag={draft.diag} onDiag={(diag) => set({ diag })} strip={draft.strip ?? {}} onStrip={(strip) => set({ strip })} />
+          <CarryFields kind={draft.kind} turn={draft.turn} onTurn={(turn) => set({ turn })} diag={draft.diag} sides={draft} onDiag={(diag) => set({ diag })} strip={draft.strip ?? {}} onStrip={(strip) => set({ strip })} />
         </Appear>
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>

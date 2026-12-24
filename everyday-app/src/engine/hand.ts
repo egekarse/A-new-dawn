@@ -77,8 +77,10 @@ export function unitFromTries(key: UnitKey, tries: number[], perTry = 1): Unit {
   return start(key, m, se, 'tries', tries, wander);
 }
 
+/** One stretch against a ruler: it wanders like any other placement. A step comes from ten in a row. */
 export function unitTyped(key: UnitKey, mm: number): Unit {
-  return start(key, mm, 0.015, 'typed');
+  const se = key === 'pace' ? 0.018 : Math.hypot(WANDER[key], key === 'thumb' ? 0.02 : 0.01);
+  return start(key, mm, se, 'typed');
 }
 
 /** Standard deviation of a total of `count` units, split into what repeats and what does not. */
@@ -101,8 +103,10 @@ export function measureWith(key: UnitKey, u: Unit, counts: number[]): Measure {
   // If the counts disagree by more than expected, believe the counts.
   const seen = n > 1 ? Math.sqrt(counts.reduce((a, x) => a + (x - c) ** 2, 0) / (n - 1)) * u.mm : 0;
   const r = Math.max(random, seen * 0.8) / Math.sqrt(n);
+  // A leftover part is rounded to the same quarter every time, so counting again does not average that away.
+  const same = n > 1 && c % 1 > 0.01 ? PART_SD * u.mm * Math.sqrt(1 - 1 / n) : 0;
   const mm = c * u.mm;
-  return { mm, err: roundUp(Z * Math.hypot(r, bias)), how: key, count: c };
+  return { mm, err: roundUp(Z * Math.hypot(r, bias, same)), how: key, count: c };
 }
 
 const roundUp = (x: number) => Math.max(1, Math.ceil(x));
@@ -116,6 +120,19 @@ export function learn(key: UnitKey, u: Unit, check: Check): Unit {
 }
 
 export function rebuild(key: UnitKey, u: Unit): Unit {
+  return { ...settle(key, { ...u, checks: sound(u) }), checks: u.checks };
+}
+
+/** With three checks or more, one that sits far from the rest is a miscount. Leave it out. */
+function sound(u: Unit): Check[] {
+  if (u.checks.length < 3) return u.checks;
+  const each = u.checks.map((c) => c.mm / c.count).sort((a, b) => a - b);
+  const mid = each[each.length >> 1]!;
+  const sd = (count: number) => spread({ ...u, mm: mid, wander: u.base.wander }, count).random / count;
+  return u.checks.filter((c) => Math.abs(c.mm / c.count - mid) <= 4 * sd(c.count));
+}
+
+function settle(key: UnitKey, u: Unit): Unit {
   const { base } = u;
   let mm = base.mm;
   let se = base.se;
@@ -141,6 +158,12 @@ export function rebuild(key: UnitKey, u: Unit): Unit {
   // Hands and steps drift a little from day to day, so never claim to know the unit perfectly.
   const floor = key === 'pace' ? 0.02 : 0.006;
   return { ...u, mm, se: Math.max(se, floor), wander };
+}
+
+/** Could a person's span, thumb or step be this long at all? If not, there is nothing to learn from it. */
+export function possible(key: UnitKey, check: Check): boolean {
+  const [lo, hi] = UNIT_LIMITS[key];
+  return check.mm / check.count >= lo && check.mm / check.count <= hi;
 }
 
 /** Is a check so far off that it was more likely a slip than a hand that changed? */

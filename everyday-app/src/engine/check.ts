@@ -1,6 +1,6 @@
-import type { Field, Item, PartResult, Place, Status, StepResult, Turn } from './types';
+import type { Field, Item, Measure, PartResult, Place, Status, StepResult, Turn } from './types';
 import { PLACE_FIELDS } from './types';
-import { cornerFit, flightFit, insideFit, squareFit, throughFit, type Fit, type V3 } from './solve';
+import { cornerFit, diagBelongs, flightFit, insideFit, squareFit, throughFit, type Fit, type V3 } from './solve';
 
 /** Spare room under which a pass counts as tight. Fingers need some too. */
 export const TIGHT = 20;
@@ -44,7 +44,7 @@ const plainItem = (i: Pick<Item, 'w' | 'd' | 'h' | 'diag'>): Plain => ({
   w: i.w.mm,
   d: i.d.mm,
   h: i.h.mm,
-  diag: i.diag?.mm,
+  diag: i.diag && diagBelongs(i.diag.mm, i.d.mm, i.h.mm) ? i.diag.mm : undefined,
 });
 
 const plainPlace = (p: Place): PlainPlace =>
@@ -84,7 +84,7 @@ export function checkStep(item: Item, place: Place): StepResult {
   };
   for (const f of ['w', 'd', 'h', 'diag'] as const) {
     const m = item[f];
-    if (!m || !m.err) continue;
+    if (!m || !m.err || i0[f] === undefined) continue;
     nudge(
       'item',
       f,
@@ -105,11 +105,31 @@ export function checkStep(item: Item, place: Place): StepResult {
     );
   }
 
+  // When two ways of turning it are equally good, one wrong number just switches to the other way and
+  // seems harmless. So also move pairs of sides together, each by its share.
+  const low1 = nominal.map((n, k) => n.margin - Math.sqrt(down[k]!));
+  const high1 = nominal.map((n, k) => n.margin + Math.sqrt(up[k]!));
+  const both = (fits: PartFit[]) =>
+    fits.forEach((q, k) => {
+      low1[k] = Math.min(low1[k]!, q.margin);
+      high1[k] = Math.max(high1[k]!, q.margin);
+    });
+  const at = (m: Measure, sign: number) => Math.max(1, m.mm + (sign * m.err) / Math.SQRT2);
+  const pairs = <K extends string>(keys: readonly K[]) => keys.flatMap((a, k) => keys.slice(k + 1).map((b) => [a, b] as const));
+  for (const [a, b] of pairs(['w', 'd', 'h'] as const))
+    if (item[a].err && item[b].err)
+      for (const s of [1, -1]) both(solve(place, p0, { ...i0, [a]: at(item[a], s), [b]: at(item[b], s) }, item.turn));
+  for (const [a, b] of pairs(PLACE_FIELDS[place.kind] as readonly Field[])) {
+    const [ma, mb] = [place.m[a], place.m[b]];
+    if (a.length !== b.length) continue; // a door side and an inside side never trade places
+    if (ma?.err && mb?.err) for (const s of [1, -1]) both(solve(place, { ...p0, [a]: at(ma, s), [b]: at(mb, s) }, i0, item.turn));
+  }
+
   const parts: PartResult[] = nominal.map((n, k) => ({
     part: n.part,
     margin: n.margin,
-    low: n.margin - Math.sqrt(down[k]!),
-    high: n.margin + Math.sqrt(up[k]!),
+    low: low1[k]!,
+    high: high1[k]!,
     pose: n.pose,
   }));
   const deciding = parts.reduce((b, p, k) => (p.margin < parts[b]!.margin ? k : b), 0);

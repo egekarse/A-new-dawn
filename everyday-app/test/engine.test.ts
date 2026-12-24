@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cornerPasses, cornerReach, crossFit, insideFit, squareFit, throughFit } from '../src/engine/solve';
+import { cornerPasses, flightFit, cornerReach, crossFit, insideFit, diagBelongs, squareFit, throughFit } from '../src/engine/solve';
 import { bottleneck, checkStep, largest, nearestFix, stripped } from '../src/engine/check';
-import { handFromHeight, learn, looksWrong, measureWith, tape, unitFromTries } from '../src/engine/hand';
+import { handFromHeight, learn, looksWrong, measureWith, possible, tape, unitFromTries } from '../src/engine/hand';
 import type { Item, Place } from '../src/engine/types';
 
 const item = (w: number, d: number, h: number, o: Partial<Item> = {}): Item => ({
@@ -56,6 +56,13 @@ describe('closed spaces', () => {
     expect(crossFit([1735, 10, 10], c)!.margin).toBeLessThan(0);
     expect(insideFit([1700, 10, 10], c, 'any').pose.move).toBe('cross');
   });
+  it('finds the same room in a corner-to-corner pose as its drawing shows', () => {
+    const c: [number, number, number] = [900, 1400, 1100];
+    for (const d of [[1500, 200, 90], [300, 1600, 250], [120, 700, 1650]] as [number, number, number][]) {
+      const f = crossFit(d, c)!;
+      expect(Math.min(...f.pose.ext.map((e, k) => c[k]! - e))).toBeCloseTo(f.margin, 3);
+    }
+  });
   it('reports the outer size of every pose correctly', () => {
     const f = squareFit([700, 900, 400], [450, 950, 750], 'any')!;
     expect(f.pose.ext).toEqual([400, 900, 700]);
@@ -109,6 +116,45 @@ describe('verdicts', () => {
   it('takes the legs off', () => {
     expect(stripped(item(100, 100, 100, { strip: { h: 40 } }))!.h.mm).toBe(60);
     expect(stripped(item(100, 100, 100))).toBeNull();
+  });
+});
+
+describe('cases an independent check found', () => {
+  const rough = (mm: number, err: number) => ({ mm, err, how: 'guess' as const });
+  it('leans a fridge back to get it up the stairs', () => {
+    const f = flightFit([600, 1850, 650], 900, 2000, 'tilt');
+    expect(f.margin).toBeCloseTo(300, 0);
+    expect(f.pose).toMatchObject({ move: 'tilt', angle: 45 });
+    expect(flightFit([600, 1850, 650], 900, 2000, 'upright').margin).toBeLessThan(0);
+  });
+  it('tips a tall fridge forwards through a low door', () => {
+    expect(throughFit([600, 2050, 650], 800, 2000, 'tilt').margin).toBeGreaterThan(80);
+  });
+  it('is not fooled when either way round is equally good', () => {
+    const near = item(780, 780, 850, { turn: 'upright', w: rough(780, 156), d: rough(780, 156) });
+    expect(checkStep(near, place('opening', { w: 800, h: 2000 })).status).toBe('unsure');
+    const tight = item(800, 1500, 2000, { turn: 'upright' });
+    const door = place('opening', { w: 795, h: 1995 });
+    door.m = { w: rough(795, 40), h: rough(1995, 60) };
+    expect(checkStep(tight, door).status).toBe('unsure');
+  });
+  it('leaves out a sofa diagonal that cannot be true', () => {
+    expect(diagBelongs(740, 950, 850)).toBe(true);
+    expect(diagBelongs(74, 950, 850)).toBe(false);
+    expect(checkStep(item(2200, 950, 850, { diag: tape(74) }), place('opening', { w: 150, h: 2030 })).status).toBe('no');
+    expect(checkStep(item(2200, 3000, 850, { diag: tape(740) }), place('opening', { w: 800, h: 2300 })).status).toBe('no');
+  });
+  it('gets over one miscounted tape check', () => {
+    let u = learn('span', handFromHeight(1750).span, { count: 4, mm: 630, at: 0 });
+    expect(u.mm).toBeLessThan(180);
+    for (const mm of [840, 1050]) u = learn('span', u, { count: Math.round(mm / 210), mm, at: 0 });
+    expect(Math.abs(u.mm - 210)).toBeLessThan(6);
+    expect(u.checks).toHaveLength(3);
+  });
+  it('will not learn an impossible hand', () => {
+    expect(possible('thumb', { count: 10, mm: 21, at: 0 })).toBe(false);
+    expect(possible('span', { count: 5, mm: 102500, at: 0 })).toBe(false);
+    expect(possible('span', { count: 5, mm: 1025, at: 0 })).toBe(true);
   });
 });
 
@@ -167,6 +213,6 @@ describe('measuring by hand', () => {
 
   it('narrows when you count again', () => {
     const u = unitFromTries('span', [200, 203, 198]);
-    expect(measureWith('span', u, [4.5, 4.5, 4.75]).err).toBeLessThan(measureWith('span', u, [4.5]).err);
+    expect(measureWith('span', u, [6, 6, 6]).err).toBeLessThan(measureWith('span', u, [6]).err);
   });
 });

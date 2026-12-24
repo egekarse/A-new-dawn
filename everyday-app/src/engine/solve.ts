@@ -134,10 +134,17 @@ export function tiltFit(d: V3, c: V3, turn: Turn, axes: (0 | 1 | 2)[], move: Mov
   for (const s of SQUARE) {
     if (!s.upright && turn !== 'any') continue;
     const P = permMatrix(s.perm);
+    const e = extents(P, d);
     for (const axis of axes) {
       if (axis !== 1 && turn === 'upright') continue;
       const max = axis !== 1 && turn === 'tilt' ? MAX_TILT : 90;
-      const [ang, m] = search((x) => slack(extents(mul(rot(axis, x), P), d), c), 0, max, 30);
+      const [i, j] = axis === 0 ? [1, 2] : axis === 1 ? [0, 2] : [0, 1];
+      // Turning a square box by up to 90° mixes only the two sizes across the axis.
+      const [ang, m] = search((x) => {
+        const k = Math.cos(x * RAD);
+        const n = Math.sin(x * RAD);
+        return Math.min(c[axis] - e[axis], c[i]! - (k * e[i]! + n * e[j]!), c[j]! - (n * e[i]! + k * e[j]!));
+      }, 0, max, 30);
       if (ang > 1 && ang < 89 && (!best || m > best.margin + 0.5)) {
         const R = mul(rot(axis, ang), P);
         best = { margin: m, pose: pose(move, R, Math.min(ang, 90 - ang), d) };
@@ -150,7 +157,18 @@ export function tiltFit(d: V3, c: V3, turn: Turn, axes: (0 | 1 | 2)[], move: Mov
 /** Corner to corner: any rotation at all. Only for things that may lie any way. */
 export function crossFit(d: V3, c: V3): Fit | null {
   const at = (x: number, y: number, z: number) => mul(rot(1, y), mul(rot(0, x), rot(2, z)));
-  const f = (x: number, y: number, z: number) => slack(extents(at(x, y, z), d), c);
+  const [w, h, l] = d;
+  // The outer size of at(x, y, z), written out: this runs thousands of times for each answer.
+  const f = (x: number, y: number, z: number) => {
+    const cx = Math.cos(x * RAD), sx = Math.sin(x * RAD);
+    const cy = Math.cos(y * RAD), sy = Math.sin(y * RAD);
+    const cz = Math.cos(z * RAD), sz = Math.sin(z * RAD);
+    return Math.min(
+      c[0] - Math.abs(cy * cz + sy * sx * sz) * w - Math.abs(-cy * sz + sy * sx * cz) * h - Math.abs(sy * cx) * l,
+      c[1] - Math.abs(cx * sz) * w - Math.abs(cx * cz) * h - Math.abs(sx) * l,
+      c[2] - Math.abs(-sy * cz + cy * sx * sz) * w - Math.abs(sy * sz + cy * sx * cz) * h - Math.abs(cy * cx) * l,
+    );
+  };
   let b: V3 = [0, 0, 0];
   let bv = -Infinity;
   for (let x = 0; x < 180; x += 12)
@@ -189,12 +207,20 @@ export function insideFit(d: V3, c: V3, turn: Turn): Fit {
   let best = sq;
   const t = tiltFit(d, c, turn, [0, 1, 2], 'lean');
   if (t && (!best || t.margin > best.margin)) best = t;
-  if (best && best.margin < 0 && turn === 'any') {
+  // A box inside a box never has the larger sum of sides, nor the larger smallest side.
+  const sum = (v: V3) => v[0] + v[1] + v[2];
+  if (best && best.margin < 0 && turn === 'any' && sum(d) <= sum(c) && Math.min(...d) <= Math.min(...c)) {
     const x = crossFit(d, c);
     if (x && x.margin > best.margin + 2) best = x;
   }
   return best!;
 }
+
+/** A sofa cannot be narrower than the triangle its depth and height make. */
+const leastDiag = (d: number, h: number) => (d * h) / Math.hypot(d, h);
+
+/** Can this listed diagonal belong to this depth and height? A stale or mistyped one is left out. */
+export const diagBelongs = (diag: number, d: number, h: number) => diag >= leastDiag(d, h) * 0.97;
 
 /** Carry a box through a flat opening w × h, moving along z. */
 export function throughFit(d: V3, w: number, h: number, turn: Turn, diag?: number): Fit {
@@ -202,12 +228,12 @@ export function throughFit(d: V3, w: number, h: number, turn: Turn, diag?: numbe
   const sq = squareFit(d, c, turn)!;
   if (sq.margin >= COMFORT) return sq;
   let best = sq;
-  if (diag !== undefined && turn !== 'upright') {
+  if (diag !== undefined && turn === 'any') {
     // Sofa profile: its narrowest breadth is the listed diagonal depth, not depth or height.
     const [L, H, D] = d;
-    const tall = Math.min(Math.hypot(D, H), D + H);
-    const flat = Math.min(w - diag, h - tall);
-    const onEnd = turn === 'any' ? Math.min(w - diag, h - L) : -Infinity;
+    const breadth = Math.max(diag, leastDiag(D, H));
+    const flat = Math.min(w - breadth, h - Math.hypot(D, H));
+    const onEnd = Math.min(w - breadth, h - L);
     const m = Math.max(flat, onEnd);
     if (m > best.margin + 5) {
       const lean = Math.atan2(D, H) / RAD;
@@ -218,7 +244,8 @@ export function throughFit(d: V3, w: number, h: number, turn: Turn, diag?: numbe
     }
   }
   if (best.margin < 0) {
-    const t = tiltFit(d, c, turn, [2], 'tilt');
+    // Something that may lie down gains nothing by tipping forwards; something that may not, does.
+    const t = tiltFit(d, c, turn, turn === 'tilt' ? [0, 2] : [2], 'tilt');
     if (t && t.margin > best.margin + 2) best = t;
   }
   return best;
@@ -295,6 +322,7 @@ export function cornerFit(d: V3, a: number, b: number, h: number, turn: Turn): F
 /** Usual pitch of a house stair, as rise over run, and its cosine. */
 const PITCH = 0.75;
 const PITCH_COS = 0.8;
+const PITCH_DEG = Math.atan(PITCH) / RAD;
 
 /** Carry a box up a straight flight w wide with h of headroom above the steps. */
 export function flightFit(d: V3, w: number, h: number, turn: Turn): Fit {
@@ -306,8 +334,13 @@ export function flightFit(d: V3, w: number, h: number, turn: Turn): Fit {
     // Kept level, the steps rise under its length. Tipped to the slope, it only needs the square headroom.
     const level = h - (e[1] + e[2] * PITCH);
     const sloped = turn === 'upright' ? -Infinity : h * PITCH_COS - e[1];
-    const m = Math.min(w - e[0], Math.max(level, sloped));
-    const fit = { margin: m, pose: pose(squareMove(s.perm, d, true), R, 0, d) };
+    // Leaned back on a trolley, a tall thing lies almost along the slope.
+    const k = (MAX_TILT + PITCH_DEG) * RAD;
+    const leaned = turn === 'upright' ? -Infinity : h * PITCH_COS - (e[2] * Math.sin(k) + e[1] * Math.cos(k));
+    const room = Math.max(level, sloped, leaned);
+    const m = Math.min(w - e[0], room);
+    const ang = level >= 0 || level === room ? 0 : sloped === room ? -Math.round(PITCH_DEG) : MAX_TILT;
+    const fit = { margin: m, pose: ang ? pose('tilt', mul(rot(0, ang), R), Math.abs(ang), d) : pose(squareMove(s.perm, d, true), R, 0, d) };
     if (m >= COMFORT) return fit;
     if (!best || m > best.margin + 1) best = fit;
   }

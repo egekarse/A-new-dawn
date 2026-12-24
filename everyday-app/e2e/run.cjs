@@ -41,7 +41,7 @@ test('first run, counting, undo, averaging and learning from a tape', {}, async 
   await btn('Count again').click();
   for (let i = 0; i < 4; i++) await id('hop-field').click();
   ok(await p.getByText('Average of 2 counts').isVisible(), 'shows the average');
-  await btn('Check with a tape').click(); await settle();
+  await btn('Use a tape').click(); await settle();
   await id('tape-input').fill('30'); await id('tape-save').click();
   ok(await p.getByText('That is a long way off').isVisible(), 'warns about a slip');
   eq((await saved()).hand.span.checks.length, 0, 'a slip is not learned');
@@ -216,11 +216,11 @@ for (const [w, h] of SIZES)
       await check('hello'); await id('start-go').click(); await check('height');
       await id('height').fill('175'); await id('height-next').click(); await check('guess'); await id('start-skip').click(); await check('measure');
       for (let i = 0; i < 4; i++) await id('hop-field').click(); await id('part-0.5').click(); await check('count');
-      await btn(tr ? 'Metreyle bak' : 'Check with a tape').click(); await check('tape'); await p.keyboard.press('Escape'); await settle();
+      await btn(tr ? 'Metreyle bak' : 'Use a tape').click(); await check('tape'); await p.keyboard.press('Escape'); await settle();
       await id('measure-save').click(); await check('save'); await p.keyboard.press('Escape'); await settle();
       await p.getByRole('radio', { name: tr ? 'Ekran' : 'Screen' }).click(); await check('ruler');
       await id('tab-fit').click(); await check('fit empty'); await id('example').click(); await check('fit');
-      await btn(tr ? 'Biraz daha bilgi' : 'More about it').click(); await check('fit more');
+      await btn(tr ? 'Ayrıntılar' : 'Details').click(); await check('fit more');
       for (const n of tr ? ['Dış kapı', 'Asansör', 'Koridor köşesi', 'Bagaj'] : ['Front door', 'Lift', 'Hallway corner', 'Car boot']) {
         await p.getByRole('button', { name: new RegExp(`^${n}:`) }).click(); await check(n); await p.keyboard.press('Escape'); await settle();
       }

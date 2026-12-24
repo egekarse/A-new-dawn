@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { countText } from '../engine/format';
-import { CARD_LONG, learn, looksWrong, measureWith, measureWithFixed, PAPERS, tape, type UnitKey } from '../engine/hand';
+import { CARD_LONG, learn, looksWrong, possible, measureWith, measureWithFixed, PAPERS, tape, type UnitKey } from '../engine/hand';
 import type { Measure } from '../engine/types';
 import { getState, update, useStore } from '../store';
 import { Hops, UnitMark, type HopKind } from '../draw/Hops';
@@ -261,7 +261,12 @@ function TapePage({ unit, count, expect, onTape }: { unit: UnitKey; count: numbe
     const hand = getState().hand;
     if (!mm || !hand) return;
     const check = { count, mm, at: Date.now() };
-    if (!odd && looksWrong(hand[unit], check)) return setOdd(true);
+    if (!odd && (looksWrong(hand[unit], check) || !possible(unit, check))) return setOdd(true);
+    if (!possible(unit, check)) {
+      onTape(tape(mm)); // the tape may well be right, the count cannot be
+      close();
+      return;
+    }
     const next = learn(unit, hand[unit], check);
     const diff = next.mm - hand[unit].mm;
     update(() => ({ hand: { ...hand, [unit]: next } }));

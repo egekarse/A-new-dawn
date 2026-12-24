@@ -34,7 +34,7 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
     const all = (PLACE_FIELDS[p.kind] as readonly Field[]).filter((k) => p.m[k] || !(p.kind === 'stairs' && k === 'l'));
     const text = (ks: Field[]) => `${ks.map((k) => (p.m[k] ? f.num(p.m[k]!.mm) : '?')).join(' × ')} ${f.sym}`;
     const door = all.filter((k) => k === 'dw' || k === 'dh');
-    return door.length ? t.book.doorInside(text(door), text(all.filter((k) => k !== 'dw' && k !== 'dh'))) : text(all);
+    return door.length ? t.book[p.kind === 'boot' ? 'mouthInside' : 'doorInside'](text(door), text(all.filter((k) => k !== 'dw' && k !== 'dh'))) : text(all);
   };
   const move = (id: string, by: -1 | 1) =>
     update((s) => {

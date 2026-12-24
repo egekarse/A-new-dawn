@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { diagBelongs } from '../engine/solve';
 import type { Item, ItemKind, Measure } from '../engine/types';
 import { newId, TYPICAL } from '../store/model';
 import { update } from '../store';
@@ -54,18 +55,19 @@ export function ThingPage({ item, seed }: { item?: Item; seed?: Sides }) {
       {(['w', 'd', 'h'] as const).map((k) => (
         <MeasureField key={k} preset="listed" label={t.fit.size[k]} target={name.trim() || t.fit.kinds[kind]} value={m[k]} onChange={touch((v) => setM((o) => ({ ...o, [k]: v })))} />
       ))}
-      <CarryFields kind={kind} turn={turn} onTurn={touch(setTurn)} diag={diag} onDiag={touch(setDiag)} strip={strip} onStrip={touch(setStrip)} />
+      <CarryFields kind={kind} turn={turn} onTurn={touch(setTurn)} diag={diag} sides={m} onDiag={touch(setDiag)} strip={strip} onStrip={touch(setStrip)} />
     </Page>
   );
 }
 
 /** How it may be carried and what comes off. Shared with the fit screen. */
-export function CarryFields({ kind, turn, onTurn, diag, onDiag, strip, onStrip }: {
-  kind: ItemKind; turn: Item['turn']; onTurn: (t: Item['turn']) => void; diag?: Measure; onDiag: (m: Measure | undefined) => void;
+export function CarryFields({ kind, turn, onTurn, diag, onDiag, sides, strip, onStrip }: {
+  kind: ItemKind; turn: Item['turn']; onTurn: (t: Item['turn']) => void; diag?: Measure; onDiag: (m: Measure | undefined) => void; sides: Sides;
   strip: NonNullable<Item['strip']>; onStrip: (s: NonNullable<Item['strip']>) => void;
 }) {
   const c = useTheme();
   const { t } = useEnv();
+  const odd = !!(diag && sides.d && sides.h) && !diagBelongs(diag.mm, sides.d.mm, sides.h.mm);
   return (
     <View style={{ gap: 20 }}>
       <View style={{ gap: 8 }}>
@@ -75,7 +77,7 @@ export function CarryFields({ kind, turn, onTurn, diag, onDiag, strip, onStrip }
       {kind === 'sofa' && (
         <View style={{ gap: 6 }}>
           <LengthField label={t.fit.diag} mm={diag?.mm ?? null} onChange={(mm) => onDiag(mm ? { mm, err: 5, how: 'listed' } : undefined)} />
-          <T kind="small" color={c.soft}>{t.fit.diagHint}</T>
+          {odd ? <T kind="small" color={c.warn} accessibilityLiveRegion="polite">{t.fit.diagOdd}</T> : <T kind="small" color={c.soft}>{t.fit.diagHint}</T>}
         </View>
       )}
       <View style={{ gap: 8 }}>
