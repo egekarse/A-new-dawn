@@ -26,6 +26,37 @@ def shot(name):
     print('shot ', name, flush=True)
 
 
+def box(n):
+    return tuple(map(int, re.findall(r'-?\d+', n.get('bounds'))))
+
+
+def texts(node, out):
+    if node.get('text') and node.get('package') == APP:
+        out.append((node.get('text'), box(node)))
+    for c in node:
+        texts(c, out)
+    return out
+
+
+problems = []
+
+
+def tidy(name):
+    """No two pieces of text on top of each other, and none off the sides of the screen."""
+    shot(name)
+    got = [t for n in nodes()[:1] for t in texts(n, [])]
+    if not got:
+        problems.append(f'{name}: no text on the screen')
+    wide = max((b[2] for n in nodes() for b in [box(n)]), default=0)
+    for i, (a, p) in enumerate(got):
+        if p[0] < 0 or p[2] > wide:
+            problems.append(f'{name}: "{a}" runs off the screen {p}')
+        for b, q in got[i + 1:]:
+            w, h = min(p[2], q[2]) - max(p[0], q[0]), min(p[3], q[3]) - max(p[1], q[1])
+            if w > 4 and h > 4:
+                problems.append(f'{name}: "{a}" {p} overlaps "{b}" {q}')
+
+
 def nodes():
     for _ in range(6):
         adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml', check=False)
@@ -40,7 +71,16 @@ def nodes():
 def find(what, tries=12):
     """A node by test id, or by its label or text."""
     for _ in range(tries):
-        for n in reversed(nodes()):
+        seen = nodes()
+        # A slow emulator's own launcher can stop responding and cover the app. If it is Karış itself, that is a failure.
+        for n in seen:
+            if n.get('resource-id') == 'android:id/alertTitle' and 'responding' in n.get('text'):
+                if 'Karış' in n.get('text'):
+                    sys.exit(n.get('text'))
+                print('note ', n.get('text'), flush=True)
+                x0, y0, x1, y1 = next(box(b) for b in seen if b.get('resource-id') == 'android:id/aerr_wait')
+                adb('shell', 'input', 'tap', str((x0 + x1) // 2), str((y0 + y1) // 2))
+        for n in reversed(seen):
             label = n.get('content-desc') or n.get('text') or ''
             if n.get('resource-id') == what or label == what or label.startswith(what + ':'):
                 x0, y0, x1, y1 = map(int, re.findall(r'\d+', n.get('bounds')))
@@ -79,35 +119,35 @@ def launch():
 adb('install', '-r', sys.argv[1])
 adb('logcat', '-c')
 launch()
-shot('01-start')
+tidy('01-start')
 tap('start-go')
 tap('height')
 adb('shell', 'input', 'text', '178')
-shot('02-height')
+tidy('02-height')
 tap('height-next')
-shot('03-guess')
+tidy('03-guess')
 tap('start-skip')
 tap('hop-field', 4)
 tap('part-0.5')
-shot('04-measured')
+tidy('04-measured')
 tap('measure-save')
-shot('05-save')
+tidy('05-save')
 adb('shell', 'input', 'keyevent', 'BACK')
 time.sleep(1)
 alive()
 tap('tab-fit')
 tap('example')
 time.sleep(1)
-shot('06-fit')
+tidy('06-fit')
 adb('shell', 'input', 'swipe', '500', '1500', '500', '700', '300')
 time.sleep(1)
 tap('Front door')
 time.sleep(3)
-shot('07-door')
+tidy('07-door')
 adb('shell', 'input', 'keyevent', 'BACK')
 time.sleep(1)
 tap('tab-book')
-shot('08-notebook')
+tidy('08-notebook')
 
 # Closing it for good and opening it again keeps everything.
 adb('shell', 'am', 'force-stop', APP)
@@ -119,11 +159,11 @@ print('ok    kept after a restart')
 # The keyboard must not cover the field being typed in, and back closes one thing at a time.
 tap('add-place')
 time.sleep(1)
-shot('08-add-place')
+tidy('08-add-place')
 tap('Opening height, cm')
 adb('shell', 'input', 'text', '203')
 time.sleep(1)
-shot('08-keyboard')
+tidy('08-keyboard')
 adb('shell', 'input', 'keyevent', 'BACK')
 adb('shell', 'input', 'keyevent', 'BACK')
 time.sleep(1)
@@ -134,7 +174,7 @@ find('hop-field')
 print('ok    back closes one thing at a time')
 tap('Screen')
 time.sleep(1)
-shot('08-ruler')
+tidy('08-ruler')
 tap('tab-book')
 
 # A foldable opened while the app is running, then closed again.
@@ -144,7 +184,7 @@ for name, wh in (('unfolded', '1768x2208'), ('unfolded-sideways', '2208x1768'), 
     time.sleep(3)
     for tab in ('measure', 'fit', 'book'):
         tap(f'tab-{tab}')
-        shot(f'09-{name}-{tab}')
+        tidy(f'09-{name}-{tab}')
 adb('shell', 'wm', 'size', 'reset')
 
 # The largest text the phone offers.
@@ -152,7 +192,10 @@ adb('shell', 'settings', 'put', 'system', 'font_scale', '1.6')
 time.sleep(3)
 for tab in ('measure', 'fit', 'book'):
     tap(f'tab-{tab}')
-    shot(f'10-large-text-{tab}')
+    tidy(f'10-large-text-{tab}')
 adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 alive()
+print('\n'.join(problems))
+if problems:
+    sys.exit(f'{len(problems)} layout problems')
 print('all passed')
