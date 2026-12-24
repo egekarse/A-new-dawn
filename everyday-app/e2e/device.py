@@ -187,6 +187,26 @@ for name, wh in (('unfolded', '1768x2208'), ('unfolded-sideways', '2208x1768'), 
         tidy(f'09-{name}-{tab}')
 adb('shell', 'wm', 'size', 'reset')
 
+# Opening it can change the density too. A half-filled form must still be there.
+density = re.findall(r'Physical density: (\d+)', adb('shell', 'wm', 'density'))[0]
+tap('tab-fit')
+tap('add-place')
+tap('Opening height, cm')
+adb('shell', 'input', 'text', '197')
+adb('shell', 'input', 'keyevent', 'BACK')
+adb('shell', 'wm', 'size', '1768x2208')
+adb('shell', 'wm', 'density', '380' if density != '380' else '400')
+time.sleep(4)
+tidy('09-unfolded-form')
+if not any('197' in (n.get('text') or '') for n in nodes()):
+    problems.append('unfolding lost a half-filled form')
+adb('shell', 'wm', 'size', 'reset')
+adb('shell', 'wm', 'density', 'reset')
+time.sleep(3)
+adb('shell', 'input', 'keyevent', 'BACK')
+time.sleep(1)
+tap("Don't save")
+
 # The largest text the phone offers.
 adb('shell', 'settings', 'put', 'system', 'font_scale', '1.6')
 time.sleep(3)
