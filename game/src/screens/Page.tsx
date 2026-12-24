@@ -1,0 +1,26 @@
+import type { ReactNode } from 'react';
+import { ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useStrings } from '../i18n';
+import { IconBtn } from '../ui/controls';
+import { Txt } from '../ui/text';
+import type { Go } from './nav';
+
+/** A scrolling page with a title and a way back. */
+export function Page({ title, go, children, max = 560, offset }: { title: string; go: Go; children: ReactNode; max?: number; offset?: number }) {
+  const s = useStrings();
+  const i = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, paddingTop: i.top + 10, paddingLeft: i.left, paddingRight: i.right }}>
+      <View style={{ paddingHorizontal: 16, width: '100%', maxWidth: max + 32, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 10 }}>
+        <IconBtn name="back" label={s.back} onPress={() => go({ name: 'home' })} />
+        <Txt kind="title" accessibilityRole="header">
+          {title}
+        </Txt>
+      </View>
+      <ScrollView contentOffset={offset ? { x: 0, y: offset } : undefined} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: i.bottom + 40, width: '100%', maxWidth: max + 32, alignSelf: 'center' }}>
+        {children}
+      </ScrollView>
+    </View>
+  );
+}

@@ -1,0 +1,270 @@
+import { memo, useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
+import Animated, {
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
+import { scheduleOnRN } from 'react-native-worklets';
+import { blobsOf, points, STONE, type Game, type Pair, type Preview } from '../engine/game';
+import { shapeKey } from '../engine/shape';
+import { Blob, bounds, PAD, type Look } from './Blob';
+import { useCalm } from './motion';
+import { outline } from './outline';
+import { Txt } from './text';
+import { edgeOf, paperFor, useTheme } from './theme';
+
+export type Fx =
+  | { id: number; kind: 'fade'; parts: { cells: number[]; size: number }[] }
+  | { id: number; kind: 'pair'; pair: Pair; delay: number; label: string };
+
+/** Length of the pair animation, and the moment the twins meet. */
+export const PAIR_MS = 860;
+export const MEET_MS = 480;
+
+const place = (cells: readonly (readonly [number, number])[], u: number) => {
+  const b = bounds(cells);
+  return { position: 'absolute' as const, left: (b.x - PAD) * u, top: (b.y - PAD) * u };
+};
+
+const Wells = memo(function Wells({ g, u }: { g: Pick<Game, 'w' | 'h' | 'cells'>; u: number }) {
+  const t = useTheme();
+  let wells = '';
+  const stones: [number, number][] = [];
+  g.cells.forEach((c, i) => {
+    const p: [number, number] = [i % g.w, Math.floor(i / g.w)];
+    if (c === STONE) stones.push(p);
+    else wells += outline([p], u, u * 0.045, u * 0.24, 0);
+  });
+  // Stones look hard: square corners, no paper.
+  const stone = stones.map((p) => outline([p], u, u * 0.09, u * 0.08, 0)).join('');
+  return (
+    <Svg width={g.w * u} height={g.h * u + 4} style={StyleSheet.absoluteFill}>
+      <Path d={wells} fill={t.well} />
+      {stone !== '' && <Path d={stone} fill={t.stoneEdge} transform={`translate(0 ${u * 0.06})`} />}
+      {stone !== '' && <Path d={stone} fill={t.stone} />}
+    </Svg>
+  );
+});
+
+function Paper({ g, u, cells, look, color, number }: { g: Game; u: number; cells: number[]; look: Look; color: string; number?: number }) {
+  const t = useTheme();
+  const pts = points(g, cells);
+  const first = pts[0]!;
+  const b = bounds(pts);
+  return (
+    <View style={place(pts, u)} pointerEvents="none">
+      <Blob cells={pts} u={u} color={color} look={look} />
+      {number !== undefined && (
+        <Txt
+          kind="button"
+          color={look === 'used' ? color : t.onPaper}
+          center
+          style={{ position: 'absolute', left: (first[0] - b.x + PAD) * u, top: (first[1] - b.y + PAD) * u + u / 2 - 12, width: u, fontSize: Math.min(18, u * 0.4) }}
+        >
+          {number}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
+function Fade({ g, u, parts }: { g: Game; u: number; parts: { cells: number[]; size: number }[] }) {
+  const t = useTheme();
+  const v = useSharedValue(1);
+  useEffect(() => {
+    v.value = withTiming(0, { duration: 200 });
+  }, [v]);
+  const style = useAnimatedStyle(() => ({ opacity: v.value }));
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
+      {parts.map((p) => (
+        <Paper key={p.cells[0]} g={g} u={u} cells={p.cells} look="paper" color={paperFor(t, p.size)} />
+      ))}
+    </Animated.View>
+  );
+}
+
+/** Offcuts that fall away when two twins meet. */
+const SCRAPS = Array.from({ length: 9 }, (_, i) => {
+  const a = (i / 9) * Math.PI * 2 + (i % 2) * 0.3;
+  return { x: Math.cos(a), y: Math.sin(a), far: 1.1 + (i % 3) * 0.45, spin: i % 2 ? 200 : -160 };
+});
+
+function Scrap({ v, s, u, color }: { v: SharedValue<number>; s: (typeof SCRAPS)[number]; u: number; color: string }) {
+  const style = useAnimatedStyle(() => {
+    const k = interpolate(v.value, [MEET_MS, PAIR_MS], [0, 1], 'clamp');
+    const out = 1 - (1 - k) * (1 - k);
+    return {
+      opacity: k <= 0 ? 0 : 1 - k * k,
+      transform: [{ translateX: s.x * s.far * u * out }, { translateY: s.y * s.far * u * out + k * k * u * 0.5 }, { rotate: `${s.spin * k}deg` }, { scale: 1 - k * 0.5 }],
+    };
+  });
+  const z = u * 0.2;
+  return (
+    <Animated.View style={[{ position: 'absolute', left: -z / 2, top: -z / 2 }, style]}>
+      <Svg width={z} height={z}>
+        <Path d={`M0 ${z}L${z} ${z * 0.7}L${z * 0.4} 0Z`} fill={color} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/** The new shape turns, lands on its twin and both are gone. Shows why the two are the same. */
+function PairFx({ g, u, pair, delay, label }: { g: Game; u: number; pair: Pair; delay: number; label: string }) {
+  const t = useTheme();
+  const calm = useCalm();
+  const color = paperFor(t, pair.size);
+  const a = points(g, pair.a);
+  const b = points(g, pair.b);
+  const ba = bounds(a);
+  const bb = bounds(b);
+  const dx = (bb.x + bb.w / 2 - ba.x - ba.w / 2) * u;
+  const dy = (bb.y + bb.h / 2 - ba.y - ba.h / 2) * u;
+  const rot = pair.turn.rot === 3 ? -90 : pair.turn.rot * 90;
+  const flip = pair.turn.flip ? -1 : 1;
+  const v = useSharedValue(0);
+  useEffect(() => {
+    v.value = withDelay(delay, withTiming(PAIR_MS + 360, { duration: PAIR_MS + 360, easing: Easing.linear }));
+  }, [v, delay]);
+  const move = useAnimatedStyle(() => {
+    const ms = v.value;
+    const k = interpolate(ms, [140, MEET_MS], [0, 1], 'clamp');
+    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    const s = interpolate(ms, [0, 70, 140, MEET_MS - 90, MEET_MS, PAIR_MS], [1, 1.07, 1.05, 1.1, 1, 0.2], 'clamp');
+    const opacity = interpolate(ms, [MEET_MS + 90, PAIR_MS], [1, 0], 'clamp');
+    if (calm) return { opacity: interpolate(ms, [200, 500], [1, 0], 'clamp') };
+    return { opacity, transform: [{ translateX: dx * e }, { translateY: dy * e }, { rotate: `${rot * e}deg` }, { scaleX: (1 + (flip - 1) * e) * s }, { scaleY: s }] };
+  });
+  const wait = useAnimatedStyle(() => {
+    const ms = v.value;
+    if (calm) return { opacity: interpolate(ms, [200, 500], [1, 0], 'clamp') };
+    const s = interpolate(ms, [MEET_MS - 40, MEET_MS + 60, PAIR_MS], [1, 1.12, 0.2], 'clamp');
+    return { opacity: interpolate(ms, [MEET_MS + 90, PAIR_MS], [1, 0], 'clamp'), transform: [{ scale: s }] };
+  });
+  const text = useAnimatedStyle(() => ({
+    opacity: interpolate(v.value, [MEET_MS, MEET_MS + 80, PAIR_MS + 160, PAIR_MS + 340], [0, 1, 1, 0], 'clamp'),
+    transform: [{ translateY: calm ? 0 : interpolate(v.value, [MEET_MS, PAIR_MS + 340], [0, -u * 0.7], 'clamp') }],
+  }));
+  const cx = (bb.x + bb.w / 2) * u;
+  const cy = (bb.y + bb.h / 2) * u;
+  // Keep the label on the board even for twins in a corner.
+  const lx = Math.max(60, Math.min(g.w * u - 60, cx));
+  return (
+    <View style={[StyleSheet.absoluteFill, { zIndex: 5 }]} pointerEvents="none">
+      <Animated.View style={[place(b, u), wait]}>
+        <Blob cells={b} u={u} color={color} />
+      </Animated.View>
+      <Animated.View style={[place(a, u), { zIndex: 2 }, move]}>
+        <Blob cells={a} u={u} color={color} />
+      </Animated.View>
+      {!calm && (
+        <View style={{ position: 'absolute', left: cx, top: cy }}>
+          {SCRAPS.map((s, i) => (
+            <Scrap key={i} v={v} s={s} u={u} color={i % 3 ? color : edgeOf(color)} />
+          ))}
+        </View>
+      )}
+      {label !== '' && (
+        <Animated.View style={[{ position: 'absolute', left: lx - 100, width: 200, top: cy - 20, alignItems: 'center', zIndex: 3 }, text]}>
+          <View style={{ backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}>
+            <Txt kind="button" color={t.bg} numberOfLines={1}>
+              {label}
+            </Txt>
+          </View>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+/** Breathing outline for hints and for the twin under the finger. */
+function Ring({ g, u, cells, color }: { g: Game; u: number; cells: number[]; color: string }) {
+  const calm = useCalm();
+  const v = useSharedValue(1);
+  useEffect(() => {
+    if (!calm) v.value = withRepeat(withSequence(withTiming(0.35, { duration: 420 }), withTiming(1, { duration: 420 })), -1);
+  }, [v, calm]);
+  const style = useAnimatedStyle(() => ({ opacity: v.value }));
+  const pts = points(g, cells);
+  return (
+    <Animated.View style={[place(pts, u), { zIndex: 4 }, style]} pointerEvents="none">
+      <Blob cells={pts} u={u} color={color} look="ring" />
+    </Animated.View>
+  );
+}
+
+export function Board({
+  g,
+  u,
+  hover,
+  hint,
+  cutting,
+  numbers,
+  fx,
+  onCut,
+}: {
+  g: Game;
+  u: number;
+  hover: Preview | null;
+  hint: number[] | null;
+  cutting: boolean;
+  numbers: boolean;
+  fx: Fx[];
+  onCut: (cell: number) => void;
+}) {
+  const t = useTheme();
+  const { w, h } = g;
+  const tap = useTapGesture({
+    enabled: cutting,
+    maxDistance: 20,
+    onDeactivate: (e) => {
+      'worklet';
+      if (e.canceled) return;
+      const x = Math.floor(e.x / u);
+      const y = Math.floor(e.y / u);
+      if (x >= 0 && y >= 0 && x < w && y < h) scheduleOnRN(onCut, y * w + x);
+    },
+  });
+  const blobs = [...blobsOf(g)];
+  let grid = '';
+  if (cutting) for (const [, cells] of blobs) for (const p of points(g, cells)) grid += outline([p], u, u * 0.14, u * 0.18, 0);
+  return (
+    <GestureDetector gesture={tap}>
+      <View testID="board" style={{ width: w * u, height: h * u }} collapsable={false}>
+        <Wells g={g} u={u} />
+        {blobs.map(([id, cells]) => {
+          const used = g.used.includes(shapeKey(points(g, cells)));
+          return <Paper key={id} g={g} u={u} cells={cells} look={used ? 'used' : 'paper'} color={paperFor(t, cells.length)} number={numbers ? cells.length : undefined} />;
+        })}
+        {cutting && (
+          <Svg width={w * u} height={h * u} style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Path d={grid} fill="none" stroke={t.onPaper} strokeWidth={2} strokeDasharray="4 4" />
+          </Svg>
+        )}
+        {hover && (
+          <>
+            <Paper g={g} u={u} cells={hover.blob} look={hover.used ? 'used' : 'ghost'} color={paperFor(t, hover.blob.length)} />
+            <Paper g={g} u={u} cells={hover.cells} look="ghost" color={paperFor(t, hover.blob.length)} />
+          </>
+        )}
+        {hover?.twin && (
+          <>
+            <Ring g={g} u={u} cells={hover.twin} color={t.ink} />
+            <Ring g={g} u={u} cells={hover.blob} color={t.ink} />
+          </>
+        )}
+        {hint && !hover && <Ring g={g} u={u} cells={hint} color={t.ink} />}
+        {fx.map((f) => (f.kind === 'pair' ? <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} /> : <Fade key={f.id} g={g} u={u} parts={f.parts} />))}
+      </View>
+    </GestureDetector>
+  );
+}

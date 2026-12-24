@@ -1,0 +1,203 @@
+import { memo, useEffect } from 'react';
+import { Platform, View } from 'react-native';
+import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { pieceCells, type Piece } from '../engine/game';
+import { Blob, bounds, PAD } from './Blob';
+import type { GameLayout, Rect } from './layout';
+import { useCalm } from './motion';
+import { edgeOf, paperFor, T, useTheme } from './theme';
+
+/** A finger hides the piece, so it floats above; a mouse pointer does not. */
+const LIFT = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches ? 0 : 1;
+const SNAP_MS = 90;
+
+export type Landing = { x: number; y: number };
+
+export const TrayPiece = memo(function TrayPiece({
+  piece,
+  slot,
+  rect,
+  layout,
+  fits,
+  marked,
+  onGrab,
+  onHover,
+  onDrop,
+  onLand,
+  onTurn,
+}: {
+  piece: Piece;
+  slot: number;
+  rect: Rect;
+  layout: GameLayout;
+  fits: boolean;
+  marked: boolean;
+  onGrab: (slot: number) => void;
+  /** Position of the piece's corner on the board, in cells. */
+  onHover: (slot: number, x: number, y: number) => void;
+  /** Returns where the piece settles, or null when it goes back. */
+  onDrop: (slot: number, x: number, y: number) => Landing | null;
+  onLand: (slot: number, at: Landing) => void;
+  onTurn: (slot: number) => void;
+}) {
+  const t = useTheme();
+  const calm = useCalm();
+  const { u, rest, board } = layout;
+  const cells = pieceCells(piece);
+  const b = bounds(cells);
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
+  const pw = b.w * u;
+  const ph = b.h * u;
+
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const scale = useSharedValue(calm ? rest : 0);
+  const spin = useSharedValue(0);
+  const held = useSharedValue(0);
+  const last = useSharedValue(-1);
+
+  useEffect(() => {
+    scale.value = calm ? rest : withSpring(rest, { duration: 380, dampingRatio: 0.7 });
+  }, [rest, calm, scale]);
+
+  const turn = () => {
+    if (!calm) {
+      spin.value = -90;
+      spin.value = withTiming(0, { duration: 170, easing: Easing.out(Easing.cubic) });
+    }
+    onTurn(slot);
+  };
+
+  const goHome = () => {
+    const c = { duration: T, easing: Easing.out(Easing.cubic) };
+    tx.value = withTiming(0, c);
+    ty.value = withTiming(0, c);
+    scale.value = withTiming(rest, c);
+    held.value = withTiming(0, c);
+  };
+
+  const drop = (x: number, y: number) => {
+    const at = onDrop(slot, x, y);
+    if (!at) return goHome();
+    const c = { duration: calm ? 1 : SNAP_MS, easing: Easing.out(Easing.quad) };
+    tx.value = withTiming(board.x + at.x * u + pw / 2 - cx, c);
+    ty.value = withTiming(board.y + at.y * u + ph / 2 - cy, c, (done) => {
+      'worklet';
+      if (done) scheduleOnRN(onLand, slot, at);
+    });
+  };
+
+  const lift = LIFT * (ph / 2 + 46);
+  const pan = usePanGesture({
+    minDistance: 5,
+    maxPointers: 1,
+    onActivate: () => {
+      'worklet';
+      held.value = 1;
+      last.value = -1;
+      scale.value = withTiming(1, { duration: 130 });
+      scheduleOnRN(onGrab, slot);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      if (held.value !== 1) return;
+      // The piece rises to its place above the finger over the first few pixels.
+      const up = Math.min(1, Math.hypot(e.translationX, e.translationY) / 40);
+      tx.value = e.translationX;
+      ty.value = e.translationY - lift * up;
+      const x = (cx + tx.value - pw / 2 - board.x) / u;
+      const y = (cy + ty.value - ph / 2 - board.y) / u;
+      const step = Math.round(x * 4) * 1000 + Math.round(y * 4);
+      if (step !== last.value) {
+        last.value = step;
+        scheduleOnRN(onHover, slot, x, y);
+      }
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (held.value !== 1) return;
+      held.value = 0.5;
+      const x = (cx + tx.value - pw / 2 - board.x) / u;
+      const y = (cy + ty.value - ph / 2 - board.y) / u;
+      scheduleOnRN(drop, e.canceled ? -99 : x, y);
+    },
+  });
+  const tap = useTapGesture({
+    maxDistance: 6,
+    maxDuration: 400,
+    onDeactivate: (e) => {
+      'worklet';
+      if (!e.canceled) scheduleOnRN(turn);
+    },
+  });
+  const gesture = useCompetingGestures(pan, tap);
+
+  const move = useAnimatedStyle(() => ({
+    zIndex: held.value > 0 ? 30 : 10,
+    transform: [{ translateX: tx.value }, { translateY: ty.value }, { rotate: `${spin.value}deg` }, { scale: scale.value }],
+  }));
+  const color = paperFor(t, cells.length);
+
+  return (
+    <>
+      <Animated.View
+        pointerEvents="none"
+        style={[{ position: 'absolute', left: cx - pw / 2 - PAD * u, top: cy - ph / 2 - PAD * u, opacity: fits ? 1 : 0.35 }, move]}
+      >
+        <Blob cells={cells} u={u} color={color} />
+        {marked && (
+          <View style={{ position: 'absolute' }}>
+            <Blob cells={cells} u={u} color={t.ink} look="ring" />
+          </View>
+        )}
+      </Animated.View>
+      <GestureDetector gesture={gesture}>
+        <View
+          collapsable={false}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={`${cells.length}`}
+          accessibilityActions={[{ name: 'activate' }]}
+          onAccessibilityAction={turn}
+          testID={`piece-${slot}`}
+          style={[{ position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 12 }, Platform.OS === 'web' && ({ cursor: 'grab', touchAction: 'none' } as object)]}
+        />
+      </GestureDetector>
+    </>
+  );
+});
+
+/** Shows the very first move by doing it, again and again, until the player does. */
+export function Demo({ piece, rect, layout, to }: { piece: Piece; rect: Rect; layout: GameLayout; to: Landing }) {
+  const t = useTheme();
+  const { u, rest, board } = layout;
+  const cells = pieceCells(piece);
+  const b = bounds(cells);
+  const cx = rect.x + rect.w / 2;
+  const cy = rect.y + rect.h / 2;
+  const gx = board.x + (to.x + b.w / 2) * u - cx;
+  const gy = board.y + (to.y + b.h / 2) * u - cy;
+  const v = useSharedValue(0);
+  useEffect(() => {
+    v.value = withDelay(
+      700,
+      withRepeat(withSequence(withTiming(1, { duration: 950, easing: Easing.inOut(Easing.cubic) }), withDelay(500, withTiming(1.2, { duration: 220 })), withDelay(500, withTiming(0, { duration: 0 }))), -1),
+    );
+  }, [v]);
+  const style = useAnimatedStyle(() => {
+    const k = Math.min(1, v.value);
+    return {
+      opacity: v.value === 0 ? 0 : v.value > 1 ? (1.2 - v.value) * 3 : 0.6,
+      transform: [{ translateX: gx * k }, { translateY: gy * k }, { scale: rest + (1 - rest) * k }],
+    };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', zIndex: 9, left: cx - ((b.w + 2 * PAD) * u) / 2, top: cy - ((b.h + 2 * PAD) * u) / 2 }, style]}>
+      <Blob cells={cells} u={u} color={edgeOf(paperFor(t, cells.length))} />
+      <View style={{ position: 'absolute', left: ((b.w + 2 * PAD) * u) / 2 - 15, top: ((b.h + 2 * PAD) * u) / 2 - 15, width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: t.onPaper }} />
+    </Animated.View>
+  );
+}

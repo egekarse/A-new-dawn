@@ -1,0 +1,331 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform, Share, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fitsAnywhere, levelGame, newGame, type Game, type Pair } from '../engine/game';
+import { hintFor, type Step } from '../engine/hint';
+import { hashSeed } from '../engine/rng';
+import { chapterOf, LEVELS } from '../data/levels';
+import { fill, num, useLang, useStrings } from '../i18n';
+import { getData, streakOf, update, useStore } from '../store';
+import { Board } from '../ui/Board';
+import { Btn, IconBtn, Sheet } from '../ui/controls';
+import { Glyph } from '../ui/Glyph';
+import { gameLayout } from '../ui/layout';
+import { ShapeStrip } from '../ui/ShapeStrip';
+import { Txt } from '../ui/text';
+import { paperFor, useTheme } from '../ui/theme';
+import { Demo, TrayPiece } from '../ui/Tray';
+import { useGame } from '../useGame';
+import type { Go } from './nav';
+
+const newSeed = () => (Date.now() ^ (Math.random() * 2 ** 31)) | 0;
+
+function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number) {
+  const { width, height } = useWindowDimensions();
+  const inset = useSafeAreaInsets();
+  return useMemo(() => gameLayout(width, height, inset, g.w, g.h, g.tray.length, info), [width, height, inset, g.w, g.h, g.tray.length, info]);
+}
+
+type Controller = ReturnType<typeof useGame>;
+
+/** Board and tray, the same for every mode. */
+function Table({ c, layout, hint, demo }: { c: Controller; layout: ReturnType<typeof useFrame>; hint?: Step | null; demo?: Step | null }) {
+  const numbers = useStore((d) => d.settings.numbers);
+  const { board, u, slots } = layout;
+  const g = c.game;
+  const kinds = hint && hint.kind !== 'x' ? g.tray.findIndex((p) => p?.kind === hint.kind) : -1;
+  const demoSlot = demo ? g.tray.findIndex((p) => p?.kind === demo.kind) : -1;
+  return (
+    <>
+      <View style={{ position: 'absolute', left: board.x, top: board.y }}>
+        <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} onCut={c.onCut} />
+      </View>
+      {demo && demoSlot >= 0 && !c.hover && (
+        <Demo
+          piece={g.tray[demoSlot]!}
+          rect={slots[demoSlot]!}
+          layout={layout}
+          to={{ x: Math.min(...demo.cells.map((q) => q % g.w)), y: Math.min(...demo.cells.map((q) => Math.floor(q / g.w))) }}
+        />
+      )}
+      {g.tray.map(
+        (p, i) =>
+          p && (
+            <TrayPiece
+              key={p.id}
+              piece={p}
+              slot={i}
+              rect={slots[i]!}
+              layout={layout}
+              fits={fitsAnywhere(g, p)}
+              marked={i === kinds}
+              onGrab={c.onGrab}
+              onHover={c.onHover}
+              onDrop={c.onDrop}
+              onLand={c.onLand}
+              onTurn={c.onTurn}
+            />
+          ),
+      )}
+    </>
+  );
+}
+
+function Scissors({ c }: { c: Controller }) {
+  const s = useStrings();
+  return <IconBtn name="scissors" label={s.chapters[4]!} badge={c.game.snips} active={c.cutting} disabled={c.game.snips === 0 || c.state === 'won' || c.state === 'over'} onPress={() => c.setCutting(!c.cutting)} />;
+}
+
+export function LevelScreen({ index, go }: { index: number; go: Go }) {
+  const s = useStrings();
+  const t = useTheme();
+  const level = LEVELS[index]!;
+  const start = useMemo(() => levelGame(level), [level]);
+  const c = useGame({ start, undoDepth: 50, label: useCallback(() => '', []) });
+  const layout = useFrame(c.game, 92);
+  const [hint, setHint] = useState<Step | null>(null);
+  const won = c.state === 'won';
+  const ch = chapterOf(index);
+
+  useEffect(() => {
+    if (won) update((d) => (d.solved.includes(index) ? {} : { solved: [...d.solved, index] }));
+  }, [won, index]);
+
+  const boardKey = c.game.cells.join();
+  useEffect(() => setHint(null), [boardKey]);
+
+  const askHint = () => {
+    const h = hintFor(level, c.game, c.past);
+    if (!h) return;
+    if (h.undo) c.undo(h.undo);
+    // The board effect above clears hints, so show this one after it.
+    setTimeout(() => {
+      setHint(h.step);
+      if (h.step.kind === 'x') c.setCutting(true);
+    }, 30);
+  };
+
+  const demo = index === 0 && c.past.length === 0 ? hintFor(level, start, [])!.step : null;
+  const tip = s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
+  const note = c.cutting ? s.snipHere : tip;
+  const last = index === LEVELS.length - 1;
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', gap: 8 }}>
+        <IconBtn name="back" label={s.back} onPress={() => go({ name: 'levels' })} />
+        <View style={{ flex: 1 }} />
+        <IconBtn name="restart" label={s.restart} disabled={!c.past.length} onPress={() => c.restart(start)} />
+        <IconBtn name="undo" label={s.undo} disabled={!c.past.length || won} onPress={() => c.undo()} />
+        <IconBtn name="hint" label={s.hint} disabled={won} onPress={askHint} />
+        {!!level.s && <Scissors c={c} />}
+      </View>
+      <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+          <Txt kind="title">{fill(s.level, { n: index + 1 })}</Txt>
+          <Txt kind="small" numberOfLines={1} style={{ flex: 1 }}>
+            {s.chapters[ch]}
+          </Txt>
+        </View>
+        {level.u?.length ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
+            <Txt kind="small">{s.usedHere}</Txt>
+            {level.u.map((k) => (
+              <Glyph key={k} shape={k} size={40} cell={11} on />
+            ))}
+          </View>
+        ) : note ? (
+          <Txt style={{ marginTop: 2 }} numberOfLines={2}>
+            {note}
+          </Txt>
+        ) : null}
+      </View>
+      <Table c={c} layout={layout} hint={hint} demo={demo} />
+      {won && c.settled && (
+        <Sheet dim={false}>
+          <Txt kind="title" center>
+            {last ? s.wonLast : s.won[index % s.won.length]}
+          </Txt>
+          {last && <Txt center>{s.wonLastBody}</Txt>}
+          {last ? (
+            <Btn label={s.endless} color={t.paper[1]} onPress={() => go({ name: 'endless' })} />
+          ) : (
+            <Btn label={s.next} color={t.paper[4]} onPress={() => go({ name: 'level', index: index + 1 })} />
+          )}
+          <Btn label={s.menu} quiet onPress={() => go({ name: 'levels' })} />
+        </Sheet>
+      )}
+      {c.state === 'over' && c.settled && (
+        <Sheet dim={false}>
+          <Txt kind="title" center>
+            {c.game.tray.some(Boolean) ? s.lost : s.lostLevel}
+          </Txt>
+          <Txt center>{s.lostBody}</Txt>
+          <Btn label={s.undo} icon="undo" onPress={() => c.undo()} />
+          <Btn label={s.restart} quiet icon="restart" onPress={() => c.restart(start)} />
+        </Sheet>
+      )}
+    </View>
+  );
+}
+
+const SQUARES = ['🟨', '🟥', '🟪', '🟦', '🟩', '🟫', '⬜', '⬛'];
+
+function useShare() {
+  const s = useStrings();
+  const lang = useLang();
+  const [copied, setCopied] = useState(false);
+  const share = async (day: string, score: number, log: readonly number[]) => {
+    const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+    const date = new Date(y, m - 1, d, 12).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long' });
+    const message = fill(s.shareText, { date, score: num(score, lang), pairs: log.length, squares: log.map((n) => SQUARES[Math.min(n, 8) - 1]).join('') });
+    try {
+      if (Platform.OS === 'web') {
+        await navigator.clipboard.writeText(message);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      } else await Share.share({ message });
+    } catch {
+      // The user closed the share sheet, or the browser refused the clipboard.
+    }
+  };
+  return { share, copied };
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center' }}>
+      <Txt kind="title">{value}</Txt>
+      <Txt kind="small" center>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+/** Endless and daily: one long game for points. */
+export function LongScreen({ mode, day, go }: { mode: 'endless' | 'daily'; day: string; go: Go }) {
+  const s = useStrings();
+  const t = useTheme();
+  const lang = useLang();
+  const daily = mode === 'daily';
+  const fresh = useCallback(() => newGame(mode, daily ? hashSeed(`ikiz ${day}`) : newSeed()), [mode, daily, day]);
+  const [start] = useState(() => {
+    const d = getData();
+    const saved = daily ? (d.daily?.day === day ? d.daily.game : null) : d.endless;
+    return saved ?? fresh();
+  });
+  const label = useCallback(
+    (p: Pair) => (p.family ? `${fill(s.family, { n: p.family })} +${p.points + p.bonus}` : `+${p.points}`),
+    [s],
+  );
+  const onChange = useCallback((g: Game) => update(daily ? { daily: { day, game: g } } : { endless: g }), [daily, day]);
+  const c = useGame({ start, undoDepth: 1, label, onChange });
+  const layout = useFrame(c.game, 96);
+  const best = useStore((d) => d.best);
+  const [record] = useState({ best });
+  const [sheet, setSheet] = useState<'used' | 'restart' | null>(null);
+  const { share, copied } = useShare();
+  const over = c.state === 'over';
+  const g = c.game;
+
+  useEffect(() => {
+    if (!over || !c.settled) return;
+    update((d) => {
+      if (daily) return d.results.some((r) => r.day === day) ? {} : { results: [...d.results, { day, score: g.score, log: g.log }] };
+      return { best: Math.max(d.best, g.score), games: d.games + 1, endless: null };
+    });
+  }, [over, c.settled, daily, day, g.score, g.log]);
+
+  const again = () => {
+    record.best = getData().best;
+    c.restart(fresh());
+    setSheet(null);
+  };
+  const left = (g.deck ?? 0) + g.tray.filter(Boolean).length;
+  const newBest = !daily && over && g.score > record.best && record.best > 0;
+  const top = g.log.length ? Math.max(...g.log) : 0;
+  const firstTime = !daily && best === 0 && g.placed < 2;
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', gap: 8 }}>
+        <IconBtn name="back" label={s.home} onPress={() => go({ name: 'home' })} />
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <Txt kind="button" numberOfLines={1}>
+            {daily ? s.daily : s.endless}
+          </Txt>
+        </View>
+        {!daily && <IconBtn name="restart" label={s.restart} disabled={g.placed === 0} onPress={() => setSheet('restart')} />}
+        {!daily && <IconBtn name="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />}
+        <Scissors c={c} />
+      </View>
+      <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', height: 52 }}>
+          {c.cutting || c.state === 'stuck' || firstTime ? (
+            <Txt style={{ flex: 1 }} numberOfLines={2}>
+              {c.cutting ? s.snipHere : c.state === 'stuck' ? s.stuck : s.endlessTip}
+            </Txt>
+          ) : (
+            <>
+              <Txt kind="number" style={{ flex: 1 }} accessibilityLabel={`${s.score} ${g.score}`}>
+                {num(g.score, lang)}
+              </Txt>
+              <Txt kind="small">{daily ? fill(s.piecesLeft, { n: left }) : best > 0 ? fill(s.best, { n: num(Math.max(best, g.score), lang) }) : ''}</Txt>
+            </>
+          )}
+        </View>
+        <View style={{ height: 6 }} />
+        <ShapeStrip used={g.used} width={layout.info.w} onPress={() => setSheet('used')} />
+      </View>
+      <Table c={c} layout={layout} />
+      {sheet === 'used' && (
+        <Sheet onClose={() => setSheet(null)}>
+          <Txt kind="title">{s.used}</Txt>
+          <Txt>{s.usedHint}</Txt>
+          {g.used.length > 0 && (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {[...g.used].sort((a, b) => a.length - b.length).map((k) => (
+                <Glyph key={k} shape={k} size={52} cell={13} on />
+              ))}
+            </View>
+          )}
+          <Btn label={s.close} quiet onPress={() => setSheet(null)} />
+        </Sheet>
+      )}
+      {sheet === 'restart' && (
+        <Sheet onClose={() => setSheet(null)}>
+          <Txt kind="title">{s.restart}</Txt>
+          <Btn label={s.restart} color={t.paper[1]} icon="restart" onPress={() => {
+              if (g.score > getData().best) update({ best: g.score });
+              again();
+            }} />
+          <Btn label={s.cancel} quiet onPress={() => setSheet(null)} />
+        </Sheet>
+      )}
+      {over && c.settled && (
+        <Sheet>
+          <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
+            {newBest ? s.newBest : daily && left === 0 ? s.dailyOver : s.over}
+          </Txt>
+          <Txt kind="number" center style={{ fontSize: 64, lineHeight: 74 }}>
+            {num(g.score, lang)}
+          </Txt>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, justifyContent: 'center' }}>
+            {g.log.map((n, i) => (
+              <View key={i} style={{ width: 16, height: 16, borderRadius: 5, backgroundColor: paperFor(t, n) }} />
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginVertical: 4 }}>
+            <Stat label={s.pairs} value={String(g.log.length)} />
+            <Stat label={s.biggest} value={String(top)} />
+            {daily ? <Stat label={s.streak.replace('{n} ', '')} value={String(streakOf(getData().results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
+          </View>
+          {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.log)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
+          <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />
+        </Sheet>
+      )}
+    </View>
+  );
+}
+

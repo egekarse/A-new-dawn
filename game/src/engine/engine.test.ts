@@ -1,0 +1,171 @@
+import * as fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { blobsOf, EMPTY, FAMILIES, fit, levelGame, newGame, place, points, preview, snip, status, STONE, type Game } from './game';
+import { LEVELS } from '../data/levels';
+import { hintFor, solutionPath } from './hint';
+import { allShapes, keySize, keyToPoints, shapeKey, turnBetween, turned, TURNS } from './shape';
+
+const board = (rows: string, p = '1', s = 0, u: string[] = []) => levelGame({ b: rows, p, s, u, a: [] });
+
+describe('shapes', () => {
+  it('finds the known number of shapes per size', () => {
+    expect([1, 2, 3, 4, 5, 6].map((n) => allShapes(n).length)).toEqual([1, 1, 2, 5, 12, 35]);
+  });
+  it('gives every turned or mirrored copy the same key, and finds the turn back', () => {
+    for (const k of FAMILIES.flat())
+      for (const t of TURNS) {
+        const p = keyToPoints(k);
+        const q = turned(p, t);
+        expect(shapeKey(q)).toBe(k);
+        const back = turnBetween(q, p)!;
+        expect(shapeKey(turned(q, back))).toBe(k);
+        expect(turned(q, back)).toEqual(turned(p, { rot: 0, flip: false }));
+      }
+  });
+  it('tells different shapes apart', () => {
+    expect(new Set(FAMILIES.flat()).size).toBe(56);
+    expect(turnBetween([[0, 0], [1, 0], [2, 0]], [[0, 0], [1, 0], [0, 1]])).toBeNull();
+  });
+});
+
+describe('rules', () => {
+  it('fuses a piece with everything it touches', () => {
+    const g = board('oo.oo/...../.....', '1');
+    const r = place(g, 0, [2]);
+    expect(r.joined).toBe(2);
+    expect(r.blob).toEqual([0, 1, 2, 3, 4]);
+    expect(blobsOf(r.game).size).toBe(1);
+  });
+  it('removes twins, mirrored ones too', () => {
+    // The S on the left is the mirror image of the Z on the right.
+    const only = board('.oo..oo./oo....o./........', '1');
+    const mirrored = place(only, 0, [15]);
+    expect(mirrored.pairs[0]?.turn.flip).toBe(true);
+    expect(status(mirrored.game)).toBe('won');
+  });
+  it('waits until the shapes really match', () => {
+    const g = board('.oo.oo./oo...../.......', '1');
+    expect(place(g, 0, [20]).pairs).toHaveLength(0);
+  });
+  it('lets a used shape stay', () => {
+    const g = board('oo.../...../o....', '1', 0, ['3']);
+    const r = place(g, 0, [11]);
+    expect(r.pairs).toHaveLength(0);
+    expect(blobsOf(r.game).size).toBe(2);
+  });
+  it('never fuses with stone', () => {
+    const g = board('#../.../...', '1');
+    expect(g.cells[0]).toBe(STONE);
+    expect(place(g, 0, [1]).blob).toEqual([1]);
+    expect(fit(g, g.tray[0]!, 0, 0)).toBeNull();
+  });
+  it('splits a blob with a snip and pairs the parts with each other', () => {
+    const r = snip(board('ooooo', '1', 1), 2);
+    expect(r.pairs).toHaveLength(1);
+    expect(r.game.cells.every((c) => c === EMPTY)).toBe(true);
+    expect(r.game.snips).toBe(0);
+  });
+});
+
+/** Plays random legal moves and checks what must always hold. */
+function randomPlay(seed: number, picks: number[], check: (g: Game) => void) {
+  let g = newGame('endless', seed);
+  for (const pick of picks) {
+    const moves: [number, number[]][] = [];
+    g.tray.forEach((p, slot) => {
+      if (!p) return;
+      for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) {
+        const c = fit(g, p, x, y);
+        if (c) moves.push([slot, c]);
+      }
+    });
+    const paper = g.cells.flatMap((c, i) => (c > 0 ? [i] : []));
+    if (g.snips > 0 && paper.length && (pick % 11 === 0 || !moves.length)) g = snip(g, paper[pick % paper.length]!).game;
+    else if (moves.length) {
+      const [slot, cells] = moves[pick % moves.length]!;
+      const p = preview(g, cells);
+      const r = place(g, slot, cells);
+      expect(r.blob).toEqual(p.blob);
+      expect(r.pairs.length > 0).toBe(p.twin !== null);
+      g = r.game;
+    } else {
+      expect(['over', 'playing']).toContain(status(g));
+      return g;
+    }
+    check(g);
+  }
+  return g;
+}
+
+describe('random games', () => {
+  it('keeps the board sound', () => {
+    fc.assert(
+      fc.property(fc.integer(), fc.array(fc.nat(100000), { maxLength: 120 }), (seed, picks) => {
+        randomPlay(seed, picks, (g) => {
+          const seen = new Set<string>();
+          for (const [id, cells] of blobsOf(g)) {
+            // every blob is one connected region and touches no other
+            for (const c of cells) for (const n of [c + 1, c + g.w]) {
+              if (n === c + 1 && n % g.w === 0) continue;
+              const other = g.cells[n];
+              if (other && other > 0) expect(other).toBe(id);
+            }
+            const key = shapeKey(points(g, cells));
+            // unused twins never rest on the board
+            if (!g.used.includes(key)) {
+              expect(seen.has(key)).toBe(false);
+              seen.add(key);
+            }
+          }
+          expect(new Set(g.used).size).toBe(g.used.length);
+          expect(g.score).toBeGreaterThanOrEqual(g.log.reduce((n, s) => n + s * s, 0));
+          expect(g.used.map(keySize)).toEqual(g.log);
+        });
+      }),
+      { numRuns: 150 },
+    );
+  });
+  it('is the same game for the same seed', () => {
+    const picks = Array.from({ length: 60 }, (_, i) => i * 7919);
+    expect(randomPlay(42, picks, () => {})).toEqual(randomPlay(42, picks, () => {}));
+  });
+  it('survives a trip through JSON', () => {
+    const g = newGame('daily', 7);
+    expect(JSON.parse(JSON.stringify(g))).toEqual(g);
+  });
+});
+
+describe('levels', () => {
+  it('has eight chapters of fifteen', () => expect(LEVELS).toHaveLength(120));
+  it('starts at rest: no twins are waiting on any board', () => {
+    LEVELS.forEach((l, i) => {
+      const g = levelGame(l);
+      const open = [...blobsOf(g).values()].map((c) => shapeKey(points(g, c))).filter((k) => !g.used.includes(k));
+      expect(new Set(open).size, `level ${i + 1}`).toBe(open.length);
+    });
+  });
+  it('can be solved, every one, with the stored steps', () => {
+    LEVELS.forEach((l, i) => {
+      let g = levelGame(l);
+      for (const { step } of solutionPath(l)) {
+        if (step.kind === 'x') g = snip(g, step.cells[0]!).game;
+        else {
+          const slot = g.tray.findIndex((p) => p?.kind === step.kind);
+          expect(slot, `level ${i + 1}`).toBeGreaterThanOrEqual(0);
+          const x = Math.min(...step.cells.map((c) => c % g.w));
+          const y = Math.min(...step.cells.map((c) => Math.floor(c / g.w)));
+          const fits = [0, 1, 2, 3].some((rot) => fit(g, { ...g.tray[slot]!, rot }, x, y)?.sort((a, b) => a - b).join() === step.cells.join());
+          expect(fits, `level ${i + 1}`).toBe(true);
+          g = place(g, slot, step.cells).game;
+        }
+      }
+      expect(status(g), `level ${i + 1}`).toBe('won');
+    });
+  });
+  it('finds the way back for a hint after a wrong move', () => {
+    const l = LEVELS[1]!;
+    const g = levelGame(l);
+    const wrong = place(g, 0, [22]).game;
+    expect(hintFor(l, wrong, [g])).toEqual({ undo: 1, step: solutionPath(l)[0]!.step });
+  });
+});

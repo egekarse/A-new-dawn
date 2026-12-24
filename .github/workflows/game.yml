@@ -1,0 +1,50 @@
+name: Game (ikiz)
+
+on:
+  push:
+    paths: ['game/**', '.github/workflows/game.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: game
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run export:web
+
+  apk:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      IKIZ_RELEASE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild -p android --no-install
+      # Signed with the public debug key: fine for trying on a phone, not for a store.
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
+        working-directory: game/android
+      - run: mv android/app/build/outputs/apk/release/app-release.apk ikiz.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: ikiz-apk, path: game/ikiz.apk, retention-days: 30 }
