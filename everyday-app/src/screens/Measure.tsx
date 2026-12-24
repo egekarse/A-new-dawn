@@ -1,0 +1,293 @@
+import { useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { countText } from '../engine/format';
+import { CARD_LONG, learn, looksWrong, measureWith, measureWithFixed, PAPERS, tape, type UnitKey } from '../engine/hand';
+import type { Measure } from '../engine/types';
+import { getState, update, useStore } from '../store';
+import { Hops, UnitMark, type HopKind } from '../draw/Hops';
+import { buzz, useEnv, useLayout } from '../ui/env';
+import { Button, Icon, IconButton, LengthField, T, Tap } from '../ui/kit';
+import { useBack, useNav } from '../ui/panels';
+import { RADIUS, useTheme } from '../ui/theme';
+import { Ruler } from './Ruler';
+import { SavePage } from './Save';
+import { HandPage } from './Hand';
+
+type Mode = HopKind | 'ruler';
+const MODES: Mode[] = ['span', 'thumb', 'pace', 'paper', 'card', 'ruler'];
+const isBody = (m: Mode): m is UnitKey => m === 'span' || m === 'thumb' || m === 'pace';
+const PARTS = [0, 0.25, 0.5, 0.75] as const;
+
+/** Counting spans, thumbs, steps, sheets or cards, and what they add up to. */
+export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
+  const c = useTheme();
+  const { t, f } = useEnv();
+  const nav = useNav();
+  const { wide, short } = useLayout();
+  const hand = useStore((s) => s.hand);
+  const paper = useStore((s) => s.settings.paper);
+  const [mode, setMode] = useState<Mode>('span');
+  const [whole, setWhole] = useState(0);
+  const [part, setPart] = useState(0);
+  const [done, setDone] = useState<number[]>([]);
+  const [taped, setTaped] = useState<Measure | null>(null);
+  const [rulerMm, setRulerMm] = useState(30);
+  const [box, setBox] = useState({ w: 320, h: 200 });
+
+  const now = whole + part;
+  const counts = now > 0 ? [...done, now] : done;
+  const reset = () => {
+    setWhole(0);
+    setPart(0);
+    setDone([]);
+    setTaped(null);
+  };
+  const pickMode = (m: Mode) => {
+    if (m === mode) return;
+    setMode(m);
+    reset();
+  };
+
+  let result: Measure | null = null;
+  if (mode === 'ruler') result = { mm: rulerMm, err: 1, how: 'ruler' };
+  else if (counts.length) {
+    if (!isBody(mode)) result = measureWithFixed(mode, mode === 'paper' ? PAPERS[paper].long : CARD_LONG, counts);
+    else if (hand) result = measureWith(mode, hand[mode], counts);
+  }
+  const shown = taped ?? result;
+  const unit = isBody(mode) && hand ? hand[mode] : null;
+  const rough = unit?.from === 'height' && unit.checks.length === 0;
+  const needsHand = isBody(mode) && !hand;
+
+  const hop = () => {
+    setTaped(null);
+    if (whole >= 199) return;
+    buzz();
+    setWhole(whole + 1);
+  };
+  const back = () => {
+    setTaped(null);
+    if (part) setPart(0);
+    else if (whole) setWhole(whole - 1);
+    else if (done.length) {
+      const last = done[done.length - 1]!;
+      setDone(done.slice(0, -1));
+      setWhole(Math.floor(last));
+      setPart(last % 1);
+    }
+  };
+  const again = () => {
+    setDone([...done, now]);
+    setWhole(0);
+    setPart(0);
+  };
+  const finish = () => {
+    if (!shown) return;
+    if (onUse) onUse(shown);
+    else nav.open(<SavePage measure={shown} onSaved={reset} />);
+  };
+
+  const paperName = paper === 'a4' ? 'A4' : t.units.letter;
+  const ends = shown && f.ends(shown);
+  const per = shown && mode !== 'ruler' ? shown.err / (result!.mm / (result!.count || 1)) : 0;
+
+  const modes = (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} accessibilityRole="radiogroup">
+      {MODES.map((m) => {
+        const on = m === mode;
+        const fg = on ? c.ground : c.ink;
+        return (
+          <Tap key={m} role="radio" state={{ selected: on }} label={t.units[m]} onPress={() => pickMode(m)} style={[st.mode, { backgroundColor: on ? c.ink : c.surface }]}>
+            {m === 'ruler' ? <Icon name="ruler" size={18} color={on ? c.ground : c.link} /> : <UnitMark kind={m} size={20} color={on ? c.ground : c.link} />}
+            <T kind="small" color={fg}>{t.units[m]}</T>
+          </Tap>
+        );
+      })}
+    </ScrollView>
+  );
+
+  if (mode === 'ruler') {
+    return (
+      <View style={{ flex: 1, gap: 12 }}>
+        {modes}
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
+          <Ruler mm={rulerMm} onChange={setRulerMm} height={wide ? 460 : short ? 340 : 440} />
+          <Button title={onUse ? t.measure.use : t.common.save} icon="check" onPress={finish} />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  const field = needsHand ? (
+    <View style={[st.field, { backgroundColor: c.tape, justifyContent: 'center', gap: 12 }]}>
+      <T kind="title" color={c.onTape}>{t.measure.setUp}</T>
+      <T color={c.onTapeSoft}>{t.measure.setUpBody}</T>
+      <Button kind="onTape" title={t.hand.set} onPress={() => nav.open(<HandPage />)} />
+    </View>
+  ) : (
+    <View style={{ flex: 1 }}>
+      <Tap fill testID="hop-field" onPress={hop} label={`${t.measure.tap[mode]}${shown && ends ? `. ${t.a11y.reading(f.measure(shown), ends[0], ends[1])}` : ''}`} style={[st.field, { backgroundColor: c.tape }]}>
+        <View style={{ gap: 2, paddingRight: 48 }}>
+          {shown && ends ? (
+            <>
+              <T kind="huge" color={c.onTape} numberOfLines={1} adjustsFontSizeToFit testID="reading" style={short ? { fontSize: 46, lineHeight: 56 } : undefined}>{f.measure(shown)}</T>
+              <T kind="strong" color={c.onTape} accessibilityLiveRegion="polite">{t.measure.between(ends[0], ends[1])}</T>
+              <T kind="small" color={c.onTapeSoft}>
+                {counts.length > 1 ? t.measure.goes(counts.length) : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
+              </T>
+            </>
+          ) : (
+            <>
+              <T kind="title" color={c.onTape}>{t.measure.tap[mode]}</T>
+              <T color={c.onTapeSoft}>{mode === 'paper' ? t.units.how.paper(paperName) : t.units.how[mode]}</T>
+            </>
+          )}
+        </View>
+        <View style={{ flex: 1, minHeight: 60, justifyContent: 'flex-end' }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
+          <Hops kind={mode} count={now} err={now ? per : 0} width={box.w} height={Math.min(box.h, 220)} />
+        </View>
+      </Tap>
+      {(whole > 0 || part > 0 || done.length > 0) && (
+        <View style={{ position: 'absolute', right: 12, top: 12 }}>
+          <IconButton icon="undo-2" label={t.measure.minusOne} onPress={back} color={c.onTape} bg={c.tapeDeep} />
+        </View>
+      )}
+    </View>
+  );
+
+  const controls = !needsHand && (
+    <View style={{ gap: 14 }}>
+      <View style={{ gap: 8 }}>
+        <T kind="small" color={c.soft}>{t.measure.leftover}</T>
+        <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={t.measure.leftoverHint[mode]}>
+          {PARTS.map((q) => {
+            const on = part === q;
+            return (
+              <View key={q} style={{ flex: 1 }}>
+                <Tap role="radio" state={{ selected: on }} label={t.measure.parts[q]} testID={`part-${q}`}
+                  onPress={() => { setTaped(null); setPart(q); buzz(); }}
+                  style={[st.part, { backgroundColor: on ? c.ink : c.surface }]}>
+                  <T kind="num" color={on ? c.ground : c.ink}>{q === 0 ? '0' : countText(q, f.comma)}</T>
+                </Tap>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+      {rough && shown && !taped && (
+        <Tap onPress={() => nav.open(<HandPage />)} style={[st.hint, { backgroundColor: c.wash }]}>
+          <Icon name="hand" size={20} color={c.link} />
+          <T kind="small" style={{ flex: 1 }}>{t.measure.rough}</T>
+          <Icon name="chevron-right" size={18} color={c.link} />
+        </Tap>
+      )}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button style={{ flex: 1 }} kind="quiet" title={t.measure.again} disabled={!now || !!taped} onPress={again} />
+        {isBody(mode) && (
+          <Button style={{ flex: 1 }} kind="quiet" title={t.measure.checkTape} disabled={!counts.length || !!taped}
+            onPress={() => nav.open(<TapePage unit={mode} count={counts.reduce((a, b) => a + b, 0) / counts.length} expect={result!.mm} onTape={setTaped} />, { small: true })} />
+        )}
+      </View>
+      <Button title={onUse ? t.measure.use : t.common.save} icon="check" disabled={!shown} onPress={finish} testID="measure-save" />
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, gap: 12 }}>
+      {modes}
+      {wide ? (
+        <View style={{ flex: 1, flexDirection: 'row', gap: 20, paddingHorizontal: 20, paddingBottom: 20 }}>
+          <View style={{ flex: 1.4 }}>{field}</View>
+          {controls && (
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: 14 }}>
+              {unit && isBody(mode) ? (
+                <Tap onPress={() => nav.open(<HandPage />)} label={`${t.measure.yours[mode]}: ${f.len(unit.mm)}`} style={{ backgroundColor: c.surface, borderRadius: RADIUS.m, padding: 16, gap: 2 }}>
+                  <T kind="small" color={c.soft}>{t.measure.yours[mode]}</T>
+                  <T kind="title">{f.len(unit.mm)}</T>
+                </Tap>
+              ) : <View />}
+              {controls}
+            </ScrollView>
+          )}
+        </View>
+      ) : (
+        // Fills the screen when it can, and scrolls when the phone is small or the text is large.
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, gap: 14, paddingHorizontal: 20, paddingBottom: 16 }}>
+          <View style={{ flexGrow: 1, flexShrink: 0, flexBasis: short ? 236 : 260 }}>{field}</View>
+          {controls}
+        </ScrollView>
+      )}
+    </View>
+  );
+}
+
+/** The same counting, opened for one particular side of a place or thing. */
+export function MeasurePage({ target, onUse }: { target: string; onUse: (m: Measure) => void }) {
+  const c = useTheme();
+  const { t } = useEnv();
+  const back = useBack();
+  const { close } = useNav();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.ground }}>
+      <PageBar title={target} onBack={back} label={t.common.back} />
+      <MeasureView onUse={(m) => { onUse(m); close(); }} />
+    </View>
+  );
+}
+
+function PageBar({ title, onBack, label }: { title: string; onBack: () => void; label: string }) {
+  const { wide } = useLayout();
+  return (
+    <SafeTop off={wide}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, padding: 8 }}>
+        <IconButton icon="chevron-left" label={label} onPress={onBack} />
+        <T kind="head" style={{ flex: 1 }} numberOfLines={2}>{title}</T>
+      </View>
+    </SafeTop>
+  );
+}
+
+/** Compare a count with a real tape, and learn from it. */
+function TapePage({ unit, count, expect, onTape }: { unit: UnitKey; count: number; expect: number; onTape: (m: Measure) => void }) {
+  const c = useTheme();
+  const { t, f } = useEnv();
+  const { close, toast } = useNav();
+  const [mm, setMm] = useState<number | null>(null);
+  const [odd, setOdd] = useState(false);
+  const save = () => {
+    const hand = getState().hand;
+    if (!mm || !hand) return;
+    const check = { count, mm, at: Date.now() };
+    if (!odd && looksWrong(hand[unit], check)) return setOdd(true);
+    const next = learn(unit, hand[unit], check);
+    const diff = next.mm - hand[unit].mm;
+    update(() => ({ hand: { ...hand, [unit]: next } }));
+    buzz('done');
+    onTape(tape(mm));
+    close();
+    toast(Math.abs(diff) < 0.5 ? t.tape.same : t.tape.learned[unit](f.fine(diff), diff > 0));
+  };
+  return (
+    <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 24, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <T kind="head">{t.tape.title}</T>
+      <T color={c.soft}>{t.tape.body}</T>
+      <LengthField label={t.place.how.tape} mm={mm} onChange={(v) => { setMm(v); setOdd(false); }} onSubmit={save} testID="tape-input" />
+      {odd && <T kind="strong" color={c.warn} accessibilityLiveRegion="assertive">{t.tape.odd}</T>}
+      <Button title={odd ? t.tape.saveAnyway : t.common.save} onPress={save} disabled={!mm} testID="tape-save" />
+      <Button kind="quiet" title={t.common.cancel} onPress={close} />
+    </ScrollView>
+  );
+}
+
+function SafeTop({ children, off }: { children: React.ReactNode; off: boolean }) {
+  const inset = useSafeAreaInsets();
+  return <View style={{ paddingTop: off ? 0 : inset.top }}>{children}</View>;
+}
+
+const st = StyleSheet.create({
+  mode: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, borderRadius: 22, paddingHorizontal: 14 },
+  field: { flex: 1, borderRadius: RADIUS.l, padding: 20, overflow: 'hidden', gap: 8 },
+  part: { minHeight: 48, borderRadius: RADIUS.s, alignItems: 'center', justifyContent: 'center' },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: RADIUS.s, padding: 12 },
+});

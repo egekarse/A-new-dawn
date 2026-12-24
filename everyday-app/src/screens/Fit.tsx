@@ -1,0 +1,240 @@
+import { useMemo, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { bottleneck, checkStep, isComplete, largest } from '../engine/check';
+import { listed } from '../engine/hand';
+import type { Item, ItemKind, Place, Status, StepResult } from '../engine/types';
+import { EXAMPLE_WAY, exampleHome, isExample, newId, TYPICAL, typicalItem } from '../store/model';
+import { update, useStore } from '../store';
+import { BoxArt } from '../draw/MoveArt';
+import { buzz, useEnv, useLayout, type Env } from '../ui/env';
+import { Appear, Button, Icon, LengthField, T, Tap, TextField } from '../ui/kit';
+import { Page, useNav } from '../ui/panels';
+import { RADIUS, useTheme } from '../ui/theme';
+import { shareText } from '../ui/share';
+import { ITEM_ICON, PLACE_ICON, Row, STATUS_ICON, useStatusLook } from './parts';
+import { PlacePage } from './PlaceEditor';
+import { StepPage } from './Step';
+import { CarryFields } from './ThingEditor';
+
+/** "4 cm to spare", "3 cm too big", or the honest in-between. */
+export function spareText({ t, f }: Pick<Env, 't' | 'f'>, r: Pick<StepResult, 'status' | 'margin' | 'low' | 'high'>): string {
+  if (r.status === 'unsure') return t.fit.maybe(f.fine(r.low), f.fine(r.high));
+  return r.margin >= 0 ? t.fit.spare(f.fine(r.margin)) : t.fit.over(f.fine(r.margin));
+}
+
+export function addExample(t: Env['t']) {
+  const n = t.place.names;
+  update((s) => ({
+    places: [...s.places.filter((p) => !isExample(p.id)), ...exampleHome({ door: n.opening, lift: n.lift, corner: n.corner, niche: n.spot, boot: n.boot })],
+    way: [...s.way.filter((i) => !isExample(i)), ...EXAMPLE_WAY],
+  }));
+}
+
+export function FitView() {
+  const c = useTheme();
+  const env = useEnv();
+  const { t } = env;
+  const nav = useNav();
+  const { wide, width, short } = useLayout();
+  const draft = useStore((s) => s.draft);
+  const places = useStore((s) => s.places);
+  const way = useStore((s) => s.way);
+  const [typed, setTyped] = useState<Record<'w' | 'd' | 'h', boolean>>({ w: true, d: true, h: true });
+  const [more, setMore] = useState(false);
+  const set = (p: Partial<Item>) => update((s) => ({ draft: { ...s.draft, ...p } }));
+  const ready = typed.w && typed.d && typed.h;
+
+  const pick = (kind: ItemKind) => {
+    update(() => ({ draft: typicalItem(kind) }));
+    setTyped({ w: true, d: true, h: true });
+  };
+
+  const { onWay, others, results } = useMemo(() => {
+    const byId = new Map(places.map((p) => [p.id, p]));
+    const on = way.flatMap((i) => byId.get(i) ?? []);
+    const rest = places.filter((p) => !way.includes(p.id));
+    const res = new Map(places.filter(isComplete).map((p) => [p.id, checkStep(draft, p)]));
+    return { onWay: on, others: rest, results: res };
+  }, [places, way, draft]);
+  const wayResults = onWay.flatMap((p) => results.get(p.id) ?? []);
+  const worst = bottleneck(wayResults);
+
+  const art = (
+    <View style={{ alignItems: 'center' }}>
+      <BoxArt w={draft.w.mm} d={draft.d.mm} h={draft.h.mm} width={wide ? Math.min(420, width * 0.38) : Math.min(420, width - 40)} height={short ? 130 : wide ? 240 : 170}
+        label={`${t.fit.kinds[draft.kind]}, ${env.f.measure(draft.w)} × ${env.f.measure(draft.d)} × ${env.f.measure(draft.h)}`} />
+    </View>
+  );
+  const input = (
+    <View style={{ gap: 16 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} accessibilityRole="radiogroup" accessibilityLabel={t.fit.name}>
+        {(Object.keys(TYPICAL) as ItemKind[]).map((k) => {
+          const on = draft.kind === k;
+          return (
+            <Tap key={k} role="radio" state={{ selected: on }} label={t.fit.kinds[k]} onPress={() => pick(k)}
+              style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: on ? c.ink : c.surface }}>
+              <Icon name={ITEM_ICON[k]} size={18} color={on ? c.ground : c.soft} />
+              <T kind="small" color={on ? c.ground : c.ink}>{t.fit.kinds[k]}</T>
+            </Tap>
+          );
+        })}
+      </ScrollView>
+      {art}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {(['w', 'd', 'h'] as const).map((k) => (
+          <LengthField key={k} big testID={`dim-${k}`} label={t.fit.size[k]} mm={typed[k] ? draft[k].mm : null}
+            onChange={(mm) => {
+              setTyped((o) => ({ ...o, [k]: !!mm }));
+              if (mm) set({ [k]: listed(mm) });
+            }} />
+        ))}
+      </View>
+      {more && (
+        <Appear>
+          <CarryFields kind={draft.kind} turn={draft.turn} onTurn={(turn) => set({ turn })} diag={draft.diag} onDiag={(diag) => set({ diag })} strip={draft.strip ?? {}} onStrip={(strip) => set({ strip })} />
+        </Appear>
+      )}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button style={{ flex: 1 }} kind="quiet" title={more ? t.fit.less : t.fit.more} onPress={() => setMore(!more)} />
+        <Button style={{ flex: 1 }} kind="quiet" icon="bookmark" title={t.common.save} label={t.fit.keep} disabled={!ready} onPress={() => nav.open(<KeepPage draft={draft} />, { small: true })} />
+      </View>
+    </View>
+  );
+
+  const line = (p: Place) => {
+    const r = results.get(p.id);
+    return r ? (
+      <ResultRow key={p.id} place={p} r={r} onPress={() => nav.open(<StepPage placeId={p.id} />)} />
+    ) : (
+      <Row key={p.id} icon={PLACE_ICON[p.kind]} title={p.name} sub={t.fit.missing} onPress={() => nav.open(<PlacePage place={p} />)} />
+    );
+  };
+  const verdict: Record<Status, string> = {
+    fits: t.fit.getsIn, snug: t.fit.getsInSnug, unsure: t.fit.getsInUnsure, no: t.fit.stuck(places.find((p) => p.id === worst?.placeId)?.name ?? ''),
+  };
+
+  const answers = !places.length ? (
+    <View style={{ gap: 12, paddingTop: 8 }}>
+      <T kind="head">{t.fit.empty}</T>
+      <T color={c.soft}>{t.fit.emptyBody}</T>
+      <Button title={t.fit.addPlace} icon="plus" onPress={() => nav.open(<PlacePage />)} testID="add-place" />
+      <Button kind="quiet" title={t.fit.example} onPress={() => addExample(t)} testID="example" />
+    </View>
+  ) : !ready ? (
+    <T color={c.soft}>{t.fit.needSize}</T>
+  ) : (
+    <View style={{ gap: 20 }}>
+      {onWay.length > 0 && (
+        <View style={{ gap: 8 }}>
+          {worst && <Verdict status={worst.status} title={verdict[worst.status]} sub={spareText(env, worst)} />}
+          <T kind="small" color={c.soft} style={{ marginTop: 6 }}>{t.fit.way}</T>
+          {onWay.map(line)}
+          <Button kind="plain" title={t.fit.limits} onPress={() => nav.open(<LimitsPage />)} />
+        </View>
+      )}
+      {others.length > 0 && (
+        <View style={{ gap: 8 }}>
+          <T kind="small" color={c.soft}>{onWay.length ? t.fit.others : t.book.places}</T>
+          {others.map(line)}
+        </View>
+      )}
+      <Button kind="quiet" title={t.fit.addPlace} icon="plus" onPress={() => nav.open(<PlacePage />)} />
+    </View>
+  );
+
+  if (wide) {
+    return (
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingTop: 0 }} keyboardShouldPersistTaps="handled">{input}</ScrollView>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingTop: 0 }}>{answers}</ScrollView>
+      </View>
+    );
+  }
+  return (
+    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingTop: 0, gap: 24 }} keyboardShouldPersistTaps="handled">
+      {input}
+      {answers}
+    </ScrollView>
+  );
+}
+
+function Verdict({ status, title, sub }: { status: Status; title: string; sub: string }) {
+  const look = useStatusLook(status);
+  return (
+    <View accessible accessibilityLiveRegion="polite" testID="verdict" style={{ backgroundColor: look.bg, borderRadius: RADIUS.m, padding: 16, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+      <Icon name={STATUS_ICON[status]} size={30} color={look.fg} />
+      <View style={{ flex: 1 }}>
+        <T kind="head" color={look.fg} accessibilityRole="text">{title}</T>
+        <T kind="small">{sub}</T>
+      </View>
+    </View>
+  );
+}
+
+function ResultRow({ place, r, onPress }: { place: Place; r: StepResult; onPress: () => void }) {
+  const env = useEnv();
+  const { t } = env;
+  const look = useStatusLook(r.status);
+  const spare = spareText(env, r);
+  return (
+    <Row icon={PLACE_ICON[place.kind]} title={place.name} sub={spare} label={t.a11y.result(place.name, t.fit.status[r.status], spare)} onPress={onPress}
+      right={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 130 }}>
+          <T kind="small" color={look.fg} style={{ textAlign: 'right', flexShrink: 1 }}>{t.fit.status[r.status]}</T>
+          <Icon name={STATUS_ICON[r.status]} size={22} color={look.fg} />
+        </View>
+      } />
+  );
+}
+
+/** Name the thing and keep it in the notebook. */
+function KeepPage({ draft }: { draft: Item }) {
+  const { t } = useEnv();
+  const { close, toast } = useNav();
+  const [name, setName] = useState('');
+  const save = () => {
+    update((s) => ({ items: [{ ...draft, id: newId(), name: name.trim() || t.fit.kinds[draft.kind], createdAt: Date.now() }, ...s.items] }));
+    buzz('done');
+    close();
+    toast(t.fit.kept);
+  };
+  return (
+    <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 24, gap: 14 }} keyboardShouldPersistTaps="handled">
+      <T kind="head">{t.fit.keep}</T>
+      <TextField label={t.common.name} value={name} onChange={setName} placeholder={t.fit.kinds[draft.kind]} maxLength={40} autoFocus onSubmitEditing={save} returnKeyType="done" />
+      <Button title={t.common.save} icon="check" onPress={save} />
+      <Button kind="quiet" title={t.common.cancel} onPress={close} />
+    </ScrollView>
+  );
+}
+
+const LIMIT_KINDS = ['sofa', 'wardrobe', 'table', 'mattress', 'fridge', 'box'] as const;
+
+/** The largest of each kind that gets in: a list to take to the shop. */
+export function LimitsPage() {
+  const c = useTheme();
+  const { t, f } = useEnv();
+  const { toast } = useNav();
+  const places = useStore((s) => s.places);
+  const way = useStore((s) => s.way);
+  const lines = useMemo(() => {
+    const on = way.flatMap((i) => places.find((p) => p.id === i) ?? []).filter(isComplete);
+    return LIMIT_KINDS.map((k) => {
+      const typical = typicalItem(k);
+      // Shrink the places to the short end of their ranges, so the answer is one to rely on.
+      const safe = on.map((p) => ({ ...p, m: Object.fromEntries(Object.entries(p.m).map(([key, m]) => [key, { ...m!, mm: m!.mm - m!.err }])) as Place['m'] }));
+      const max = largest(typical, 'w', safe);
+      const [name, d, h] = [t.fit.kinds[k], f.len(typical.d.mm), f.len(typical.h.mm)];
+      return { k, text: max === null ? t.fit.limitNone(name) : max >= 6000 ? t.fit.limitAny(name, d, h) : t.fit.limitLine(name, f.len(max), d, h) };
+    });
+  }, [places, way, t, f]);
+  return (
+    <Page title={t.fit.limits} footer={<Button title={t.common.share} icon="share-2" onPress={async () => {
+      const how = await shareText(t.fit.shareTitle, `${t.fit.shareTitle}\n\n${lines.map((l) => l.text).join('\n')}`);
+      if (how === 'copied') toast(t.common.copied);
+    }} />}>
+      <T color={c.soft}>{t.fit.limitsBody}</T>
+      <View style={{ gap: 8 }}>{lines.map((l) => <Row key={l.k} icon={ITEM_ICON[l.k]} title={l.text} />)}</View>
+    </Page>
+  );
+}

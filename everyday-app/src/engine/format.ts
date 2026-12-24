@@ -1,0 +1,73 @@
+import type { Measure } from './types';
+
+export type LengthUnit = 'cm' | 'in';
+
+const IN = 25.4;
+const perUnit = (u: LengthUnit) => (u === 'cm' ? 10 : IN);
+
+/** Decimals worth showing for a given range: never more than the measurement can support. */
+export function decimalsFor(err: number, u: LengthUnit): number {
+  return err < (u === 'cm' ? 10 : 6) ? 1 : 0;
+}
+
+export function number(mm: number, u: LengthUnit, comma: boolean, decimals = 1): string {
+  const f = 10 ** decimals;
+  const v = Math.round((mm / perUnit(u)) * f) / f;
+  const s = Number.isInteger(v) ? String(v) : v.toFixed(decimals);
+  return comma ? s.replace('.', ',') : s;
+}
+
+export type Format = ReturnType<typeof makeFormat>;
+
+export function makeFormat(u: LengthUnit, comma: boolean) {
+  const sym = u === 'cm' ? 'cm' : 'in';
+  const len = (mm: number, decimals = 1) => `${number(mm, u, comma, decimals)} ${sym}`;
+  return {
+    unit: u,
+    sym,
+    comma,
+    /** A plain length: "92 cm". */
+    len,
+    /** Without the unit, for fields. */
+    num: (mm: number, decimals = 1) => number(mm, u, comma, decimals),
+    /** A measurement, with only the decimals its range supports. */
+    measure: (m: Measure) => len(m.mm, decimalsFor(m.err, u)),
+    /** The two ends of a measurement's range. */
+    ends: (m: Measure): [string, string] => {
+      const d = decimalsFor(m.err, u);
+      return [len(Math.max(0, m.mm - m.err), d), len(m.mm + m.err, d)];
+    },
+    /** "± 4 cm" */
+    plus: (m: Measure) => `± ${len(m.err, decimalsFor(m.err, u))}`,
+    /** Small differences, shown in mm when that reads better. */
+    fine: (mm: number) => (u === 'cm' && Math.abs(mm) < 10 ? `${Math.max(1, Math.round(Math.abs(mm)))} mm` : len(Math.abs(mm))),
+    /** Reads "92", "92,5", "92.5", "1.20 m" and "3' 2\"" into mm. */
+    parse: (text: string): number | null => parseLength(text, u),
+    angle: (deg: number) => `${Math.max(5, Math.round(deg / 5) * 5)}°`,
+  };
+}
+
+export function parseLength(text: string, u: LengthUnit): number | null {
+  const s = text.trim().toLowerCase().replace(',', '.');
+  if (!s) return null;
+  const feet = s.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft)\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/);
+  if (feet) return (Number(feet[1]) * 12 + Number(feet[2] ?? 0)) * IN;
+  const m = s.match(/^(\d*\.?\d+|\d+\.)\s*(mm|cm|m|in|")?$/);
+  if (!m) return null;
+  const v = Number(m[1]);
+  const k = m[2] === 'mm' ? 1 : m[2] === 'cm' ? 10 : m[2] === 'm' ? 1000 : m[2] ? IN : perUnit(u);
+  const mm = v * k;
+  return Number.isFinite(mm) && mm > 0 && mm < 100000 ? mm : null;
+}
+
+/** 4.5 as "4½", so counts read the way people say them. */
+export function countText(n: number, comma: boolean): string {
+  const q = Math.round(n * 4) / 4;
+  if (Math.abs(q - n) > 0.02) {
+    const s = n.toFixed(1);
+    return comma ? s.replace('.', ',') : s;
+  }
+  const whole = Math.floor(q);
+  const part = { 0: '', 0.25: '¼', 0.5: '½', 0.75: '¾' }[q - whole] ?? '';
+  return whole === 0 && part ? part : `${whole}${part}`;
+}

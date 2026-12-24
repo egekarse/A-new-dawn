@@ -1,0 +1,130 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { checkStep, isComplete, nearestFix, stripped } from '../engine/check';
+import type { Field, Measure, PartResult, Place } from '../engine/types';
+import { update, useStore } from '../store';
+import { MoveArt } from '../draw/MoveArt';
+import { useEnv, useLayout } from '../ui/env';
+import { Appear, Button, Choice, Icon, IconButton, T } from '../ui/kit';
+import { Page, useNav } from '../ui/panels';
+import { RADIUS, useTheme } from '../ui/theme';
+import { spareText } from './Fit';
+import { MeasurePage } from './Measure';
+import { PlacePage } from './PlaceEditor';
+import { STATUS_ICON, useStatusLook } from './parts';
+
+/** One place up close: how to get the thing past it, and how sure that is. */
+export function StepPage({ placeId }: { placeId: string }) {
+  const c = useTheme();
+  const env = useEnv();
+  const { t, f } = env;
+  const nav = useNav();
+  const { width, wide } = useLayout();
+  const place = useStore((s) => s.places.find((p) => p.id === placeId));
+  const item = useStore((s) => s.draft);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [replay, setReplay] = useState(0);
+  if (!place || !isComplete(place)) return <Page title={place?.name ?? ''}>{null}</Page>;
+
+  const r = checkStep(item, place);
+  const k = picked !== null && picked < r.parts.length ? picked : r.deciding;
+  const part = r.parts[k]!;
+  const w = Math.min(560, wide ? width - 32 : width) - 40;
+  // Only worth saying when a slightly smaller one would do.
+  const near = r.margin < 0 ? nearestFix(item, [place]) : null;
+  const fix = near && near.cut < item[near.side].mm * 0.25 ? near : null;
+  const light = r.margin < 0 ? stripped(item) : null;
+  const partName = (p: PartResult) => (place.kind === 'stairs' && p.part === 'through' ? t.detail.parts.flight : t.detail.parts[p.part]);
+  const fields = t.place.fields[place.kind] as Record<string, string>;
+  const how = part.margin < 0 && part.high < 0 ? (part.part === 'inside' ? t.detail.noRoom : t.detail.noWay) : moveText(env, part);
+  const blur = r.status === 'unsure' ? r.blur : undefined;
+  const again = () => {
+    if (!blur) return;
+    const label = blur.on === 'place' ? fields[blur.field]! : blur.field === 'diag' ? t.fit.diag : t.fit.size[blur.field as 'w'];
+    nav.open(<MeasurePage target={t.measure.forTarget(label, blur.on === 'place' ? place.name : t.fit.kinds[item.kind])} onUse={(m: Measure) =>
+      update((s) => blur.on === 'place'
+        ? { places: s.places.map((p): Place => (p.id === place.id ? { ...p, m: { ...p.m, [blur.field as Field]: m } } : p)) }
+        : { draft: { ...s.draft, [blur.field]: m } })} />);
+  };
+
+  return (
+    <Page title={place.name} right={<IconButton icon="pencil" label={t.detail.editPlace} onPress={() => nav.open(<PlacePage place={place} />)} />}>
+      {r.parts.length > 1 && (
+        <Choice label={place.name} value={String(k)} onChange={(x) => setPicked(Number(x))}
+          options={r.parts.map((p, i) => ({ key: String(i), title: partName(p), icon: p.margin < 0 ? 'circle-x' : p.low < 0 ? 'circle-question-mark' : 'circle-check' }))} />
+      )}
+      <View>
+        <MoveArt item={item} place={place} part={part} width={w} height={Math.min(320, w * 0.82)} label={`${t.a11y.drawing}. ${how}`} replayKey={replay} />
+        <View style={{ position: 'absolute', right: 0, bottom: 0 }}>
+          <IconButton icon="rotate-ccw" label={t.common.replay} bg={c.surface} onPress={() => setReplay(replay + 1)} />
+        </View>
+      </View>
+      <Appear k={`${k}${part.pose.move}`} style={{ gap: 16 }}>
+        <Banner part={part} text={how} tight={r.status === 'snug'} />
+        <SpareBar part={part} />
+      </Appear>
+      {blur && (
+        <View style={{ gap: 12 }}>
+          <T>{blur.on === 'place' ? t.detail.blurPlace(fields[blur.field]!) : t.detail.blurItem(blur.field === 'diag' ? t.fit.diag : t.fit.size[blur.field as 'w'])}</T>
+          <Button title={t.detail.remeasure} icon="hand" onPress={again} testID="remeasure" />
+        </View>
+      )}
+      {fix && <T>{t.detail.fix[fix.side](f.len(fix.max))}</T>}
+      {light && <T>{checkStep(light, place).margin >= 0 ? t.detail.strippedOk : t.detail.strippedNo}</T>}
+      {r.margin >= 0 && r.status !== 'unsure' && <T kind="small" color={c.soft}>{t.detail.allow}</T>}
+      {place.kind === 'stairs' && <T kind="small" color={c.soft}>{t.detail.stairsNote}</T>}
+    </Page>
+  );
+
+}
+
+/** What to do here, in one line. */
+function Banner({ part, text, tight }: { part: PartResult; text: string; tight: boolean }) {
+  const status = part.high < 0 ? 'no' : part.low < 0 ? 'unsure' : tight ? 'snug' : 'fits';
+  const look = useStatusLook(status);
+  const env = useEnv();
+  return (
+    <View style={{ backgroundColor: look.bg, borderRadius: RADIUS.m, padding: 16, flexDirection: 'row', gap: 12 }}>
+      <Icon name={STATUS_ICON[status]} size={26} color={look.fg} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <T kind="strong">{text}</T>
+        <T kind="small" color={look.fg}>{spareText(env, { ...part, status })}</T>
+      </View>
+    </View>
+  );
+}
+
+function moveText({ t, f }: ReturnType<typeof useEnv>, { pose, part }: PartResult): string {
+  const m = t.detail.moves;
+  const a = f.angle(pose.angle);
+  switch (pose.move) {
+    case 'tilt': return m.tilt(a);
+    case 'lean': return m.lean(a);
+    case 'raise': return m.raise(a);
+    case 'side': return part === 'inside' ? m.sideIn : m.side;
+    default: return m[pose.move];
+  }
+}
+
+/** Spare room as a band: left of the line is too big, right of it is room to spare. */
+function SpareBar({ part }: { part: PartResult }) {
+  const c = useTheme();
+  const { t, f } = useEnv();
+  const reach = Math.max(100, Math.abs(part.low), Math.abs(part.high)) * 1.12;
+  const at = (x: number) => `${(50 + (x / reach) * 50).toFixed(2)}%` as const;
+  const seg = (lo: number, hi: number, color: string) =>
+    hi > lo ? <View style={{ position: 'absolute', left: at(lo), width: `${(((hi - lo) / reach) * 50).toFixed(2)}%`, top: 6, height: 16, backgroundColor: color, borderRadius: 4, minWidth: 4 }} /> : null;
+  return (
+    <View accessible accessibilityLabel={`${t.detail.range}: ${spareText({ t, f }, { ...part, status: part.low < 0 && part.high > 0 ? 'unsure' : 'fits' })}`} style={{ gap: 4 }}>
+      <View style={{ height: 28, borderRadius: 8, backgroundColor: c.sunk, overflow: 'hidden' }}>
+        {seg(part.low, Math.min(0, part.high), c.bad)}
+        {seg(Math.max(0, part.low), part.high, c.ok)}
+        <View style={{ position: 'absolute', left: '50%', top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: c.ink }} />
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <T kind="small" color={c.soft}>{t.fit.over(f.len(reach / 1.12, 0))}</T>
+        <T kind="small" color={c.soft}>{t.fit.spare(f.len(reach / 1.12, 0))}</T>
+      </View>
+    </View>
+  );
+}
