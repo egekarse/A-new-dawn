@@ -126,3 +126,22 @@ export function bounds(pts: P2[]) {
   const y = Math.min(...ys);
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
+
+/** The outline round a handful of points. */
+export function hull(pts: P2[]): P2[] {
+  const q = [...pts].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const side = (list: P2[]) => {
+    const out: P2[] = [];
+    for (const p of list) {
+      for (let n = out.length; n > 1; n = out.length) {
+        const [a, b] = [out[n - 2]!, out[n - 1]!];
+        if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 1e-6) break;
+        out.pop();
+      }
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...side(q), ...side(q.reverse())];
+}

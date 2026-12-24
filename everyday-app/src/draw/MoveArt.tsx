@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
-import type { Item, PartResult, Place } from '../engine/types';
+import type { Item, Mat3, PartResult, Place } from '../engine/types';
 import { useProgress } from '../ui/kit';
 import { useEnv } from '../ui/env';
 import { useTheme, type Palette } from '../ui/theme';
-import { bounds, boxFaces, clipZ, pathOf, project, tapeStrip, turnTo, type P2, type P3 } from './iso';
+import { apply, bounds, boxFaces, clipZ, hull, pathOf, project, tapeStrip, turnTo, type P2, type P3 } from './iso';
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
@@ -19,10 +19,12 @@ type Props = { item: Item; place: Place; part: PartResult; width: number; height
 export function MoveArt(props: Props) {
   const { calm } = useEnv();
   const flat = props.part.part === 'turn';
+  // Seen from the side, unless it is the width that stops it.
+  const climb = props.place.kind === 'stairs' && !flat && (props.place.m.w?.mm ?? 0) >= props.part.pose.ext[0];
   const [p] = useProgress(flat ? 2600 : 2200, `${props.place.id}${props.part.part}${props.replayKey}`, calm, flat ? 0.55 : 0.72);
   return (
     <View accessible role="img" accessibilityLabel={props.label} style={{ width: props.width, height: props.height }}>
-      {flat ? <CornerPlan {...props} p={p} /> : <Passage {...props} p={p} />}
+      {flat ? <CornerPlan {...props} p={p} /> : climb ? <Climb {...props} p={p} /> : <Passage {...props} p={p} />}
     </View>
   );
 }
@@ -101,7 +103,6 @@ function Passage({ item, place, part, width, height, p }: Props & { p: number })
   // The shape that would have to pass, drawn where it hits.
   const cut: P3[] = [[-e[0] / 2, 0, 0], [e[0] / 2, 0, 0], [e[0] / 2, e[1], 0], [-e[0] / 2, e[1], 0]];
   const edge = Math.max(3, Math.min(6, k * 45));
-  const steps = place.kind === 'stairs';
 
   return (
     <Svg width={width} height={height}>
@@ -118,9 +119,6 @@ function Passage({ item, place, part, width, height, p }: Props & { p: number })
         </>
       ) : (
         <>
-          {steps && [0, 1, 2, 3].map((i) => (
-            <Path key={i} d={path([[-W / 2, i * 90, 60 + i * 130], [W / 2, i * 90, 60 + i * 130], [W / 2, i * 90, 190 + i * 130], [-W / 2, i * 90, 190 + i * 130]])} fill={i % 2 ? c.line : c.sunk} />
-          ))}
           <Path d={path(footprint)} fill={c.ink} opacity={0.08} />
           {draw(true)}
           <Path d={path(scene.wall) + path(scene.hole)} fillRule="evenodd" fill={c.surface} stroke={c.line} strokeWidth={1} />
@@ -129,6 +127,79 @@ function Passage({ item, place, part, width, height, p }: Props & { p: number })
         </>
       )}
       {stopped && <Path d={path(cut)} fill={c.bad} fillOpacity={0.18} stroke={c.bad} strokeWidth={3} strokeDasharray="7 5" strokeLinejoin="round" />}
+    </Svg>
+  );
+}
+
+/** Up the stairs, from the side. The engine's own model: steps 21 up and 28 along, headroom straight up. */
+function Climb({ item, place, part, width, height, p }: Props & { p: number }) {
+  const c = useTheme();
+  const { pose } = part;
+  const h = place.m.h?.mm ?? 2000;
+  const passes = part.margin >= 0;
+  const dims: P3 = [item.w.mm, item.h.mm, item.d.mm];
+  const slope = 0.75;
+  const floor = (z: number) => Math.max(0, z * slope);
+  /** Corners of the side view, around the middle, as [along, up]. */
+  const outline = (R: Mat3): P2[] =>
+    hull([-1, 1].flatMap((a) => [-1, 1].flatMap((b) => [-1, 1].map((d) => {
+      const q = apply(R, [(a * dims[0]) / 2, (b * dims[1]) / 2, (d * dims[2]) / 2]);
+      return [q[2], q[1]] as P2;
+    }))));
+  const lift = (o: P2[], z: number) => Math.max(...o.map((q) => floor(z + q[0]) - q[1]));
+
+  const end = useMemo(() => {
+    const o = outline(pose.R);
+    const goal = pose.ext[2] / 2 + 560;
+    if (passes) return { z: goal, hit: null as P2 | null };
+    for (let z = -pose.ext[2]; z < goal; z += 20) {
+      const y = lift(o, z);
+      const hit = o.find((q) => z + q[0] > 0 && y + q[1] > h + (z + q[0]) * slope);
+      if (hit) return { z, hit: [z + hit[0], y + hit[1]] as P2 };
+    }
+    return { z: goal, hit: null };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [part, h, ...dims]);
+
+  const half = Math.max(dims[2], pose.ext[2]) / 2;
+  const from = -half - 120;
+  const left = from - half - 80;
+  const right = Math.max(pose.ext[2] + 760, 1700);
+  const top = Math.max(h + right * slope, dims[1]);
+  const pad = 10;
+  const k = Math.min((width - pad * 2) / (right - left), (height - pad * 2) / top);
+  const ox = (width - (right - left) * k) / 2;
+  const oy = height - (height - top * k) / 2;
+  const at = ([z, y]: P2): P2 => [ox + (z - left) * k, oy - y * k];
+  const path = (q: P2[], close = true) => pathOf(q.map(at), close);
+
+  const o = outline(turnTo(pose.R, span(p, 0.1, 0.4)));
+  const z = mix(from, end.z, span(p, 0.42, 0.96));
+  const y = lift(o, z);
+  const body = o.map((q) => [q[0] + z, q[1] + y] as P2);
+  // Parcel tape round the middle, across the long way.
+  const strip = (): P2[] | null => {
+    if (body.length !== 4) return null;
+    const far = (a: P2, b: P2) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const [q0, q1, q2, q3] = (far(body[0]!, body[1]!) > far(body[1]!, body[2]!) ? body : [body[1]!, body[2]!, body[3]!, body[0]!]) as [P2, P2, P2, P2];
+    const part = (a: P2, b: P2, t: number): P2 => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
+    return [part(q0, q1, 0.45), part(q0, q1, 0.55), part(q3, q2, 0.55), part(q3, q2, 0.45)];
+  };
+  const band = strip();
+  const treads: P2[] = [[left, 0]];
+  for (let i = 1; i * 280 <= right; i++) treads.push([i * 280, (i - 1) * 210], [i * 280, i * 210]);
+  const last = treads[treads.length - 1]!;
+  treads.push([right, last[1]]);
+  const line = Math.max(3.5, Math.min(6, k * 60));
+  const done = end.hit && p > 0.93 ? at(end.hit) : null;
+  return (
+    <Svg width={width} height={height}>
+      <Path d={path([...treads, [right, h + right * slope], [0, h], [left, h]])} fill={c.surface} />
+      <Path d={path(body)} fill={c.card} stroke={c.cardMid} strokeWidth={1.5} strokeLinejoin="round" />
+      {band && <Path d={path(band)} fill={c.tapeLight} />}
+      <Path d={path(treads, false)} stroke={c.tape} strokeWidth={line} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      <Path d={path([[left, h], [0, h], [right, h + right * slope]], false)} stroke={c.tape} strokeWidth={line} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      {done && <Circle cx={done[0]} cy={done[1]} r={13} fill={c.bad} fillOpacity={0.25} stroke={c.bad} strokeWidth={3} />}
     </Svg>
   );
 }
