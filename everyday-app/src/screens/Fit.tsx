@@ -177,13 +177,8 @@ function ResultRow({ place, r, onPress }: { place: Place; r: StepResult; onPress
   const look = useStatusLook(r.status);
   const spare = spareText(env, r);
   return (
-    <Row icon={PLACE_ICON[place.kind]} title={place.name} sub={spare} label={t.a11y.result(place.name, t.fit.status[r.status], spare)} onPress={onPress}
-      right={
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: 130 }}>
-          <T kind="small" color={look.fg} style={{ textAlign: 'right', flexShrink: 1 }}>{t.fit.status[r.status]}</T>
-          <Icon name={STATUS_ICON[r.status]} size={22} color={look.fg} />
-        </View>
-      } />
+    <Row icon={PLACE_ICON[place.kind]} title={place.name} sub={r.status === 'unsure' ? t.fit.status.unsure : `${t.fit.status[r.status]}, ${spare}`} subColor={look.fg} label={t.a11y.result(place.name, t.fit.status[r.status], spare)} onPress={onPress}
+      right={<Icon name={STATUS_ICON[r.status]} size={26} color={look.fg} />} />
   );
 }
 

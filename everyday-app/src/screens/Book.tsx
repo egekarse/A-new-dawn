@@ -97,7 +97,7 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
       )}
       {total > 6 && <TextField label={t.book.search} value={q} onChange={setQ} returnKeyType="search" />}
       {none && <T color={c.soft}>{t.book.noMatch}</T>}
-      {wide ? <View style={{ flexDirection: 'row', gap: 24 }}><View style={{ flex: 1 }}>{a}</View><View style={{ flex: 1 }}>{b}</View></View> : <>{a}{b}</>}
+      {wide && (things.length > 0 || lengths.length > 0) && places.length > 0 ? <View style={{ flexDirection: 'row', gap: 24 }}><View style={{ flex: 1 }}>{a}</View><View style={{ flex: 1 }}>{b}</View></View> : <>{a}{b}</>}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button style={{ flex: 1 }} kind="quiet" icon="plus" title={t.book.addPlace} onPress={() => nav.open(<PlacePage />)} />
         <Button style={{ flex: 1 }} kind="quiet" icon="plus" title={t.book.addThing} onPress={() => nav.open(<ThingPage />)} />

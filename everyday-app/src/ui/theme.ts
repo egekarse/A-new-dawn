@@ -46,7 +46,7 @@ const light: Palette = {
 const dim: Palette = {
   dark: true,
   ground: '#2A3044', surface: '#353C53', sunk: '#232838', quiet: '#434B66', ink: '#F1EFE8', soft: '#BAC0D1', line: '#474F69',
-  tape: '#2F62DF', tapeDeep: '#234DB8', tapeLight: '#86A6F3', onTape: '#FFFFFF', onTapeSoft: '#DCE6FF', link: '#A5BEFA', wash: '#3A4A78',
+  tape: '#2B5CD6', tapeDeep: '#234DB8', tapeLight: '#86A6F3', onTape: '#FFFFFF', onTapeSoft: '#DCE6FF', link: '#A5BEFA', wash: '#3A4A78',
   card: '#DDB87F', cardMid: '#C0945A', cardDark: '#96703F', onCard: '#2E1D06',
   ok: '#8AD8AC', warn: '#F0C06C', bad: '#FFA898', okWash: '#2C4B45', warnWash: '#514632', badWash: '#573B44',
   shade: 'rgba(12,15,24,0.6)',

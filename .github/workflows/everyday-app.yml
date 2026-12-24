@@ -1,0 +1,52 @@
+name: Karış
+
+on:
+  pull_request:
+    paths: ['everyday-app/**', '.github/workflows/everyday-app.yml']
+  push:
+    branches: [main]
+    paths: ['everyday-app/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: karis-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: everyday-app
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: everyday-app/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  # An installable APK for trying the app on a real phone. It is signed with the public debug key,
+  # so it is not for the store.
+  apk:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: everyday-app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+        working-directory: everyday-app/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: karis-apk
+          path: everyday-app/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30

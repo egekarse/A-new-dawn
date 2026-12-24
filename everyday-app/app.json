@@ -4,7 +4,6 @@
     "slug": "karis",
     "version": "1.0.0",
     "orientation": "default",
-    "scheme": "karis",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#F3F2EE",

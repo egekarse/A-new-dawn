@@ -24,7 +24,9 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   const c = useTheme();
   const { t, f } = useEnv();
   const nav = useNav();
-  const { wide, short } = useLayout();
+  const { wide, short, width, height } = useLayout();
+  // Side by side only when that leaves both halves a good shape; an unfolded phone is better stacked.
+  const beside = wide && (height < 620 || width >= 1000);
   const hand = useStore((s) => s.hand);
   const paper = useStore((s) => s.settings.paper);
   const [mode, setMode] = useState<Mode>('span');
@@ -196,7 +198,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   return (
     <View style={{ flex: 1, gap: 12 }}>
       {modes}
-      {wide ? (
+      {beside ? (
         <View style={{ flex: 1, flexDirection: 'row', gap: 20, paddingHorizontal: 20, paddingBottom: 20 }}>
           <View style={{ flex: 1.4 }}>{field}</View>
           {controls && (
