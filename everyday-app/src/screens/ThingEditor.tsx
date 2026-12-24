@@ -42,7 +42,7 @@ export function ThingPage({ item, seed }: { item?: Item; seed?: Sides }) {
     nav.close();
   };
   useGuard(dirty, () => nav.open(
-    <Ask title={t.common.leaveTitle} actions={[...(ready ? [{ title: t.common.keep, kind: 'main' as const, onPress: save }] : []), { title: t.common.discard, onPress: nav.close }, ...(ready ? [] : [{ title: t.common.cancel, onPress: () => {} }])]} />, { small: true }));
+    <Ask title={ready ? t.common.leaveTitle : t.common.leaveBare} actions={[...(ready ? [{ title: t.common.keep, kind: 'main' as const, onPress: save }] : []), { title: ready ? t.common.discard : t.common.leave, onPress: nav.close }, ...(ready ? [] : [{ title: t.common.cancel, onPress: () => {} }])]} />, { small: true }));
   return (
     <Page title={item ? t.thing.edit : t.thing.new}
       right={item && <IconButton icon="trash" label={t.common.remove} color={c.bad} onPress={() => nav.open(

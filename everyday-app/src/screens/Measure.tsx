@@ -274,7 +274,7 @@ function TapePage({ unit, count, expect, onTape }: { unit: UnitKey; count: numbe
     <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 24, gap: 14 }} keyboardShouldPersistTaps="handled">
       <T kind="head">{t.tape.title}</T>
       <T color={c.soft}>{t.tape.body}</T>
-      <LengthField label={t.place.how.tape} mm={mm} onChange={(v) => { setMm(v); setOdd(false); }} onSubmit={save} testID="tape-input" />
+      <LengthField label={t.tape.field} mm={mm} onChange={(v) => { setMm(v); setOdd(false); }} onSubmit={save} testID="tape-input" />
       {odd && <T kind="strong" color={c.warn} accessibilityLiveRegion="assertive">{t.tape.odd}</T>}
       <Button title={odd ? t.tape.saveAnyway : t.common.save} onPress={save} disabled={!mm} testID="tape-save" />
       <Button kind="quiet" title={t.common.cancel} onPress={close} />

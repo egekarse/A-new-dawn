@@ -41,7 +41,7 @@ test('first run, counting, undo, averaging and learning from a tape', {}, async 
   await btn('Count again').click();
   for (let i = 0; i < 4; i++) await id('hop-field').click();
   ok(await p.getByText('Average of 2 counts').isVisible(), 'shows the average');
-  await btn('I have a tape').click(); await settle();
+  await btn('Check with a tape').click(); await settle();
   await id('tape-input').fill('30'); await id('tape-save').click();
   ok(await p.getByText('That is a long way off').isVisible(), 'warns about a slip');
   eq((await saved()).hand.span.checks.length, 0, 'a slip is not learned');
@@ -75,8 +75,8 @@ test('saving to a new place, asking before losing changes, and reading it back a
   await id('measure-save').click(); await settle();
   await btn(/^A place/).click(); await btn('Stairs').click(); await btn('Stair width').click(); await settle();
   await p.keyboard.press('Escape'); await settle();
-  ok(await p.getByText('Keep your changes?').isVisible(), 'asks first');
-  await btn('Keep').click(); await settle();
+  ok(await p.getByText('Save your changes?').isVisible(), 'asks first');
+  await btn('Save').click(); await settle();
   let s = await saved();
   eq(s.places.length, 1, 'kept'); eq(s.way.length, 1, 'stairs are on the way in');
   await id('tab-fit').click();
@@ -98,7 +98,7 @@ test('screen ruler: match a card, then measure', {}, async (p) => {
   const px = Object.values(s.screens)[0];
   ok(Math.abs(px - (6.3 - 40 / 85.6)) < 0.05, `scale follows the finger: ${px}`);
   await btn('A little more').click(); await btn('Save').click(); await settle();
-  await btn(/^Just keep the length/).click(); await p.keyboard.type('Bolt'); await p.keyboard.press('Enter');
+  await btn(/^Just save the length/).click(); await p.keyboard.type('Bolt'); await p.keyboard.press('Enter');
   const n = (await saved()).notes[0];
   eq(n.name, 'Bolt', 'note name'); ok(Math.abs(n.m.mm - 30.5) < 0.6, `ruler length ${n.m.mm}`);
 });
@@ -123,12 +123,12 @@ test('fit screen: bad numbers, keeping a thing, and opening it from the notebook
   eq(await id('dim-w').getAttribute('aria-invalid'), 'true', 'marks the field');
   await id('dim-w').fill('60'); await id('dim-d').fill('60'); await id('dim-h').fill('85');
   eq((await id('verdict').innerText()).split('\n')[0], 'It gets in', 'a washer-sized box gets in');
-  await btn('Keep this thing').click(); await settle(); await p.keyboard.type('Old washer'); await p.keyboard.press('Enter'); await settle();
+  await btn('Save this thing').click(); await settle(); await p.keyboard.type('Old washer'); await p.keyboard.press('Enter'); await settle();
   eq((await saved()).items[0].name, 'Old washer', 'kept');
   await p.getByRole('radio', { name: 'Fridge' }).click();
   await id('tab-book').click(); await btn(/^Old washer/).click(); await settle(); await btn('See if it fits').click(); await settle();
   eq(await id('dim-h').inputValue(), '85', 'back on the fit screen');
-  await btn('Biggest that gets in').click(); await settle();
+  await btn('Biggest that will go in').click(); await settle();
   ok(await p.getByText(/^Sofa:/).isVisible(), 'shop list');
 });
 
@@ -216,7 +216,7 @@ for (const [w, h] of SIZES)
       await check('hello'); await id('start-go').click(); await check('height');
       await id('height').fill('175'); await id('height-next').click(); await check('guess'); await id('start-skip').click(); await check('measure');
       for (let i = 0; i < 4; i++) await id('hop-field').click(); await id('part-0.5').click(); await check('count');
-      await btn(tr ? 'Metrem var' : 'I have a tape').click(); await check('tape'); await p.keyboard.press('Escape'); await settle();
+      await btn(tr ? 'Metreyle bak' : 'Check with a tape').click(); await check('tape'); await p.keyboard.press('Escape'); await settle();
       await id('measure-save').click(); await check('save'); await p.keyboard.press('Escape'); await settle();
       await p.getByRole('radio', { name: tr ? 'Ekran' : 'Screen' }).click(); await check('ruler');
       await id('tab-fit').click(); await check('fit empty'); await id('example').click(); await check('fit');
@@ -224,7 +224,7 @@ for (const [w, h] of SIZES)
       for (const n of tr ? ['Dış kapı', 'Asansör', 'Koridor köşesi', 'Bagaj'] : ['Front door', 'Lift', 'Hallway corner', 'Car boot']) {
         await p.getByRole('button', { name: new RegExp(`^${n}:`) }).click(); await check(n); await p.keyboard.press('Escape'); await settle();
       }
-      await btn(tr ? 'İçeri girebilen en büyük boy' : 'Biggest that gets in').click(); await check('limits'); await p.keyboard.press('Escape'); await settle();
+      await btn(tr ? 'En büyük ne girer?' : 'Biggest that will go in').click(); await check('limits'); await p.keyboard.press('Escape'); await settle();
       await id('tab-book').click(); await check('book');
       await btn(new RegExp(tr ? '^Dış kapı' : '^Front door')).click(); await check('place'); await p.keyboard.press('Escape'); await settle();
       await btn(tr ? 'Eşya ekle' : 'Add thing').click(); await check('thing'); await p.keyboard.press('Escape'); await settle();

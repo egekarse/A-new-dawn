@@ -3,7 +3,7 @@
 ## English
 
 - **Name (30):** Karış: Hand Tape Measure
-- **Subtitle (30):** Measure by hand. See if it fits.
+- **Subtitle (30):** Measure by hand. Will it fit?
 - **Short description (80):** Measure anything with your hand span, and see if the sofa fits the door.
 - **Keywords (100):** hand span,measure,ruler,fit,furniture,sofa,door,moving,size,tape,length,room,lift,boot
 
