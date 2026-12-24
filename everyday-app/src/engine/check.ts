@@ -150,6 +150,17 @@ export function checkStep(item: Item, place: Place): StepResult {
   };
 }
 
+const known = new WeakMap<Item, WeakMap<Place, StepResult>>();
+
+/** checkStep, remembered. Items and places are never changed in place, so the same two give the same answer. */
+export function stepFor(item: Item, place: Place): StepResult {
+  let of = known.get(item);
+  if (!of) known.set(item, (of = new WeakMap()));
+  let r = of.get(place);
+  if (!r) of.set(place, (r = checkStep(item, place)));
+  return r;
+}
+
 const RANK: Record<Status, number> = { no: 0, unsure: 1, snug: 2, fits: 3 };
 
 /** The step that decides whether an item gets in: the worst status, then the least room. */

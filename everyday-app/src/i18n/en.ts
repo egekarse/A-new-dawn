@@ -90,7 +90,7 @@ export const en = {
     strip: 'Comes off',
     stripHint: 'Legs, doors or handles you can take off, and how much smaller that makes it.',
     way: 'The way in', others: 'Other places',
-    getsIn: 'It gets in', getsInSnug: 'It gets in, just', getsInUnsure: 'Too close to call', stuck: (at: string) => `Stuck here: ${at}`,
+    getsIn: 'It gets in', getsInSnug: 'It gets in, just', getsInUnsure: 'Too close to call', staysOut: 'It does not get in', stuck: (at: string) => `Stuck here: ${at}`,
     status: { fits: 'Fits', snug: 'Tight', unsure: 'Too close to call', no: "Doesn't fit" },
     spare: (x: string) => `${x} to spare`,
     over: (x: string) => `${x} too big`,

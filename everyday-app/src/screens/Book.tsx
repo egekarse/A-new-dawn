@@ -1,14 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import type { Field, Item, Note, Place } from '../engine/types';
+import type { Field, Item, Note, Place, Status } from '../engine/types';
 import { PLACE_FIELDS } from '../engine/types';
+import { bottleneck, isComplete, stepFor } from '../engine/check';
 import { isExample } from '../store/model';
 import { update, useStore } from '../store';
 import { useEnv, useLayout } from '../ui/env';
-import { Button, IconButton, T, TextField } from '../ui/kit';
+import { Button, Icon, IconButton, T, TextField } from '../ui/kit';
 import { Ask, useNav } from '../ui/panels';
 import { useTheme } from '../ui/theme';
-import { ITEM_ICON, PLACE_ICON, Row } from './parts';
+import { ITEM_ICON, PLACE_ICON, Row, STATUS_ICON, useStatusLook } from './parts';
 import { PlacePage } from './PlaceEditor';
 import { ThingPage } from './ThingEditor';
 
@@ -23,6 +24,7 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
   const low = (x: string) => x.toLocaleLowerCase(lang);
   const hit = (name: string) => !q.trim() || low(name).includes(low(q.trim()));
   const onWay = way.flatMap((i) => places.find((p) => p.id === i) ?? []).filter((p) => hit(p.name));
+  const path = useMemo(() => way.flatMap((i) => places.find((p) => p.id === i) ?? []).filter(isComplete), [way, places]);
   const rest = places.filter((p) => !way.includes(p.id) && hit(p.name));
   const things = items.filter((i) => hit(i.name));
   const lengths = notes.filter((n) => hit(n.name));
@@ -32,7 +34,7 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
   const dims = (p: Place) => {
     if (!Object.keys(p.m).length) return t.fit.missing;
     const all = (PLACE_FIELDS[p.kind] as readonly Field[]).filter((k) => p.m[k] || !(p.kind === 'stairs' && k === 'l'));
-    const text = (ks: Field[]) => `${ks.map((k) => (p.m[k] ? f.num(p.m[k]!.mm) : '?')).join(' × ')} ${f.sym}`;
+    const text = (ks: Field[]) => `${ks.map((k) => (p.m[k] ? f.num(p.m[k]!.mm) : '?')).join('\u00a0×\u00a0')}\u00a0${f.sym}`;
     const door = all.filter((k) => k === 'dw' || k === 'dh');
     return door.length ? t.book[p.kind === 'boot' ? 'mouthInside' : 'doorInside'](text(door), text(all.filter((k) => k !== 'dw' && k !== 'dh'))) : text(all);
   };
@@ -74,7 +76,7 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
     <View style={{ gap: 24 }}>
       {things.length > 0 && (
         <Section title={t.book.things}>
-          {things.map((i) => <Row key={i.id} icon={ITEM_ICON[i.kind]} title={i.name} sub={`${f.num(i.w.mm)} × ${f.num(i.d.mm)} × ${f.num(i.h.mm)} ${f.sym}`} onPress={() => openThing(i)} />)}
+          {things.map((i) => <ThingRow key={i.id} item={i} way={path} onPress={() => openThing(i)} />)}
         </Section>
       )}
       {lengths.length > 0 && (
@@ -103,6 +105,24 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
         <Button style={{ flex: 1 }} kind="quiet" icon="plus" title={t.book.addThing} onPress={() => nav.open(<ThingPage />)} />
       </View>
     </ScrollView>
+  );
+}
+
+/** A kept thing, with the answer for the way in once it has been worked out. */
+function ThingRow({ item, way, onPress }: { item: Item; way: Place[]; onPress: () => void }) {
+  const { t, f } = useEnv();
+  const [status, setStatus] = useState<Status>();
+  useEffect(() => {
+    // After the screen is drawn, so a long list never holds it up.
+    const id = setTimeout(() => setStatus(bottleneck(way.map((p) => stepFor(item, p)))?.status), 30);
+    return () => clearTimeout(id);
+  }, [item, way]);
+  const look = useStatusLook(status ?? 'unsure');
+  const size = `${f.num(item.w.mm)} × ${f.num(item.d.mm)} × ${f.num(item.h.mm)} ${f.sym}`;
+  const says = status && { fits: t.fit.getsIn, snug: t.fit.getsInSnug, unsure: t.fit.getsInUnsure, no: t.fit.staysOut }[status];
+  return (
+    <Row icon={ITEM_ICON[item.kind]} title={item.name} sub={size} label={says ? `${item.name}, ${size}, ${says}` : undefined} onPress={onPress}
+      right={status && <Icon name={STATUS_ICON[status]} size={26} color={look.fg} />} />
   );
 }
 

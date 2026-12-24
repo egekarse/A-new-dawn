@@ -92,7 +92,7 @@ export const tr: Strings = {
     strip: 'Sökülen parçalar',
     stripHint: 'Ayak, kapak, kulp gibi parçalar sökülünce eşya ne kadar küçülür?',
     way: 'Eve giriş yolu', others: 'Diğer yerler',
-    getsIn: 'İçeri girer', getsInSnug: 'Ucu ucuna girer', getsInUnsure: 'Kesin değil', stuck: (at) => `Takıldığı yer: ${at}`,
+    getsIn: 'İçeri girer', getsInSnug: 'Ucu ucuna girer', getsInUnsure: 'Kesin değil', staysOut: 'İçeri girmez', stuck: (at) => `Takıldığı yer: ${at}`,
     status: { fits: 'Sığar', snug: 'Ucu ucuna', unsure: 'Kesin değil', no: 'Sığmaz' },
     spare: (x) => `${x} pay kalır`,
     over: (x) => `${x} büyük`,

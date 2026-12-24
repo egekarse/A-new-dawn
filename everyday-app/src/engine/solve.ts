@@ -272,14 +272,16 @@ export function cornerPasses(a: number, b: number, L: number, t: number): { ok: 
 
 /** Spare room round a corner: how much bigger both sides of the footprint could be. */
 export function cornerSlack(a: number, b: number, L: number, t: number): number {
-  let lo = -Math.max(L, t, a, b);
-  let hi = Math.max(a, b);
-  for (let i = 0; i < 26; i++) {
-    const mid = (lo + hi) / 2;
-    if (cornerPasses(a, b, L + mid, t + mid).ok) lo = mid;
-    else hi = mid;
-  }
-  return lo;
+  const long = Math.max(L, t);
+  const thin = Math.min(L, t);
+  const slide = Math.min(Math.min(a, b) - thin, Math.max(a, b) - long);
+  // At each angle the turn needs long·s·k + thin ≤ b·s + a·k. Growing both sides by m adds m·(s·k + 1).
+  const room = (deg: number) => {
+    const s = Math.sin(deg * RAD);
+    const k = Math.cos(deg * RAD);
+    return -(b * s + a * k - thin - long * s * k) / (1 + s * k);
+  };
+  return Math.max(slide, -search(room, 0, 90, 40)[1]);
 }
 
 /** Take a box round a right-angled corner between corridors a and b wide, h high. */
