@@ -35,3 +35,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ikiz-phone, path: phone, retention-days: 14 }
+      # Small copies in the log, so the pictures can be checked without downloading anything.
+      - if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('phone/*.png')):
+              i = Image.open(f).convert('RGB')
+              i.thumbnail((560, 700))
+              b = io.BytesIO()
+              i.save(b, 'WEBP', quality=60)
+              print('PICTURE', f, base64.b64encode(b.getvalue()).decode())
+          PY
