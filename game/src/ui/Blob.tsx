@@ -61,7 +61,7 @@ export const Blob = memo(function Blob({
           <Path d={inner} fill="none" stroke={color} strokeWidth={Math.max(1.5, u * 0.06)} />
         </>
       )}
-      {look === 'ghost' && <Path d={face} fill={color} opacity={0.42} />}
+      {look === 'ghost' && <Path d={face} fill={mix(color, t.well, 0.42)} />}
       {look === 'ring' && <Path d={face} fill="none" stroke={color} strokeWidth={Math.max(2, u * 0.085)} strokeLinejoin="round" />}
     </Svg>
   );

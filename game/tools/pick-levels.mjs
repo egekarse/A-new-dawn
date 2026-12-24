@@ -2,38 +2,76 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const PER = 15;
-// The first four are made by hand. They teach by doing, one idea each.
-const HAND = [
-  { b: '...../.oo../...../...o./.....', p: '1', a: [['1', 19]] },
-  { b: 'o..../o...o/o..../...../.....', p: '11', a: [['1', 14], ['1', 19]] },
-  { b: 'o..../o..oo/oo.../...../.....', p: '2', a: [['2', 13, 18]] },
-  { b: '.o.../ooo../....o/....o/....o', p: '1', a: [['1', 18]] },
-];
+// Made by hand, by level number. They teach by doing, one idea each.
+const HAND = {
+  1: { b: '...../.oo../...../...o./.....', p: '1', a: [['1', 19]] },
+  2: { b: 'o..../o...o/o..../...../.....', p: '11', a: [['1', 14], ['1', 19]] },
+  3: { b: 'o..../o..oo/oo.../...../.....', p: '2', a: [['2', 13, 18]] },
+  4: { b: '.o.../ooo../....o/....o/....o', p: '1', a: [['1', 18]] },
+  // The twin is mirrored.
+  6: { b: '.oo../oo.../...../.oo../..o..', p: '1', a: [['1', 23]] },
+  // Both single squares are used up, so they have to grow before they match.
+  8: { b: '...../.o.../...../...o./.....', p: '11', u: ['1'], a: [['1', 7], ['1', 13]] },
+  // The first empty board.
+  46: { b: '.../.../...', p: '211', a: [['2', 0, 1], ['1', 6], ['1', 7]] },
+};
+
+/**
+ * What makes a good level differs by chapter.
+ * keep: which candidates count at all. ugly: lower looks and plays better among equally hard ones.
+ */
+const paper = (l) => (l.b.match(/o/g) ?? []).length;
+const RULES = {
+  1: { keep: (l) => l.blobs <= 3 },
+  2: { keep: (l) => l.blobs <= 5, ugly: (l) => l.blobs },
+  // One shape that falls into twins, then two and three cuts where every cut frees a pair.
+  3: {
+    keep: (l) => (l.s === 1 ? l.blobs === 1 && l.sol === 1 && paper(l) >= 7 : l.blobs <= 2 && l.pairs === 2 && l.sol <= 12),
+    hard: (l) => l.s * 10 + l.d + paper(l) * 0.15,
+    ugly: (l) => l.blobs * 3,
+  },
+  // Tight boards, where the order and the place of every piece matter.
+  4: { keep: (l) => l.d > 0.6, hard: (l) => l.d + l.pairs * 0.8 + l.p.length * 0.2, ugly: (l) => (l.b.includes('#') ? 0 : 1) },
+  5: { ugly: (l) => l.blobs },
+  6: { ugly: (l) => l.blobs },
+  7: { ugly: (l) => l.blobs },
+  8: { keep: (l) => l.blobs <= 6 && l.pairs >= 3, hard: (l) => l.p.length * 0.5 + l.pairs * 4 + paper(l) * 0.35, ugly: (l) => l.blobs + (new Set(l.p).size < 3 ? 3 : 0) },
+};
 
 const pool = process.argv.slice(2).flatMap((f) => readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 const out = [];
 for (let c = 1; c <= 8; c++) {
+  const { keep = () => true, ugly = () => 0, hard = (l) => l.d + 0.35 * Math.max(0, 1.6 - Math.log10(l.sol + 1)) + 0.15 * l.p.length } = RULES[c];
   const seen = new Set();
   const list = pool
-    .filter((l) => l.c === c && !seen.has(l.b + l.p) && seen.add(l.b + l.p))
-    // Few solutions make a level about one idea instead of luck.
-    .map((l) => ({ ...l, hard: l.d + 0.35 * Math.max(0, 1.6 - Math.log10(l.sol + 1)) + 0.15 * l.p.length }))
+    .filter((l) => l.c === c && keep(l) && !seen.has(l.b + l.p) && seen.add(l.b + l.p))
+    .map((l) => ({ ...l, hard: hard(l) }))
     .sort((a, b) => a.hard - b.hard);
-  const want = PER - (c === 1 ? HAND.length : 0);
-  if (list.length < want) throw new Error(`chapter ${c}: only ${list.length} levels`);
-  const picked = [];
-  let kinds = '';
-  for (let i = 0; i < want; i++) {
-    // Walk evenly up the difficulty, and prefer a different set of pieces from the level before.
-    const from = Math.floor((i / want) * list.length);
-    const to = Math.max(from + 1, Math.floor(((i + 1) / want) * list.length));
-    const slice = list.slice(from, to).sort((a, b) => a.sol - b.sol).slice(0, Math.max(3, Math.ceil((to - from) / 6)));
-    const l = slice.find((q) => q.p !== kinds) ?? slice[0];
-    kinds = l.p;
-    picked.push(l);
+  const first = (c - 1) * PER + 1;
+  const open = Array.from({ length: PER }, (_, i) => first + i).filter((n) => !HAND[n]);
+  if (list.length < open.length) throw new Error(`chapter ${c}: only ${list.length} levels`);
+  // Chapter 3 goes from one cut to three in equal parts, however many of each there are.
+  const parts = c === 3 ? [1, 2, 3].map((s) => list.filter((l) => l.s === s)) : [list];
+  const per = open.length / parts.length;
+  let before = '';
+  let board = '';
+  const chosen = open.map((n, i) => {
+    const part = parts[Math.floor(i / per)];
+    const k = i % per;
+    const from = Math.floor((k / per) * part.length);
+    const to = Math.max(from + 1, Math.floor(((k + 1) / per) * part.length));
+    // Few solutions make a level about one idea instead of luck.
+    const slice = part.slice(from, to).sort((a, b) => ugly(a) + Math.log10(a.sol + 1) - ugly(b) - Math.log10(b.sol + 1)).slice(0, Math.max(4, Math.ceil((to - from) / 8)));
+    const l = slice.find((q) => q.p !== before && (c !== 4 || q.b !== board)) ?? slice[0];
+    before = l.p;
+    board = l.b;
+    return [n, l];
+  });
+  const byNumber = Object.fromEntries(chosen);
+  for (let n = first; n < first + PER; n++) {
+    const { b, p, s, u, a } = HAND[n] ?? byNumber[n];
+    out.push({ b, p, ...(s ? { s } : {}), ...(u?.length ? { u } : {}), a });
   }
-  if (c === 1) out.push(...HAND);
-  out.push(...picked.map(({ b, p, s, u, a }) => ({ b, p, ...(s ? { s } : {}), ...(u.length ? { u } : {}), a })));
-  console.log(c, list.length, picked.map((l) => `${l.d}/${l.sol}`).join(' '));
+  console.log(c, list.length, chosen.map(([, l]) => `${l.d}/${l.sol}/${l.pairs}`).join(' '));
 }
 writeFileSync(new URL('../src/data/levels.json', import.meta.url), `[\n${out.map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);

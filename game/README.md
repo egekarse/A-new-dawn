@@ -1,4 +1,4 @@
-# ikiz
+# Tıpatıp
 
 A block puzzle where shapes cancel out. *İkiz* is Turkish for twin.
 
@@ -18,7 +18,7 @@ npx expo run:android # on a phone or emulator, needs Android Studio
 npm run check        # types and tests
 ```
 
-Every push that touches `game/` also builds an APK in GitHub Actions: open the run, download `ikiz-apk`. It is signed with the public debug key, so it is for trying the game and not for a store.
+Every push that touches `game/` also builds an APK in GitHub Actions: open the run, download `tipatip-apk`. It is signed with the public debug key, so it is for trying the game and not for a store.
 
 ## Where things are
 
@@ -44,8 +44,8 @@ npm test                              # replays every solution
 
 ## Before a store release
 
-- Pick the final package name in `app.json` (`com.ikiz.game` is a placeholder). It cannot change after the first upload.
-- Set `IKIZ_RELEASE=1` for store builds. It removes the internet permission.
+- Pick the final package name in `app.json` (`com.tipatip.game` is a placeholder). It cannot change after the first upload.
+- Set `STORE_BUILD=1` for store builds. It removes the internet permission.
 - Create a release key, or let Expo or Google Play manage one.
 
 Icons in `src/ui/Icon.tsx` are from Lucide (ISC). The font is Gabarito (SIL OFL). Sounds are synthesised by `tools/sounds.py`.

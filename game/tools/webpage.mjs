@@ -22,7 +22,7 @@ if (!count) throw new Error('no assets found in the bundle');
 writeFileSync(join(to, 'files', 'game.js'), js);
 
 const html = page
-  .replace(/<title>.*?<\/title>/, '<title>ikiz</title>\n    <meta name="claude:search" content="ikiz is a block puzzle game. The player drags pieces onto a board; pieces that touch become one shape, and two shapes that match cancel out. It has levels, an endless game, a daily game and an album of shapes, drawn as bright cut paper on a blush or dark ground. Similar to block placement puzzles and polyomino games.">')
+  .replace(/<title>.*?<\/title>/, '<title>Tıpatıp</title>\n    <meta name="claude:search" content="Tıpatıp is a block puzzle game. The player drags pieces onto a board; pieces that touch become one shape, and two shapes that match cancel out. It has levels, an endless game, a daily game and an album of shapes, drawn as bright cut paper on a blush or dark ground. Similar to block placement puzzles and polyomino games.">')
   .replace('</head>', '  <style>body { background: #F9EAE1 } @media (prefers-color-scheme: dark) { body { background: #160E19 } }</style>\n  </head>')
   .replace(/<link rel="icon"[^>]*>/, '')
   .replace(/<script src="[^"]*" defer><\/script>/, '<script src="./files/game.js" defer></script>');

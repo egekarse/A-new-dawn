@@ -46,7 +46,7 @@ const FRESH: Data = {
   seen: [],
 };
 
-const KEY = 'ikiz/1';
+const KEY = 'tipatip/1';
 let data: Data = FRESH;
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;

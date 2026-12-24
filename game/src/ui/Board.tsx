@@ -280,12 +280,7 @@ export function Board({
             <Path d={grid} fill="none" stroke={t.onPaper} strokeWidth={2} strokeDasharray="4 4" />
           </Svg>
         )}
-        {hover && (
-          <>
-            <Paper g={g} u={u} cells={hover.blob} look={hover.used ? 'used' : 'ghost'} color={paperFor(t, hover.blob.length)} />
-            <Paper g={g} u={u} cells={hover.cells} look="ghost" color={paperFor(t, hover.blob.length)} />
-          </>
-        )}
+        {hover && <Paper g={g} u={u} cells={hover.blob} look={hover.used ? 'used' : 'ghost'} color={paperFor(t, hover.blob.length)} />}
         {hover?.twin && (
           <>
             <Ring g={g} u={u} cells={hover.twin} color={t.ink} />

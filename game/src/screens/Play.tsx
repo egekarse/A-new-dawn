@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fitsAnywhere, levelGame, newGame, type Game, type Pair } from '../engine/game';
+import { blobsOf, fitsAnywhere, levelGame, newGame, points, type Game, type Pair } from '../engine/game';
 import { hintFor, type Step } from '../engine/hint';
 import { hashSeed } from '../engine/rng';
+import { shapeKey } from '../engine/shape';
 import { chapterOf, LEVELS } from '../data/levels';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { dayKey, getData, streakOf, update, useStore } from '../store';
@@ -84,7 +85,7 @@ function Table({ c, layout, hint, demo }: { c: Controller; layout: ReturnType<ty
 
 function Scissors({ c }: { c: Controller }) {
   const s = useStrings();
-  return <IconBtn name="scissors" label={s.chapters[4]!} badge={c.game.snips} active={c.cutting} disabled={c.game.snips === 0 || c.state === 'won' || c.state === 'over'} onPress={() => c.setCutting(!c.cutting)} />;
+  return <IconBtn name="scissors" label={s.scissors} badge={c.game.snips} active={c.cutting} disabled={c.game.snips === 0 || c.state === 'won' || c.state === 'over'} onPress={() => c.setCutting(!c.cutting)} />;
 }
 
 export function LevelScreen({ index, go }: { index: number; go: Go }) {
@@ -118,7 +119,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
 
   const demo = index === 0 && c.past.length === 0 ? hintFor(level, start, [])!.step : null;
   const tip = s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
-  const note = c.cutting ? s.snipHere : tip;
+  const note = c.cutting && !tip ? s.snipHere : tip;
   const last = index === LEVELS.length - 1;
 
   return (
@@ -138,11 +139,11 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
             {s.chapters[ch]}
           </Txt>
         </View>
-        {level.u?.length ? (
+        {level.u?.length && !tip ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
             <Txt kind="small">{s.usedHere}</Txt>
             {level.u.map((k) => (
-              <Glyph key={k} shape={k} size={40} cell={11} on />
+              <Glyph key={k} shape={k} size={40} cell={11} look="used" />
             ))}
           </View>
         ) : note ? (
@@ -229,6 +230,33 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+type Lesson = 'usedNow' | 'growIt' | 'cutEarned';
+
+/** Explains a rule in the moment it first matters, twice at most, and only until the next move. */
+function useLesson(g: Game): Lesson | null {
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const before = useRef(g);
+  useEffect(() => {
+    const old = before.current;
+    before.current = g;
+    if (g.placed <= old.placed) {
+      if (g.placed < old.placed) setLesson(null);
+      return;
+    }
+    const outlined = (x: Game) => [...blobsOf(x).values()].filter((b) => x.used.includes(shapeKey(points(x, b)))).length;
+    const seen = getData().seen;
+    const due: [Lesson, boolean][] = [
+      ['usedNow', g.used.length > old.used.length],
+      ['growIt', outlined(g) > outlined(old)],
+      ['cutEarned', g.snips > old.snips],
+    ];
+    const next = due.find(([k, now]) => now && seen.filter((q) => q === k).length < 2)?.[0] ?? null;
+    if (next) update((d) => ({ seen: [...d.seen, next] }));
+    setLesson(next);
+  }, [g]);
+  return lesson;
+}
+
 /** Endless and daily: one long game for points. */
 export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) {
   const s = useStrings();
@@ -237,7 +265,7 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
   const daily = mode === 'daily';
   // Fixed on entry, so a game that runs past midnight still belongs to the day it began.
   const [day] = useState(() => dayKey());
-  const fresh = useCallback(() => newGame(mode, daily ? hashSeed(`ikiz ${day}`) : newSeed()), [mode, daily, day]);
+  const fresh = useCallback(() => newGame(mode, daily ? hashSeed(`daily ${day}`) : newSeed()), [mode, daily, day]);
   const [start] = useState(() => {
     const d = getData();
     const saved = daily ? (d.daily?.day === day ? d.daily.game : null) : d.endless;
@@ -275,6 +303,7 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
   const newBest = !daily && over && g.score > record.best && record.best > 0;
   const top = g.log.length ? Math.max(...g.log) : 0;
   const firstTime = !daily && best === 0 && g.placed < 2;
+  const lesson = useLesson(g);
 
   return (
     <View style={{ flex: 1 }}>
@@ -293,9 +322,9 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
       </View>
       <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', height: 52 }}>
-          {c.cutting || c.state === 'stuck' || firstTime ? (
+          {c.cutting || c.state === 'stuck' || firstTime || lesson ? (
             <Txt style={{ flex: 1 }} numberOfLines={2}>
-              {c.cutting ? s.snipHere : c.state === 'stuck' ? s.stuck : s.endlessTip}
+              {c.cutting ? s.snipHere : c.state === 'stuck' ? s.stuck : lesson ? s[lesson] : s.endlessTip}
             </Txt>
           ) : (
             <>
@@ -317,7 +346,7 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
           {g.used.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {[...g.used].sort((a, b) => a.length - b.length).map((k) => (
-                <Glyph key={k} shape={k} size={52} cell={13} on />
+                <Glyph key={k} shape={k} size={52} cell={13} look="used" />
               ))}
             </View>
           )}

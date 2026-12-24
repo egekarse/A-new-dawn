@@ -19,7 +19,7 @@ jobs:
       - name: Get the APK
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ikiz-apk&per_page=20" --jq "[.artifacts[]|select(.workflow_run.head_branch==\"$GITHUB_REF_NAME\" and .expired==false)][0].id")
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tipatip-apk&per_page=20" --jq "[.artifacts[]|select(.workflow_run.head_branch==\"$GITHUB_REF_NAME\" and .expired==false)][0].id")
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > apk.zip && unzip apk.zip
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -33,10 +33,10 @@ jobs:
           cores: 4
           ram-size: 6144M
           disable-animations: false
-          script: python3 game/tools/phone.py ikiz.apk
+          script: python3 game/tools/phone.py tipatip.apk
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: ikiz-phone, path: phone, retention-days: 14 }
+        with: { name: tipatip-phone, path: phone, retention-days: 14 }
       # Small copies in the log, so the pictures can be checked without downloading anything.
       - if: always()
         run: |

@@ -1,8 +1,8 @@
-# Privacy policy for ikiz
+# Privacy policy for Tıpatıp
 
 Last changed: 25 December 2026
 
-ikiz collects no data.
+Tıpatıp collects no data.
 
 - There is no account, no advertising, no analytics and no tracking.
 - The store version of the game does not ask for internet access on Android.
@@ -11,11 +11,11 @@ ikiz collects no data.
 
 Questions: [contact address to be added by the publisher]
 
-# ikiz gizlilik politikası
+# Tıpatıp gizlilik politikası
 
 Son değişiklik: 25 Aralık 2026
 
-ikiz hiçbir veri toplamaz.
+Tıpatıp hiçbir veri toplamaz.
 
 - Hesap, reklam, analiz ve takip yoktur.
 - Oyunun mağaza sürümü Android'de internet izni istemez.

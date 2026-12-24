@@ -1,4 +1,4 @@
-// Level generator for ikiz. Builds candidate boards backwards from an empty board,
+// Level generator for Tıpatıp. Builds candidate boards backwards from an empty board,
 // then proves them forwards with an exhaustive solver.
 // g++ -O2 -std=c++20 -o /tmp/levelgen tools/levelgen.cpp && /tmp/levelgen <chapter> <seed> <seconds>
 #include <bits/stdc++.h>
@@ -306,19 +306,125 @@ struct Cfg {
   bool bridge, mirror;
 };
 // lo..hi: window for -log10(chance that random play solves it)
-static const Cfg CH[] = {{5, 5, 1, 2, 1, 1, 2, 4, 0, 0, 0, 0.6, 2.6, false, false},   // 1 Pairs
-                         {5, 5, 2, 3, 1, 2, 3, 5, 0, 0, 0, 1.8, 4.2, true, false},    // 2 Bridges
-                         {5, 6, 2, 3, 1, 2, 4, 6, 0, 0, 0, 2.4, 5.0, false, true},    // 3 Mirrors
-                         {5, 6, 3, 4, 2, 3, 3, 6, 0, 0, 0, 3.4, 6.6, false, false},   // 4 Chains
-                         {5, 5, 2, 3, 1, 2, 3, 6, 1, 0, 0, 2.6, 5.6, false, false},   // 5 Scissors
-                         {6, 6, 2, 4, 1, 3, 3, 6, 0, 5, 0, 3.0, 6.6, false, false},   // 6 Stones
-                         {5, 6, 2, 4, 1, 2, 3, 6, 0, 0, 3, 3.0, 6.6, false, false},   // 7 Used up
-                         {6, 6, 3, 4, 2, 3, 4, 7, 1, 3, 1, 4.6, 9.0, false, false}};  // 8 Masters
+static const Cfg CH[] = {{5, 5, 1, 2, 1, 1, 2, 4, 0, 0, 0, 0.6, 2.6, false, false},    // 1 Pairs
+                         {5, 5, 2, 3, 1, 2, 3, 5, 0, 0, 0, 1.8, 4.2, true, false},     // 2 Bridges
+                         {6, 6, 0, 0, 1, 3, 3, 7, 3, 0, 0, 0.7, 9.0, false, false},    // 3 Halves: no pieces, only cuts
+                         {4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, false},        // 4 From nothing: see scratch()
+                         {5, 6, 2, 4, 1, 2, 3, 6, 0, 0, 3, 2.4, 6.6, false, false},    // 5 Used up
+                         {6, 6, 2, 4, 1, 3, 3, 6, 0, 3, 0, 3.0, 6.6, false, false},    // 6 Stones
+                         {5, 5, 2, 3, 1, 2, 3, 6, 1, 0, 0, 2.6, 5.6, false, false},    // 7 Scissors
+                         {7, 7, 4, 6, 3, 4, 3, 8, 2, 2, 0, 0, 99, false, false}};      // 8 Everything, too big to solve fully
+
+static string rowsOf(u64 b, u64 st) {
+  string rows;
+  for (int i = 0; i < N; i++) {
+    if (i && i % W == 0) rows += '/';
+    rows += st >> i & 1 ? '#' : b >> i & 1 ? 'o' : '.';
+  }
+  return rows;
+}
+static void print(int ch, double d, double sols, int pairs, u64 b, u64 st, const St& s, const vector<Act>& sol) {
+  string ps;
+  for (int t = 3; t >= 0; t--)
+    for (int i = 0; i < s.p[t]; i++) ps += PN[t];
+  int blobs = 0;
+  for (u64 q = b; q;) {
+    q &= ~flood(q & -q, q);
+    blobs++;
+  }
+  printf("{\"c\":%d,\"d\":%.2f,\"sol\":%.0f,\"blobs\":%d,\"pairs\":%d,\"b\":\"%s\",\"p\":\"%s\",\"s\":%d,\"u\":[", ch, d, sols, blobs, pairs,
+         rowsOf(b, st).c_str(), ps.c_str(), s.snip);
+  for (size_t i = 0; i < s.spent.size(); i++) printf("%s\"%llx\"", i ? "," : "", (unsigned long long)s.spent[i]);
+  printf("],\"a\":[");
+  for (size_t i = 0; i < sol.size(); i++) {
+    printf("%s[\"%c\"", i ? "," : "", sol[i].t < 0 ? 'x' : PN[sol[i].t]);
+    for (int j = 0; j < N; j++)
+      if (sol[i].m >> j & 1) printf(",%d", j);
+    printf("]");
+  }
+  printf("]}\n");
+  fflush(stdout);
+}
+/** Plays a list of steps. True when the board ends empty; pairs counts the twins that left. */
+static bool playThrough(St s, const vector<Act>& acts, int& pairs) {
+  pairs = 0;
+  for (auto& a : acts) {
+    if (a.t >= 0) {
+      if (a.m & s.b) return false;
+      s.b |= a.m;
+      pairs += resolve(s, a.m);
+    } else {
+      if (!(a.m & s.b)) return false;
+      s.b &= ~a.m;
+      for (u64 nb = grow(a.m) & s.b; nb;) {
+        u64 q = nb & -nb;
+        u64 fl = flood(q, s.b);
+        nb &= ~fl;
+        pairs += resolve(s, q);
+        nb &= s.b;
+      }
+    }
+  }
+  return !s.b;
+}
+/** The same cell seen from the other side, so that stones look placed and not spilled. */
+static u64 twinStone(u64 m, int how) {
+  int i = __builtin_ctzll(m), x = i % W, y = i / W;
+  if (how != 1) x = W - 1 - x;
+  if (how != 2) y = H - 1 - y;
+  return 1ull << (y * W + x);
+}
+/** Chapter 4: an empty board. Both twins have to be built from the pieces. */
+static void scratch(double secs) {
+  auto t0 = chrono::steady_clock::now();
+  set<string> seen;
+  static const int SZ[][2] = {{3, 3}, {4, 3}, {4, 4}, {4, 4}, {5, 4}, {5, 5}};
+  while (chrono::duration<double>(chrono::steady_clock::now() - t0).count() < secs) {
+    auto z = SZ[ri(6)];
+    if (z[0] != W || z[1] != H) cm.clear();
+    setup(z[0], z[1]);
+    u64 st = 0;
+    int how = ri(3);
+    for (int i = N < 12 ? ri(2) : ri(3); i > 0; i--) {
+      u64 m = 1ull << ri(N);
+      st |= m | twinStone(m, how);
+    }
+    mkPlace(st);
+    St s;
+    s.b = 0;
+    s.p = {0, 0, 0, 0};
+    s.snip = 0;
+    int cells = 0;
+    for (int n = 3 + ri(4); n > 0; n--) {
+      int t = ri(4);
+      s.p[t]++;
+      cells += PC[t].size();
+    }
+    if (cells & 1) continue;
+    string id = rowsOf(0, st) + string((char*)s.p.data(), 4);
+    if (!seen.insert(id).second) continue;
+    memo.clear();
+    nodes = 0;
+    NLIM = 400000;
+    R r = solve(s);
+    if (nodes > NLIM || r.sol <= 0) continue;
+    vector<Act> sol;
+    if (!findSol(s, sol)) continue;
+    int pairs;
+    playThrough(s, sol, pairs);
+    print(4, -log10(r.p), r.sol, pairs, 0, st, s, sol);
+  }
+}
 int main(int c, char** v) {
   int ch = atoi(v[1]) - 1;
   rng.seed(atoi(v[2]) * 1000 + ch);
   double secs = atof(v[3]);
   const Cfg& g = CH[ch];
+  if (ch == 3) {
+    scratch(secs);
+    return 0;
+  }
+  const bool big = ch == 7;
   auto t0 = chrono::steady_clock::now();
   setup(g.w, g.h);
   set<string> seen;
@@ -327,7 +433,12 @@ int main(int c, char** v) {
     tries++;
     if (cm.size() > 2000000) cm.clear();
     u64 st = 0;
-    for (int i = 0; i < g.stones; i++) st |= 1ull << ri(N);
+    int how = ri(3);
+    for (int i = 0; i < g.stones; i++) {
+      u64 m = 1ull << ri(N);
+      st |= m | twinStone(m, how);
+    }
+    vector<Act> back;
     vector<u64> used;
     if (g.used) {
       int n = 1 + ri(g.used);
@@ -339,8 +450,9 @@ int main(int c, char** v) {
       }
       sort(used.begin(), used.end());
     }
+    int snips = ch == 2 ? 1 + ri(g.snips) : g.snips;
     int np = g.pmin + ri(g.pmax - g.pmin + 1), pairs = g.pairMin + ri(g.pairMax - g.pairMin + 1);
-    pairs = min(pairs, np + g.snips);
+    pairs = min(pairs, np + snips);
     u64 b = 0;
     array<signed char, 4> P{0, 0, 0, 0};
     int placed = 0, did = 0, sn = 0;
@@ -348,7 +460,7 @@ int main(int c, char** v) {
     mkPlace(st);
     bool wantMirror = g.mirror, gotBridge = false, gotMirror = false;
     vector<u64> shapes;
-    int steps = np + g.snips;
+    int steps = np + snips;
     for (int i = 0; i < steps && ok; i++) {
       int rem = steps - i;
       bool un = (did < pairs) && (i == 0 || (pairs - did) >= rem || ri(2));
@@ -382,7 +494,7 @@ int main(int c, char** v) {
         b |= A | B;
         did++;
       }
-      bool snipStep = sn < g.snips && (ri(steps) < 1 || np - placed == 0);
+      bool snipStep = sn < snips && (ri(steps) < 1 || np - placed == 0);
       if (snipStep) {
         u64 e = grow(un ? A : b) & ~b & FULL & ~st;
         if (!e) {
@@ -392,6 +504,7 @@ int main(int c, char** v) {
         int k = ri(__builtin_popcountll(e));
         while (k--) e &= e - 1;
         b |= e & -e;
+        back.push_back({-1, e & -e});
         sn++;
       } else {
         if (placed >= np) {
@@ -409,6 +522,7 @@ int main(int c, char** v) {
           P[t]++;
           placed++;
           b &= ~m;
+          back.push_back({t, m});
           f = true;
           if (un) {
             u64 r = A & ~m;
@@ -418,7 +532,7 @@ int main(int c, char** v) {
         if (!f) ok = false;
       }
     }
-    if (!ok || did < pairs || placed != np || sn != g.snips || !b) continue;
+    if (!ok || did < pairs || placed != np || sn != snips || !b) continue;
     if (g.bridge && !gotBridge) continue;
     if (wantMirror && !gotMirror) continue;
     int fill = __builtin_popcountll(b);
@@ -428,21 +542,30 @@ int main(int c, char** v) {
     St s;
     s.b = b;
     s.p = P;
-    s.snip = g.snips;
+    s.snip = snips;
     s.spent = used;
+    if (big) {
+      // Proven by playing the way it was built. Random play must never get there.
+      reverse(back.begin(), back.end());
+      int got;
+      if (!playThrough(s, back, got) || got < pairs) continue;
+      if (!seen.insert(rowsOf(b, st)).second) continue;
+      print(8, np + snips + pairs, 0, got, b, st, s, back);
+      continue;
+    }
     memo.clear();
     nodes = 0;
-    NLIM = ch == 7 ? 250000 : 150000;
+    NLIM = 150000;
     R r = solve(s);
     if (nodes > NLIM || r.sol <= 0) continue;
     double d = -log10(r.p);
     if (d < g.lo || d > g.hi) continue;
-    if (g.snips) {
+    if (snips && np) {
       St z = s;
       z.snip = 0;
       if (solve(z).sol > 0) continue;
     }  // scissors must be needed
-    if (ch == 6) {
+    if (ch == 4) {
       St z = s;
       z.spent.clear();
       auto keep = memo;
@@ -455,36 +578,8 @@ int main(int c, char** v) {
     }  // the used shapes must matter
     vector<Act> sol;
     if (!findSol(s, sol)) continue;
-    string rows;
-    for (int y = 0; y < H; y++) {
-      for (int x = 0; x < W; x++) {
-        int i = y * W + x;
-        rows += st >> i & 1 ? '#' : b >> i & 1 ? 'o' : '.';
-      }
-      if (y < H - 1) rows += '/';
-    }
-    if (!seen.insert(rows).second) continue;
-    string ps;
-    for (int t = 3; t >= 0; t--)
-      for (int i = 0; i < P[t]; i++) ps += PN[t];
-    int blobs = 0;
-    for (u64 q = b; q;) {
-      u64 f = flood(q & -q, q);
-      q &= ~f;
-      blobs++;
-    }
-    printf("{\"c\":%d,\"d\":%.2f,\"sol\":%.0f,\"blobs\":%d,\"pairs\":%d,\"b\":\"%s\",\"p\":\"%s\",\"s\":%d,\"u\":[",
-           ch + 1, d, r.sol, blobs, did, rows.c_str(), ps.c_str(), g.snips);
-    for (size_t i = 0; i < used.size(); i++) printf("%s\"%llx\"", i ? "," : "", (unsigned long long)used[i]);
-    printf("],\"a\":[");
-    for (size_t i = 0; i < sol.size(); i++) {
-      printf("%s[\"%c\"", i ? "," : "", sol[i].t < 0 ? 'x' : PN[sol[i].t]);
-      for (int j = 0; j < N; j++)
-        if (sol[i].m >> j & 1) printf(",%d", j);
-      printf("]");
-    }
-    printf("]}\n");
-    fflush(stdout);
+    if (!seen.insert(rowsOf(b, st)).second) continue;
+    print(ch + 1, d, r.sol, did, b, st, s, sol);
   }
   fprintf(stderr, "chapter %d tries %ld kept %zu\n", ch + 1, tries, seen.size());
 }

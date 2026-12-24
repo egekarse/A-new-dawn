@@ -57,13 +57,15 @@ export function useGame({
   const [past, setPast] = useState<Game[]>([]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [hover, setHover] = useState<Preview | null>(null);
-  const [cutting, setCutting] = useState(false);
+  const [wantsCut, setCutting] = useState(false);
   const [newShapes, setNewShapes] = useState<string[]>([]);
   /** Tap to place: the chosen piece, and where it would go. */
   const [picked, setPicked] = useState<number | null>(null);
   const aim = useRef<{ at: Landing; cells: number[] } | null>(null);
   /** Set once the last animation is through. */
   const [settled, setSettled] = useState(true);
+  // With no pieces left to place, the scissors are the only tool, so they are always in hand.
+  const cutting = wantsCut || (game.snips > 0 && game.cells.some((c) => c > 0) && !game.tray.some(Boolean));
   const live = useRef(game);
   const fxId = useRef(0);
   const shown = useRef<Preview | null>(null);

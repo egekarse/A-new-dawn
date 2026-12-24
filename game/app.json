@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "ikiz",
-    "slug": "ikiz",
+    "name": "Tıpatıp",
+    "slug": "tipatip",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
@@ -9,13 +9,13 @@
     "backgroundColor": "#F9EAE1",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.ikiz.game",
+      "bundleIdentifier": "com.tipatip.game",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.ikiz.game",
+      "package": "com.tipatip.game",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#3552DB",
@@ -36,7 +36,7 @@
     },
     "web": {
       "favicon": "./assets/favicon.png",
-      "name": "ikiz"
+      "name": "Tıpatıp"
     },
     "plugins": [
       [

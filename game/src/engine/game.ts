@@ -1,5 +1,5 @@
 /**
- * The rules of ikiz, with no UI in sight.
+ * The rules of Tıpatıp, with no UI in sight.
  *
  * 1. A placed piece fuses with every blob it touches.
  * 2. If the new blob has a twin (same shape, any turn or mirror), both leave the board.

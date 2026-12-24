@@ -72,7 +72,7 @@ export function SettingsScreen({ go }: { go: Go }) {
         <Txt style={{ marginBottom: 20 }}>{s.privacyBody}</Txt>
         <Btn label={s.reset} quiet onPress={() => setAsk(true)} />
         <Txt kind="small" center style={{ marginTop: 20 }}>
-          {fill('ikiz {v}', { v: Constants.expoConfig?.version ?? '' })}
+          {fill('Tıpatıp {v}', { v: Constants.expoConfig?.version ?? '' })}
         </Txt>
       </Page>
       {ask && (

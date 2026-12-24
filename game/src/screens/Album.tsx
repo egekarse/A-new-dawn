@@ -33,7 +33,7 @@ export function AlbumScreen({ go }: { go: Go }) {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {g.list.map((k) => (
                 <Pressable key={k} onPress={() => setOpen(k)} accessibilityRole="button" accessibilityLabel={`${g.title}. ${album[k] ? fill(s.timesPaired, { n: album[k] }) : s.notYet}`} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                  <Glyph shape={k} size={58} cell={14} on={!!album[k]} />
+                  <Glyph shape={k} size={58} cell={14} look={album[k] ? 'paper' : 'off'} />
                 </Pressable>
               ))}
             </View>
@@ -43,7 +43,7 @@ export function AlbumScreen({ go }: { go: Go }) {
       {open && (
         <Sheet onClose={() => setOpen(null)}>
           <View style={{ alignItems: 'center', gap: 10 }}>
-            <Glyph shape={open} size={210} cell={52} on={n > 0} />
+            <Glyph shape={open} size={210} cell={52} look={n > 0 ? 'paper' : 'off'} />
             <Txt kind="title">{keySize(open) === 1 ? s.square : fill(s.squares, { n: keySize(open) })}</Txt>
             <Txt>{n === 0 ? s.notYet : n === 1 ? s.timesOnce : fill(s.timesPaired, { n })}</Txt>
           </View>

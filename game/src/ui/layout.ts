@@ -51,8 +51,7 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
       head: { x: colX, y: top, w: colW, h: HEAD },
       info: { x: colX, y: top + HEAD + GAP, w: colW, h: infoHeight },
       tray,
-      slots: row(tray, slots),
-      rest: restScale(tray.w / slots, trayH, u),
+      ...deal(tray, slots, u),
     };
   }
 
@@ -77,11 +76,27 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
     head: { x: px, y: py, w: panelW, h: HEAD },
     info: { x: px, y: py + HEAD + GAP, w: panelW, h: ph - HEAD - trayH - GAP * 2 },
     tray,
-    slots: row(tray, slots),
-    rest: restScale(panelW / slots, trayH, u),
+    ...deal(tray, slots, u),
   };
 }
 
-const row = (r: Rect, n: number): Rect[] => Array.from({ length: n }, (_, i) => ({ x: r.x + (r.w / n) * i, y: r.y, w: r.w / n, h: r.h }));
-
 const restScale = (slotW: number, slotH: number, u: number) => Math.min(0.72, (slotW * 0.84) / (3 * u), (slotH * 0.86) / (3 * u));
+
+/** Shares the tray between the pieces: one row, or two when that lets them be drawn larger. */
+function deal(r: Rect, n: number, u: number): { slots: Rect[]; rest: number } {
+  let best = { slots: [] as Rect[], rest: 0 };
+  for (const rows of n > 3 ? [1, 2] : [1]) {
+    const cols = Math.ceil(n / rows);
+    const w = r.w / cols;
+    const h = r.h / rows;
+    const rest = restScale(w, h, u);
+    if (rest <= best.rest) continue;
+    const slots = Array.from({ length: n }, (_, i) => {
+      const line = Math.floor(i / cols);
+      const short = line === rows - 1 ? (rows * cols - n) * w : 0;
+      return { x: r.x + (i % cols) * w + short / 2, y: r.y + line * h, w, h };
+    });
+    best = { slots, rest };
+  }
+  return best;
+}
