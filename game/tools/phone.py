@@ -1,11 +1,10 @@
 """Plays the installed APK on an Android emulator with real touches, and saves pictures and timings in ./phone.
 
-Needs adb and one running emulator:  python3 tools/phone.py ikiz.apk
+Needs adb and one running emulator:  python3 tools/phone.py tipatip.apk
 """
 import json, os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
-PKG = 'com.ikiz.game'
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEVELS = json.load(open(os.path.join(HERE, '../src/data/levels.json')))
 PIECES = {'1': [(0, 0)], '2': [(0, 0), (1, 0)], 'I': [(0, 0), (1, 0), (2, 0)], 'L': [(0, 0), (1, 0), (0, 1)]}
@@ -107,7 +106,12 @@ def fresh(size=None, density=420):
     time.sleep(1)
 
 
+# A slow emulator likes to say that its own home screen hangs. That would cover the game.
+sh('settings put global hide_error_dialogs 1')
+sh('am force-stop com.google.android.apps.nexuslauncher')
 adb('install', '-r', sys.argv[1])
+PKG = re.search(r'com\.\w+\.game', sh('pm list packages -3'))[0]
+time.sleep(20)
 print('permissions:', re.findall(r'(android\.permission\.\w+)', sh(f'dumpsys package {PKG} | grep -A20 "requested permissions"')))
 adb('logcat', '-c')
 

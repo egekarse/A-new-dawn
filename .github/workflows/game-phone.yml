@@ -1,4 +1,4 @@
-name: Game (ikiz) on an Android emulator
+name: Game (Tıpatıp) on an Android emulator
 
 # Plays the last APK of this branch. Runs when the script changes, and after every APK build.
 on:
@@ -30,6 +30,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
+          cores: 4
+          ram-size: 6144M
           disable-animations: false
           script: python3 game/tools/phone.py ikiz.apk
       - uses: actions/upload-artifact@v4
