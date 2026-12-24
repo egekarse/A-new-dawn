@@ -56,7 +56,8 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
   }
 
   const h = bottom - top;
-  const panelMin = 250;
+  // Five header buttons, one of them wide, need this much.
+  const panelMin = 286;
   const u = Math.floor(Math.min(h / rows, (right - left - panelMin - 28) / cols, 96));
   const bw = u * cols;
   const bh = u * rows;

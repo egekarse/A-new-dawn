@@ -8,7 +8,7 @@ import { useStrings } from '../i18n';
 import { Blob, bounds, PAD } from './Blob';
 import type { GameLayout, Rect } from './layout';
 import { useCalm } from './motion';
-import { edgeOf, paperFor, T, useTheme } from './theme';
+import { paperFor, T, useTheme } from './theme';
 
 /** A finger hides the piece, so it floats above; a mouse pointer does not. */
 const LIFT = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches ? 0 : 1;
@@ -223,7 +223,7 @@ export function Demo({ piece, rect, layout, to }: { piece: Piece; rect: Rect; la
   });
   return (
     <Animated.View pointerEvents="none" style={[{ position: 'absolute', zIndex: 9, left: cx - ((b.w + 2 * PAD) * u) / 2, top: cy - ((b.h + 2 * PAD) * u) / 2 }, style]}>
-      <Blob cells={cells} u={u} color={edgeOf(paperFor(t, cells.length))} />
+      <Blob cells={cells} u={u} color={paperFor(t, cells.length)} />
       <View style={{ position: 'absolute', left: ((b.w + 2 * PAD) * u) / 2 - 15, top: ((b.h + 2 * PAD) * u) / 2 - 15, width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: t.onPaper }} />
     </Animated.View>
   );
