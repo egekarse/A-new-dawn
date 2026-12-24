@@ -1,0 +1,46 @@
+# İkilim
+
+One phone, two views. A game for two people who share a phone lying flat on a table.
+
+Every tile looks like a piece of kilim. It holds two pictures: one stretched away from the bottom edge, one stretched away from the right edge. Lean down at the bottom edge and only the red picture looks right. Lean down at the right edge and only the blue one does. Neither of you can read the other's, so you have to talk.
+
+The name joins *iki* (two) and *kilim*, and sounds like *ikilem* (dilemma).
+
+## The games
+
+| | |
+|---|---|
+| **Match** (Eş) | One tile shows the same motif to both. Find it, then press it together. |
+| **Count** (Say) | Tap 1, 2, 3 in order. Each number shows to only one of you. |
+| **Thread** (İplik) | Draw a line across. Each of you sees only half of the knots. |
+| **Race** (Yarış) | Each side hunts a tile only they can read. First to 5. |
+| **Daily weave** | Five rounds, the same for everyone that day, made from the date. |
+
+Three weaves set how hard it is. In the tight one both pictures share one colour, so only the angle tells them apart.
+
+## Run it
+
+```sh
+npm install
+npm start            # Expo, on a phone or an emulator
+npm run web          # in a browser
+npm test             # puzzle rules, drawing, saves, both languages
+npm run typecheck
+```
+
+On a computer nobody can lean over the screen, so there each edge is a button: hold it to tip the board. The same help can be switched on for phones in Settings.
+
+Build an Android app on a machine with Android Studio:
+
+```sh
+npx expo run:android --variant release
+```
+
+## How it is put together
+
+- `src/core` has no user interface and is where the rules live. `weave.ts` is the stretching, `levels.ts` makes and checks every board, `motifs.ts` holds the drawings, `kilim.ts` weaves the history, `save.ts` reads and writes one JSON record, `i18n.ts` has every word in English and Turkish.
+- `src/ui` has the shared pieces, `src/screens` one file per screen, `App.tsx` the navigation.
+- `scripts/play.mts` plays every mode in a browser with two simulated players. `scripts/store.mts` makes the store pictures from the real app. `scripts/icons.mts` and `scripts/sounds.mjs` make the icon and the sounds, so nothing needs a licence. The two fonts are under the SIL Open Font License.
+- There is no server, no account, no advertising and no analytics. It costs nothing to run.
+
+`docs/research.md` says why this idea was chosen and what else exists. `store/` has the listing text and pictures.

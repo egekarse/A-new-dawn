@@ -175,7 +175,7 @@ export function turnThread(t: ThreadRound): ThreadRound {
   return { kind: 'thread', tiles, cols: rows, rows: cols, path: t.path.map(move) };
 }
 
-/** Red and blue each hunt a different motif that only they can see. */
+/** Red and blue each hunt a tile of their own that only they can read. */
 export function makeRace(r: Rng, n: number, tight: Tightness): RaceRound {
   const set = motifSet(r, n, tight);
   const red = shuffle(r, set);

@@ -9,7 +9,7 @@ import { BOARD } from './theme';
  * Shows the trick without anyone having to lean: one tile, seen from above,
  * then from red's low seat, then from blue's.
  */
-export function Tilt({ size, red = 'yildiz', blue = 'goz', stretch = 3.6 }: { size: number; red?: string; blue?: string; stretch?: number }) {
+export function Tilt({ size, red = 'n8', blue = 'n13', stretch = 3.6 }: { size: number; red?: string; blue?: string; stretch?: number }) {
   const { s, reduced } = useStore();
   const lean = useRef(new Animated.Value(0)).current;
   const [side, setSide] = useState<'red' | 'blue'>('red');
@@ -50,11 +50,11 @@ export function Tilt({ size, red = 'yildiz', blue = 'goz', stretch = 3.6 }: { si
 
   if (reduced) {
     return (
-      <View style={{ flexDirection: 'row', gap: 14, justifyContent: 'center' }}>
+      <View style={{ gap: 18, alignItems: 'center' }}>
         {(['red', 'blue'] as const).map((who) => (
           <View key={who} style={{ alignItems: 'center', gap: 6 }}>
-            <View style={{ height: size / stretch + 8, width: size * 0.7, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
-              <View style={{ transform: [{ scaleX: 0.7 }, { scaleY: 1 / stretch }] }}>{tile(who)}</View>
+            <View style={{ height: size / stretch, width: size, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
+              <View style={{ transform: [{ scaleY: 1 / stretch }] }}>{tile(who)}</View>
             </View>
             <Txt kind="small" color={BOARD.text}>{who === 'red' ? s.redSees : s.blueSees}</Txt>
           </View>

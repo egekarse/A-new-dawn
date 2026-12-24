@@ -116,6 +116,6 @@ const st = StyleSheet.create({
   body: { width: '100%', maxWidth: 560, paddingHorizontal: 20, gap: 14, alignSelf: 'center' },
   daily: { borderRadius: 4, paddingVertical: 14, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 12 },
   modes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  mode: { flexBasis: '47%', flexGrow: 1, minHeight: 116, borderRadius: 4, borderWidth: 1.5, padding: 13, justifyContent: 'space-between', gap: 10 },
+  mode: { flexBasis: '47%', flexGrow: 1, minHeight: 116, borderRadius: 4, borderWidth: 1.5, padding: 13, gap: 12 },
   link: { flex: 1, minHeight: 64, borderRadius: 4, alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 4 },
 });
