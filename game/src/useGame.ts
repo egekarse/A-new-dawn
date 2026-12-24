@@ -168,14 +168,12 @@ export function useGame({
       const p = g.tray[slot];
       const cells = p && fit(g, p, at.x, at.y);
       if (!cells) return false;
-      const old = blobsOf(g);
       const o = place(g, slot, cells);
-      const parts = [{ cells, size: cells.length }];
-      for (const b of old.values()) if (o.blob.includes(b[0]!)) parts.push({ cells: b, size: b.length });
       play(o.joined ? 'fuse' : 'drop');
       if (o.joined) feel.fuse();
       else feel.drop();
-      apply(o, { id: ++fxId.current, kind: 'fade', parts });
+      // The pale preview deepens into the finished shape.
+      apply(o, o.pairs.length ? null : { id: ++fxId.current, kind: 'fade', look: 'ghost', cells: o.blob, size: o.blob.length });
       return true;
     },
     [apply],
@@ -205,7 +203,7 @@ export function useGame({
       play('snip');
       feel.fuse();
       setCutting(false);
-      apply(snip(g, cell), { id: ++fxId.current, kind: 'fade', parts: [{ cells: [cell], size: blobsOf(g).get(g.cells[cell]!)!.length }] });
+      apply(snip(g, cell), { id: ++fxId.current, kind: 'fade', look: 'paper', cells: [cell], size: blobsOf(g).get(g.cells[cell]!)!.length });
     },
     [apply],
   );

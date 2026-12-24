@@ -24,7 +24,7 @@ import { Txt } from './text';
 import { edgeOf, mix, paperFor, useTheme } from './theme';
 
 export type Fx =
-  | { id: number; kind: 'fade'; parts: { cells: number[]; size: number }[] }
+  | { id: number; kind: 'fade'; look: 'ghost' | 'paper'; cells: number[]; size: number }
   | { id: number; kind: 'pair'; pair: Pair; delay: number; label: string };
 
 /** Length of the pair animation, and the moment the twins meet. */
@@ -78,7 +78,7 @@ function Paper({ g, u, cells, look, color, number }: { g: Game; u: number; cells
   );
 }
 
-function Fade({ g, u, parts }: { g: Game; u: number; parts: { cells: number[]; size: number }[] }) {
+function Fade({ g, u, look, cells, size }: { g: Game; u: number; look: 'ghost' | 'paper'; cells: number[]; size: number }) {
   const t = useTheme();
   const v = useSharedValue(1);
   useEffect(() => {
@@ -87,9 +87,7 @@ function Fade({ g, u, parts }: { g: Game; u: number; parts: { cells: number[]; s
   const style = useAnimatedStyle(() => ({ opacity: v.value }));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
-      {parts.map((p) => (
-        <Paper key={p.cells[0]} g={g} u={u} cells={p.cells} look="paper" color={paperFor(t, p.size)} />
-      ))}
+      <Paper g={g} u={u} cells={cells} look={look} color={paperFor(t, size)} />
     </Animated.View>
   );
 }
@@ -269,7 +267,7 @@ export function Board({
   if (cutting) for (const [, cells] of blobs) for (const p of points(g, cells)) grid += outline([p], u, u * 0.14, u * 0.18, 0);
   return (
     <GestureDetector gesture={tap}>
-      <View testID="board" style={{ width: w * u, height: h * u }} collapsable={false}>
+      <View testID="board" importantForAccessibility="yes" style={{ width: w * u, height: h * u }} collapsable={false}>
         <Wells g={g} u={u} />
         {blobs.map(([id, cells]) => {
           const used = g.used.includes(shapeKey(points(g, cells)));
@@ -288,7 +286,7 @@ export function Board({
           </>
         )}
         {hint && !hover && <Ring g={g} u={u} cells={hint} color={t.ink} />}
-        {fx.map((f) => (f.kind === 'pair' ? <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} /> : <Fade key={f.id} g={g} u={u} parts={f.parts} />))}
+        {fx.map((f) => (f.kind === 'pair' ? <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} /> : <Fade key={f.id} g={g} u={u} look={f.look} cells={f.cells} size={f.size} />))}
         {onCell && <Cells g={g} u={u} hover={hover} onCell={onCell} />}
       </View>
     </GestureDetector>
