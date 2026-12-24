@@ -49,41 +49,59 @@ const TileView = memo(function TileView({ tile, w, h, weave, mark, delay, reduce
 });
 
 export type Finger = { id: number | string; x: number; y: number };
-type Handlers = { onFingers: (now: Finger[], kind: 'down' | 'move' | 'up', mouse: boolean, changed: Finger | undefined) => void };
+/** `now` is every finger that is down, `changed` the ones this event is about. */
+export type OnFingers = (now: Finger[], kind: 'down' | 'move' | 'up', mouse: boolean, changed: Finger[]) => void;
+type Handlers = { onFingers: OnFingers };
 
-/** Every finger on the board, on phones and in browsers, as one list. */
-export function useFingers({ onFingers }: Handlers) {
+/** Browsers: pointer events on the board itself. */
+function usePointers(onFingers: OnFingers) {
   const live = useRef(new Map<number, Finger>());
   const call = useRef(onFingers);
   call.current = onFingers;
-  const box = useRef<React.ComponentRef<typeof View>>(null);
-  const origin = useRef({ x: 0, y: 0 });
-  const measure = () => box.current?.measureInWindow((x: number, y: number) => { origin.current = { x, y }; });
+  return useMemo(() => {
+    if (Platform.OS !== 'web') return {};
+    const at = (e: any): Finger => {
+      const r = (e.currentTarget as Element).getBoundingClientRect();
+      return { id: e.nativeEvent.pointerId, x: e.nativeEvent.clientX - r.left, y: e.nativeEvent.clientY - r.top };
+    };
+    const send = (kind: 'down' | 'move' | 'up', e: any) => {
+      const f = live.current.get(e.nativeEvent.pointerId);
+      call.current([...live.current.values()], kind, e.nativeEvent.pointerType === 'mouse', f ? [f] : []);
+    };
+    const up = (e: any) => { if (live.current.delete(e.nativeEvent.pointerId)) send('up', e); };
+    return {
+      onPointerDown: (e: any) => { live.current.set(e.nativeEvent.pointerId, at(e)); try { e.currentTarget.setPointerCapture(e.nativeEvent.pointerId); } catch { /* fine */ } send('down', e); },
+      onPointerMove: (e: any) => { if (live.current.has(e.nativeEvent.pointerId)) { live.current.set(e.nativeEvent.pointerId, at(e)); send('move', e); } },
+      onPointerUp: up, onPointerCancel: up,
+    };
+  }, []);
+}
 
-  const props = useMemo(() => {
-    if (Platform.OS === 'web') {
-      const at = (e: any): Finger => {
-        const r = (e.currentTarget as Element).getBoundingClientRect();
-        return { id: e.nativeEvent.pointerId, x: e.nativeEvent.clientX - r.left, y: e.nativeEvent.clientY - r.top };
-      };
-      const send = (kind: 'down' | 'move' | 'up', e: any) => call.current([...live.current.values()], kind, e.nativeEvent.pointerType === 'mouse', live.current.get(e.nativeEvent.pointerId));
-      const up = (e: any) => { if (live.current.delete(e.nativeEvent.pointerId)) send('up', e); };
-      return {
-        onPointerDown: (e: any) => { live.current.set(e.nativeEvent.pointerId, at(e)); try { e.currentTarget.setPointerCapture(e.nativeEvent.pointerId); } catch { /* fine */ } send('down', e); },
-        onPointerMove: (e: any) => { if (live.current.has(e.nativeEvent.pointerId)) { live.current.set(e.nativeEvent.pointerId, at(e)); send('move', e); } },
-        onPointerUp: up, onPointerCancel: up,
-      };
-    }
+/**
+ * Phones: put these on the full-screen view. Android sends every finger of a
+ * gesture to the view under the first one, so a thumb resting on the edge would
+ * otherwise take the whole board's touches with it. Positions are on the screen.
+ */
+export function useScreenTouches(onFingers: OnFingers) {
+  const call = useRef(onFingers);
+  call.current = onFingers;
+  return useMemo(() => {
+    if (Platform.OS === 'web') return {};
     const read = (kind: 'down' | 'move' | 'up') => (e: GestureResponderEvent) => {
-      const gone = kind === 'up' ? new Set(e.nativeEvent.changedTouches.map((t) => t.identifier)) : null;
-      const now = e.nativeEvent.touches.filter((t) => !gone?.has(t.identifier))
-        .map((t) => ({ id: t.identifier, x: t.pageX - origin.current.x, y: t.pageY - origin.current.y }));
-      const id = e.nativeEvent.changedTouches[0]?.identifier;
-      call.current(now, kind, false, now.find((f) => f.id === id));
+      const { now, changed } = readTouches(e.nativeEvent, kind);
+      call.current(now, kind, false, changed);
     };
     return { onTouchStart: read('down'), onTouchMove: read('move'), onTouchEnd: read('up'), onTouchCancel: read('up') };
   }, []);
-  return { ref: box, onLayout: measure, ...props };
+}
+type Touches = { identifier: string | number; pageX: number; pageY: number }[];
+export function readTouches(e: { touches: Touches | object; changedTouches: Touches | object }, kind: 'down' | 'move' | 'up') {
+  const list = (x: Touches | object) => Array.from(x as Touches).map((t): Finger => ({ id: t.identifier, x: t.pageX, y: t.pageY }));
+  const changed = list(e.changedTouches);
+  const ids = new Set(changed.map((f) => f.id));
+  // Some systems still list a finger that has just lifted.
+  const now = list(e.touches).filter((f) => kind !== 'up' || !ids.has(f.id));
+  return { now, changed };
 }
 
 export type Grid = { cols: number; rows: number; w: number; h: number; gap: number };
@@ -100,7 +118,7 @@ export const tileCentre = (g: Grid, i: number) => {
 export function Board({ tiles, grid, weave, marks, reduced, onFingers, trail, children }: {
   tiles: Tile[]; grid: Grid; weave: Weave; marks: Record<number, Mark>; reduced: boolean; trail?: number[]; children?: React.ReactNode;
 } & Handlers) {
-  const fingers = useFingers({ onFingers });
+  const fingers = usePointers(onFingers);
   const s = tileSize(grid);
   const line = trail?.length ? trail.map((i, k) => { const p = tileCentre(grid, i); return `${k ? 'L' : 'M'}${p.x} ${p.y}`; }).join('') : '';
   return (

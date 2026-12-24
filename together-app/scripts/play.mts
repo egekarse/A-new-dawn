@@ -158,6 +158,16 @@ const cases: Record<string, () => Promise<void>> = {
     const save = await play(g, dailyRun(dayKey(new Date())), 'daily', { shots: true });
     check(save?.daily[dayKey(new Date())], 'daily: result kept'); await g.ctx.close();
   },
+  async note() {
+    const g = await open('note', { lang: 'tr' }); await g.p.click('[data-testid=open-note]'); await g.p.waitForTimeout(400); await g.shot('empty');
+    await g.p.fill('[data-testid=note-red]', 'seni seviyorum'); await g.p.fill('[data-testid=note-blue]', 'ben de seni ❤️'); await g.p.waitForTimeout(200); await g.shot('typed');
+    for (const who of ['red', 'blue']) {
+      const b = (await (await g.p.$(`[data-testid=note-look-${who}]`))!.boundingBox())!;
+      await g.touch('touchStart', [{ x: b.x + 20, y: b.y + 20 }]); await g.p.waitForTimeout(500); await g.shot(who); await g.touch('touchEnd', []); await g.p.waitForTimeout(400);
+    }
+    const [file] = await Promise.all([g.p.waitForEvent('download', { timeout: 5000 }), g.p.click('text=Paylaş')]);
+    await file.saveAs(join(out, 'note-card.png')); check(true, 'note: picture saved'); await g.ctx.close();
+  },
   async tight() { const g = await open('tight', { tight: 2 }); await g.p.click('[data-testid=mode-match]'); await play(g, makeRun('match', 2, SEED), 'tight', { shots: true }); await g.ctx.close(); },
 };
 for (const mode of ['count', 'thread'] as RunMode[]) cases[`${mode}2`] = async () => { const g = await open(`${mode}2`, { tight: 2 }); await g.p.click(`[data-testid=mode-${mode}]`); await play(g, makeRun(mode, 2, SEED), `${mode}2`, { shots: true }); await g.ctx.close(); };

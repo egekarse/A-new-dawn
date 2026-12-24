@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Keyboard, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clock } from '../core/i18n';
 import { dayNumber } from '../core/levels';
 import { MOTIFS } from '../core/motifs';
 import type { Finished } from '../core/save';
 import { BandView, Fringe, bandHeight } from '../ui/Band';
+import { useBack } from '../ui/back';
 import { shareText } from '../ui/share';
 import { Button, Motif, Rise, Txt } from '../ui/parts';
 import { useStore } from '../ui/store';
@@ -29,11 +30,16 @@ export function Result({ result, onAgain, onHome }: { result: Finished; onAgain:
   const [copied, setCopied] = useState(false);
   const keep = () => { if (!ask || !text.trim()) return; setWord(ask, text); setSaved(true); Keyboard.dismiss(); };
 
+  // A name typed but not saved is kept too.
+  const then = (next: () => void) => () => { if (!saved) keep(); next(); };
+  useBack(then(onHome));
+
   const race = band.score;
   const title = race ? (race[0] > race[1] ? s.redWins : s.blueWins) : s.resultTitle;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior="padding" enabled={Platform.OS !== 'web'}>
+    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: inset.top + 28, paddingBottom: inset.bottom + 24, paddingHorizontal: 20 }}>
       <View style={{ width: w, alignSelf: 'center', gap: 22 }}>
         <Rise><Txt kind="title" accessibilityRole="header" color={race ? (race[0] > race[1] ? t.red : t.blue) : t.ink}>{title}</Txt></Rise>
@@ -61,7 +67,7 @@ export function Result({ result, onAgain, onHome }: { result: Finished; onAgain:
               {saved ? <Txt kind="small" color={t.soft}>{s.nameSaved}</Txt> : (
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   <TextInput testID="word" value={text} onChangeText={setText} onSubmitEditing={keep} maxLength={40} returnKeyType="done" placeholder={s.namePlaceholder} placeholderTextColor={t.soft} accessibilityLabel={s.nameAsk}
-                    style={[TYPE.body, { lineHeight: undefined, flex: 1, minWidth: 0, outlineWidth: 0, minHeight: 46, color: t.ink, borderBottomWidth: 2, borderColor: t.ink, paddingVertical: 8 }]} />
+                    style={[TYPE.body, { lineHeight: undefined, flex: 1, minWidth: 0, outlineWidth: 0, minHeight: 46, color: t.ink, borderWidth: 1.5, borderRadius: 4, borderColor: t.soft, backgroundColor: t.bg, paddingHorizontal: 12, paddingVertical: 8 }]} />
                   {!!text.trim() && <Button label={s.save} onPress={keep} style={{ minHeight: 46, paddingHorizontal: 14, paddingVertical: 8 }} />}
                 </View>
               )}
@@ -71,11 +77,12 @@ export function Result({ result, onAgain, onHome }: { result: Finished; onAgain:
 
         <View style={{ gap: 10 }}>
           {band.mode === 'daily' ? (
-            <Button icon="share" label={copied ? s.copied : s.share} onPress={() => shareText(s.shareDaily(dayNumber(band.day), clock(band.ms), s.snags(band.snags))).then((r) => r === 'copied' && setCopied(true))} />
-          ) : <Button label={s.again} icon="go" onPress={onAgain} />}
-          <Button tone="plain" label={s.home} onPress={onHome} />
+            <Button icon="share" label={copied ? s.copied : s.share} onPress={() => shareText(s.shareDaily(dayNumber(band.day), clock(band.ms), band.snags)).then((r) => r === 'copied' && setCopied(true))} />
+          ) : <Button label={s.again} icon="go" onPress={then(onAgain)} />}
+          <Button tone="plain" label={s.home} onPress={then(onHome)} />
         </View>
       </View>
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

@@ -4,7 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AccessibilityInfo, useColorScheme } from 'react-native';
 import { Lang, STRINGS, Strings } from '../core/i18n';
 import type { Band } from '../core/kilim';
-import { EMPTY, Finished, SaveData, Settings, finish, readSave } from '../core/save';
+import { EMPTY, Finished, SaveData, Settings, damaged, finish, readSave } from '../core/save';
 import { setFeel } from './feel';
 import { THEMES, ThemeContext } from './theme';
 
@@ -29,11 +29,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [save, setSave] = useState<SaveData | null>(null);
   const [reduced, setReduced] = useState(false);
   const latest = useRef<SaveData>(EMPTY);
+  const canWrite = useRef(false);
   const scheme = useColorScheme();
   const locale = useLocales()[0]?.languageCode;
 
   useEffect(() => {
-    AsyncStorage.getItem(KEY).catch(() => null).then((text) => {
+    // A read that fails is tried again. If it never works, play on, but leave the stored save alone.
+    const load = async () => {
+      for (const wait of [0, 150, 500]) {
+        if (wait) await new Promise((r) => setTimeout(r, wait));
+        try {
+          const text = await AsyncStorage.getItem(KEY);
+          if (damaged(text)) await AsyncStorage.setItem(`${KEY}.bad`, text!).catch(() => {});
+          return { text, ok: true };
+        } catch { /* try again */ }
+      }
+      return { text: null, ok: false };
+    };
+    load().then(({ text, ok }) => {
+      canWrite.current = ok;
       latest.current = readSave(text);
       setSave(latest.current);
     });
@@ -45,7 +59,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const put = useCallback((next: SaveData) => {
     latest.current = next;
     setSave(next);
-    AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
+    if (canWrite.current) AsyncStorage.setItem(KEY, JSON.stringify(next)).catch(() => {});
   }, []);
 
   const lang: Lang = save?.settings.lang ?? (locale === 'tr' ? 'tr' : 'en');

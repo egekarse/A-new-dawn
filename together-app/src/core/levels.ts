@@ -14,12 +14,13 @@ export type ThreadRound = { kind: 'thread'; tiles: Tile[]; cols: number; rows: n
 export type RaceRound = { kind: 'race'; tiles: Tile[]; redTarget: string; blueTarget: string; redAt: number; blueAt: number };
 export type Round = MatchRound | CountRound | ThreadRound | RaceRound;
 
-export type Run = { mode: RunMode; tight: Tightness; seed: number; rounds: Round[] };
+/** `day` is set on daily runs, so that one finished after midnight still counts for the day it belongs to. */
+export type Run = { mode: RunMode; tight: Tightness; seed: number; rounds: Round[]; day?: string };
 
-/** Share of the tile the repeats cover: a tighter weave is harder to read. */
-const COVER: Record<Tightness, number> = { 0: 0.45, 1: 0.75, 2: 0.6 };
-/** Numbers are heavy, so in one colour they need more room than motifs do. */
-export const coverFor = (kind: Mode, t: Tightness) => (kind === 'count' && t === 2 ? 0.25 : COVER[t]);
+/** Share of the tile the repeats cover. In one colour the repeats get in the way, so Hard has the fewest. */
+const COVER: Record<Tightness, number> = { 0: 0.45, 1: 0.75, 2: 0.35 };
+/** A number shows once in its tile, or a 4 would read as 44. */
+export const coverFor = (kind: Mode, t: Tightness) => (kind === 'count' ? 0 : COVER[t]);
 
 /** In the tight weave both pictures share one colour, so only the angle tells them apart. */
 export const ONE_YARN: Record<Tightness, boolean> = { 0: false, 1: false, 2: true };
@@ -68,7 +69,9 @@ export function makeMatch(r: Rng, n: number, tight: Tightness): MatchRound {
   const blue = [...red];
   if (n === 2) {
     // Two tiles cannot be shuffled round one fixed tile, so the other one shows something else.
-    const spare = motifSet(r, n + 1, tight).find((id) => !red.includes(id)) ?? 'n3';
+    const clear = (id: string) => red.every((o) => difference(bitmap(o), bitmap(id)) >= 22);
+    let spare: string | undefined;
+    while (!spare) spare = motifSet(r, n + 2, tight).find(clear);
     blue[others[0]] = spare;
   } else {
     order.forEach((from, i) => { blue[order[(i + 1) % order.length]] = red[from]; });
@@ -205,7 +208,7 @@ export const dayNumber = (key: string) => {
   const utc = (k: string) => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.max(1, Math.round((utc(key) - utc(FIRST_DAY)) / 86400000) + 1);
 };
-export const dailyRun = (key: string): Run => makeRun('daily', 1, hashSeed(`ikilim ${key}`));
+export const dailyRun = (key: string): Run => ({ ...makeRun('daily', 1, hashSeed(`ikilim ${key}`)), day: key });
 
 export const motifsIn = (run: Run): string[] => {
   const out: string[] = [];

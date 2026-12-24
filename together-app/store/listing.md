@@ -28,6 +28,9 @@ Five short rounds, the same for everyone, new every day.
 YOUR OWN KILIM
 Every game you finish weaves a row. Every snag leaves a stitch out of place. Share it as a picture.
 
+A SECRET NOTE
+Write two short messages and İkilim weaves them into one picture. Send it. Your friend tips their phone to read the first, turns it and reads the second.
+
 YOUR OWN WORDS
 Is that a scorpion or an angry ant? Name what you saw, and build a dictionary only you two speak. Learn what Anatolian weavers call the old motifs.
 
@@ -50,7 +53,7 @@ Bir telefonu masaya düz koyun. Alt kenara oturup eğilin: bir ev görüyorsunuz
 İkilim'de her kare küçük bir kilim. İçinde iki resim dokulu ve her biri yalnızca kendi tarafından düzgün görünüyor. O yüzden konuşmanız gerekiyor.
 
 DÖRT OYUN
-• Eş: karelerden biri ikinize de aynı görünür. Bulun, birlikte basın.
+• Eşini Bul: karelerden biri ikinize de aynı görünür. Bulun, birlikte basın.
 • Say: sayılara sırayla dokunun. Her sayıyı yalnızca biriniz görür.
 • İplik: düğüme takılmadan karşıya geçin. Düğümlerin yarısı sizde, yarısı onda.
 • Yarış: seninkini ondan önce bul.
@@ -60,6 +63,9 @@ Her gün herkese aynı beş kısa tur.
 
 KENDİ KİLİMİNİZ
 Bitirdiğiniz her oyun bir sıra dokur. Her takılma yerinden kaymış bir ilmek bırakır. Resmini paylaşın.
+
+GİZLİ NOT
+İki kısa mesaj yazın, İkilim ikisini tek resme dokusun. Gönderin. Arkadaşınız telefonunu yatırıp birincisini okur, çevirip ikincisini.
 
 KENDİ SÖZLÜĞÜNÜZ
 O bir akrep mi, kızgın bir karınca mı? Gördüğünüze ad verin, yalnızca ikinizin bildiği bir sözlük kurun. Eski motiflere Anadolu dokumacılarının ne dediğini öğrenin.

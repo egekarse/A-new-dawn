@@ -40,6 +40,12 @@ const goodBand = (b: unknown): b is Band =>
   obj(b) && typeof b.id === 'string' && MODES.includes(b.mode as RunMode) && typeof b.seed === 'number' &&
   typeof b.ms === 'number' && typeof b.snags === 'number' && typeof b.day === 'string' && Array.isArray(b.motifs);
 
+/** Something is stored, but it cannot be read as a save. */
+export function damaged(text: string | null): boolean {
+  if (!text) return false;
+  try { return !obj(JSON.parse(text)); } catch { return true; }
+}
+
 /** Read a save without ever throwing. Anything damaged falls back, and good parts are kept. */
 export function readSave(text: string | null): SaveData {
   if (!text) return EMPTY;

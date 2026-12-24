@@ -43,8 +43,10 @@ I found no app or game that uses two crossed, stretched pictures to give two sea
 Real screens from the app were bent to the view from each seat (a 71 mm wide phone, eyes 33 cm away, 17° above the table) and given to separate AI readers who knew only their own seat.
 
 - Medium: both seats read all six Match tiles well enough to find the answer, every number in Count (one plain motif was mistaken for a 5, so look-alikes were removed), and every knot in Thread.
-- Tight, where both pictures share a colour: both seats still read every number and every knot. Match was harder, rated 4 out of 5.
-- From straight above, a third reader could also work out the answers by comparing shapes piece by piece, taking about two minutes for four boards. So the hiding is good enough for a game against the clock, but it is not a secret from someone determined to cheat. The tight weave was added because of this, and has not been put through the same check from above.
+- Count was shown again after its numbers were cut to one copy a tile: both seats read all eight numbers on the board.
+- Hard, where both pictures share a colour: red described all eight Match motifs correctly, but blue could make out only a few, because the repeats got in each other's way. Hard now shows fewer repeats and the bent picture is much clearer. That last change was checked by eye, not with a fresh reader.
+- Secret note: both readers wrote down their own message without a mistake.
+- From straight above, a patient reader could still work out the answer by comparing shapes piece by piece, on Medium and on Hard. So the hiding is good enough for a game against the clock, but it is not a secret from someone determined to cheat.
 
 Not tested: real people on a real phone. Glare from a lamp at a low angle is the biggest unknown.
 

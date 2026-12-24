@@ -22,6 +22,7 @@ const ICONS = {
   kilim: 'M3 3h18v3H3zM3 18h18v3H3zM3 8h3v8H3zM18 8h3v8h-3zM10 8h4v2h2v4h-2v2h-4v-2H8v-4h2zM11 11v2h2v-2z',
   words: 'M3 4h18v13h-8v3h-3v-3H3zM6 7v7h12V7zM8 9h8v3H8z',
   check: 'M18 5h3v3h-3v3h-3v3h-3v3H8v-3H5v-3H3v-2h3v2h3v3h1v-3h3V8h3z',
+  note: 'M3 4h18v3H3zM3 7h3v13H3zM18 7h3v13h-3zM6 17h12v3H6zM8 9h3v6H8zM13 9h3v2h-3zM13 13h3v2h-3z',
   go: 'M3 10h9V4h3v3h3v3h3v4h-3v3h-3v3h-3v-6H3z',
 };
 export type IconName = keyof typeof ICONS;
@@ -86,8 +87,8 @@ export function Toggle({ value, onChange, label, note }: { value: boolean; onCha
         <Txt kind="label">{label}</Txt>
         {note && <Txt kind="small" color={t.soft}>{note}</Txt>}
       </View>
-      <View style={[st.track, { backgroundColor: value ? t.gold : t.line }]}>
-        <Animated.View style={[st.thumb, { backgroundColor: value ? t.onGold : t.card, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 22] }) }] }]} />
+      <View style={[st.track, { backgroundColor: value ? t.gold : 'transparent', borderColor: value ? t.gold : t.soft }]}>
+        <Animated.View style={[st.thumb, { backgroundColor: value ? t.onGold : t.soft, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, 22] }) }] }]} />
       </View>
     </Pressable>
   );
@@ -109,6 +110,6 @@ const st = StyleSheet.create({
   segments: { flexDirection: 'row', borderRadius: 4, padding: 3 },
   segment: { flex: 1, minHeight: 44, borderRadius: 3, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56, paddingVertical: 8 },
-  track: { width: 52, height: 30, borderRadius: 4, padding: 4 },
+  track: { width: 52, height: 30, borderRadius: 4, borderWidth: 2, padding: 2 },
   thumb: { width: 22, height: 22, borderRadius: 2 },
 });

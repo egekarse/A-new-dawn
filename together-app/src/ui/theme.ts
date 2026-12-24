@@ -14,7 +14,7 @@ export const THEMES: Record<Theme['name'], Theme> = {
 };
 
 /** The board is always dark, so that both colours stay bright when seen from low down. */
-export const BOARD = { bg: '#14100C', tile: '#1C1712', line: '#3A3028', red: '#E8492F', blue: '#4583E0', both: '#FCF3E0', cross: '#E8492F', gold: '#F0B43C', text: '#F4EADA', soft: '#B5A48F' };
+export const BOARD = { bg: '#14100C', tile: '#1C1712', line: '#3A3028', red: '#E8492F', blue: '#4583E0', both: '#FCF3E0', cross: '#D99A33', gold: '#F0B43C', text: '#F4EADA', soft: '#B5A48F' };
 
 export const ThemeContext = createContext<Theme>(THEMES.light);
 export const useTheme = () => useContext(ThemeContext);

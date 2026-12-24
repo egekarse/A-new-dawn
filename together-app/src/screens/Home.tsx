@@ -10,7 +10,7 @@ import { Icon, IconName, Motif, Rise, Segments, Txt } from '../ui/parts';
 import { useStore } from '../ui/store';
 import { BOARD, useTheme } from '../ui/theme';
 
-export type Place = 'kilim' | 'words' | 'settings';
+export type Place = 'kilim' | 'words' | 'settings' | 'note';
 const MODE_MOTIF: Record<Mode, string> = { match: 'goz', count: 'd3', thread: 'suyolu', race: 'yildiz' };
 
 /** Three tiles that change every day, drawn by the same code as the game. */
@@ -70,6 +70,7 @@ export function Home({ onPlay, onOpen }: { onPlay: (m: RunMode) => void; onOpen:
       </Rise>
 
       <Rise delay={80} style={{ gap: 10 }}>
+        <Txt kind="label" style={{ marginTop: 4, marginBottom: -4 }}>{s.weave}</Txt>
         <Segments label={s.weave} value={save.settings.tight} onChange={(v) => set({ tight: v as Tightness })} options={s.tight.map((label, i) => ({ value: i, label }))} />
         <View style={st.modes}>
           {(['match', 'count', 'thread', 'race'] as Mode[]).map((m) => {
@@ -89,6 +90,13 @@ export function Home({ onPlay, onOpen }: { onPlay: (m: RunMode) => void; onOpen:
             );
           })}
         </View>
+        <Pressable testID="open-note" accessibilityRole="button" onPress={() => { feel('tap'); onOpen('note'); }} style={({ pressed }) => [st.mode, { flexBasis: 'auto', minHeight: 64, flexDirection: 'row', alignItems: 'center', backgroundColor: pressed ? t.press : t.card, borderColor: t.line }]}>
+          <Icon name="note" size={28} />
+          <View style={{ flex: 1 }}>
+            <Txt kind="head">{s.note.name}</Txt>
+            <Txt kind="small" color={t.soft}>{s.note.line}</Txt>
+          </View>
+        </Pressable>
       </Rise>
 
       <Rise delay={120} style={{ flexDirection: 'row', gap: 8 }}>

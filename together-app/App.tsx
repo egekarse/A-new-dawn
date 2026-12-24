@@ -2,7 +2,7 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Run, RunMode, dailyRun, dayKey, makeRun } from './src/core/levels';
 import type { Finished } from './src/core/save';
@@ -11,8 +11,10 @@ import { Home, Place } from './src/screens/Home';
 import { Kilim } from './src/screens/Kilim';
 import { Learn } from './src/screens/Learn';
 import { Result } from './src/screens/Result';
+import { Note } from './src/screens/Note';
 import { Privacy, SettingsScreen } from './src/screens/Settings';
 import { Words } from './src/screens/Words';
+import { useBack } from './src/ui/back';
 import { warmUp } from './src/ui/feel';
 import { StoreProvider, useStore } from './src/ui/store';
 import { SPEED, useTheme } from './src/ui/theme';
@@ -44,11 +46,7 @@ function Shell() {
   const home = () => go([{ at: 'home' }]);
   const play = (mode: RunMode) => go([{ at: 'home' }, { at: 'game', run: newRun(mode, save.settings.tight) }]);
 
-  useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (stack.length < 2) return false; back(); return true; });
-    return () => sub.remove();
-  }, [stack.length, back]);
+  useBack(() => { if (stack.length < 2) return false; back(); });
 
   let screen: React.ReactNode;
   switch (top.at) {
@@ -65,6 +63,7 @@ function Shell() {
     }
     case 'result': screen = <Result result={top.result} onAgain={() => play(top.run.mode)} onHome={home} />; break;
     case 'kilim': screen = <Kilim onBack={back} />; break;
+    case 'note': screen = <Note onBack={back} />; break;
     case 'words': screen = <Words onBack={back} />; break;
     case 'settings': screen = <SettingsScreen onBack={back} onHow={() => push({ at: 'learn' })} onPrivacy={() => push({ at: 'privacy' })} />; break;
     case 'privacy': screen = <Privacy onBack={back} />; break;
