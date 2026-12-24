@@ -1,0 +1,172 @@
+import type { Measure } from './types';
+
+/**
+ * Measuring with your own body.
+ *
+ * A unit is a hand span, a thumb or a step. We keep three things about it: how long it is,
+ * how sure we are of that, and how much one placement wanders from the next. All three get
+ * better whenever a hand-made measurement is checked against a real tape.
+ */
+export type UnitKey = 'span' | 'thumb' | 'pace';
+
+export type Check = { count: number; mm: number; at: number };
+
+export type Unit = {
+  mm: number;
+  /** Standard error of mm, as a share of mm. */
+  se: number;
+  /** Spread of one placement, as a share of mm. */
+  wander: number;
+  /** Where the starting length came from. */
+  from: 'height' | 'tries' | 'typed';
+  tries: number[];
+  checks: Check[];
+  /** The starting values, before any tape checks. */
+  base: { mm: number; se: number; wander: number };
+};
+
+export type Hand = Record<UnitKey, Unit>;
+
+/** Turns one standard deviation into a nine-in-ten range. */
+export const Z = 1.645;
+
+/** People read off a leftover part to about a seventh of a unit; the usual error of that is smaller. */
+const PART_SD = 0.06;
+
+/** What a unit is assumed to wander before we have seen this person measure. */
+const WANDER: Record<UnitKey, number> = { span: 0.035, thumb: 0.06, pace: 0.045 };
+
+/**
+ * Share of body height, and how far people vary around it. These are our own rough figures, kept
+ * wide on purpose: they only give a first number until the unit is set against paper or a tape.
+ */
+const FROM_HEIGHT: Record<UnitKey, { share: number; se: number }> = {
+  span: { share: 0.12, se: 0.08 },
+  thumb: { share: 0.0122, se: 0.1 },
+  pace: { share: 0.415, se: 0.08 },
+};
+
+/** Sensible limits, so a slip of the finger is caught. */
+export const UNIT_LIMITS: Record<UnitKey, [number, number]> = {
+  span: [120, 290],
+  thumb: [12, 35],
+  pace: [350, 1100],
+};
+
+function start(key: UnitKey, mm: number, se: number, from: Unit['from'], tries: number[] = [], wander = WANDER[key]): Unit {
+  return { mm, se, wander, from, tries, checks: [], base: { mm, se, wander } };
+}
+
+export function handFromHeight(heightMm: number): Hand {
+  const make = (k: UnitKey) => start(k, heightMm * FROM_HEIGHT[k].share, FROM_HEIGHT[k].se, 'height');
+  return { span: make('span'), thumb: make('thumb'), pace: make('pace') };
+}
+
+const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+
+/** Build a unit from a few tries against something of known length. Each try is one unit in mm. */
+export function unitFromTries(key: UnitKey, tries: number[], perTry = 1): Unit {
+  const m = mean(tries);
+  const prior = WANDER[key];
+  // Spread of the tries, pulled towards the usual figure because three tries say little on their own.
+  const ss = tries.reduce((a, t) => a + ((t - m) / m) ** 2 * perTry, 0);
+  const wander = Math.sqrt((4 * prior ** 2 + ss) / (4 + tries.length - 1));
+  // A try also carries the error of reading the sheet: about 2 mm on a span.
+  const read = key === 'thumb' ? 0.02 : 0.01;
+  const se = Math.sqrt((wander ** 2 / perTry + read ** 2) / tries.length);
+  return start(key, m, se, 'tries', tries, wander);
+}
+
+export function unitTyped(key: UnitKey, mm: number): Unit {
+  return start(key, mm, 0.015, 'typed');
+}
+
+/** Standard deviation of a total of `count` units, split into what repeats and what does not. */
+function spread(u: Unit, count: number) {
+  const whole = Math.floor(count + 1e-9);
+  const part = count - whole > 0.01;
+  const random = Math.sqrt(Math.max(1, whole) * u.wander ** 2 + (part ? PART_SD ** 2 : 0)) * u.mm;
+  const bias = count * u.se * u.mm;
+  return { random, bias };
+}
+
+/**
+ * Turn one or more counts of the same length into a measurement.
+ * Counting again shrinks the random part, never the part caused by not knowing the unit well.
+ */
+export function measureWith(key: UnitKey, u: Unit, counts: number[]): Measure {
+  const c = mean(counts);
+  const { random, bias } = spread(u, c);
+  const n = counts.length;
+  // If the counts disagree by more than expected, believe the counts.
+  const seen = n > 1 ? Math.sqrt(counts.reduce((a, x) => a + (x - c) ** 2, 0) / (n - 1)) * u.mm : 0;
+  const r = Math.max(random, seen * 0.8) / Math.sqrt(n);
+  const mm = c * u.mm;
+  return { mm, err: roundUp(Z * Math.hypot(r, bias)), how: key, count: c };
+}
+
+const roundUp = (x: number) => Math.max(1, Math.ceil(x));
+
+/**
+ * Learn from a tape. `count` units turned out to be `mm` long.
+ * A plain precision-weighted update, so many good checks outweigh a poor start.
+ */
+export function learn(key: UnitKey, u: Unit, check: Check): Unit {
+  return rebuild(key, { ...u, checks: [...u.checks, check].slice(-40) });
+}
+
+export function rebuild(key: UnitKey, u: Unit): Unit {
+  const { base } = u;
+  let mm = base.mm;
+  let se = base.se;
+  let wander = base.wander;
+  // Two passes: the spread depends on the length and the other way round.
+  for (let pass = 0; pass < 2; pass++) {
+    let w = 1 / (base.se * base.mm) ** 2;
+    let sum = w * base.mm;
+    for (const c of u.checks) {
+      const { random } = spread({ ...u, mm: base.mm, wander }, c.count);
+      const sd = random / c.count;
+      const wi = 1 / sd ** 2;
+      w += wi;
+      sum += wi * (c.mm / c.count);
+    }
+    mm = sum / w;
+    se = Math.sqrt(1 / w) / mm;
+    if (u.checks.length > 1) {
+      const ss = u.checks.reduce((a, c) => a + ((c.mm - c.count * mm) / mm) ** 2 / Math.max(1, c.count), 0);
+      wander = Math.sqrt((6 * base.wander ** 2 + ss) / (6 + u.checks.length - 1));
+    }
+  }
+  // Hands and steps drift a little from day to day, so never claim to know the unit perfectly.
+  const floor = key === 'pace' ? 0.02 : 0.006;
+  return { ...u, mm, se: Math.max(se, floor), wander };
+}
+
+/** Is a check so far off that it was more likely a slip than a hand that changed? */
+export function looksWrong(u: Unit, check: Check): boolean {
+  const { random, bias } = spread(u, check.count);
+  return Math.abs(check.mm - check.count * u.mm) > 4 * Math.hypot(random, bias);
+}
+
+/** One fixed-size thing used as a unit: a sheet of paper or a bank card. */
+export function measureWithFixed(how: 'paper' | 'card', unitMm: number, counts: number[]): Measure {
+  const c = mean(counts);
+  const whole = Math.floor(c + 1e-9);
+  const part = c - whole > 0.01;
+  // Each time the sheet is moved the mark is off by about 1.5 mm.
+  const random = Math.sqrt(Math.max(1, whole) * 1.5 ** 2 + (part ? (0.03 * unitMm) ** 2 : 0));
+  return { mm: c * unitMm, err: roundUp(Z * (random / Math.sqrt(counts.length))), how, count: c };
+}
+
+export const PAPERS = { a4: { long: 297, short: 210 }, letter: { long: 279.4, short: 215.9 } } as const;
+export const CARD_LONG = 85.6;
+export const CARD_SHORT = 53.98;
+
+/** The range we give a number that did not come from a hand. */
+export const TYPED_ERR = { tape: 3, listed: 5, ruler: 1, guess: 0 } as const;
+
+export const tape = (mm: number): Measure => ({ mm, err: TYPED_ERR.tape, how: 'tape' });
+export const listed = (mm: number): Measure => ({ mm, err: TYPED_ERR.listed, how: 'listed' });
+/** A guess by eye: people are off by a fifth or so. */
+export const guess = (mm: number): Measure => ({ mm, err: Math.max(10, Math.round(mm * 0.2)), how: 'guess' });

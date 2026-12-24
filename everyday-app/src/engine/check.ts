@@ -1,0 +1,181 @@
+import type { Field, Item, PartResult, Place, Status, StepResult, Turn } from './types';
+import { PLACE_FIELDS } from './types';
+import { cornerFit, flightFit, insideFit, squareFit, throughFit, type Fit, type V3 } from './solve';
+
+/** Spare room under which a pass counts as tight. Fingers need some too. */
+export const TIGHT = 20;
+
+type Plain = { w: number; d: number; h: number; diag?: number };
+type PlainPlace = Partial<Record<Field, number>>;
+type PartFit = Fit & { part: PartResult['part'] };
+
+function solve(place: Place, p: PlainPlace, i: Plain, turn: Turn): PartFit[] {
+  const d: V3 = [i.w, i.h, i.d];
+  const v = (f: Field) => p[f] ?? 0;
+  switch (place.kind) {
+    case 'opening':
+      return [{ part: 'through', ...throughFit(d, v('w'), v('h'), turn, i.diag) }];
+    case 'lift':
+    case 'boot':
+      return [
+        { part: 'through', ...throughFit(d, v('dw'), v('dh'), turn, i.diag) },
+        { part: 'inside', ...insideFit(d, [v('w'), v('h'), v('d')], turn) },
+      ];
+    case 'corner':
+      return [{ part: 'turn', ...cornerFit(d, v('a'), v('b'), v('h'), turn) }];
+    case 'stairs':
+      return [
+        { part: 'through', ...flightFit(d, v('w'), v('h'), turn) },
+        // No landing measured means a straight flight with nothing to turn round.
+        ...(p.l ? [{ part: 'turn' as const, ...cornerFit(d, v('w'), p.l, v('h'), turn) }] : []),
+      ];
+    case 'bag':
+      return [{ part: 'inside', ...insideFit(d, [v('w'), v('h'), v('d')], turn) }];
+    case 'spot': {
+      const air = place.air ?? 0;
+      const c: V3 = [v('w') - 2 * air, v('h') - air, v('d') - air];
+      // Where a thing will live, it stands the way it is used, unless the place is a shelf.
+      return [{ part: 'inside', ...(place.free ? insideFit(d, c, turn) : squareFit(d, c, 'upright')!) }];
+    }
+  }
+}
+
+const plainItem = (i: Pick<Item, 'w' | 'd' | 'h' | 'diag'>): Plain => ({
+  w: i.w.mm,
+  d: i.d.mm,
+  h: i.h.mm,
+  diag: i.diag?.mm,
+});
+
+const plainPlace = (p: Place): PlainPlace =>
+  Object.fromEntries(Object.entries(p.m).map(([k, m]) => [k, m!.mm])) as PlainPlace;
+
+/** Are all the measurements this place needs there? The stair landing is optional. */
+export function isComplete(p: Place): boolean {
+  return PLACE_FIELDS[p.kind].every((f) => (p.kind === 'stairs' && f === 'l') || (p.m[f as Field]?.mm ?? 0) > 0);
+}
+
+const marginOf = (fits: PartFit[]) => Math.min(...fits.map((f) => f.margin));
+
+export function statusOf(margin: number, low: number, high: number, tight: number): Status {
+  if (high < 0) return 'no';
+  if (low >= 0) return margin >= tight && low >= tight / 2 ? 'fits' : 'snug';
+  return 'unsure';
+}
+
+/** Check one item against one place. Every measurement's range is carried into the answer. */
+export function checkStep(item: Item, place: Place): StepResult {
+  const i0 = plainItem(item);
+  const p0 = plainPlace(place);
+  const nominal = solve(place, p0, i0, item.turn);
+  const down = nominal.map(() => 0);
+  const up = nominal.map(() => 0);
+  const total = marginOf(nominal);
+
+  // Move one measurement at a time to each end of its range and see how far the answer moves.
+  // Independent errors add as squares.
+  const blur: { on: 'item' | 'place'; field: string; v: number }[] = [];
+  const nudge = (on: 'item' | 'place', field: string, err: number, worse: PartFit[], better: PartFit[]) => {
+    nominal.forEach((n, k) => {
+      down[k]! += Math.max(0, n.margin - worse[k]!.margin) ** 2;
+      up[k]! += Math.max(0, better[k]!.margin - n.margin) ** 2;
+    });
+    if (err > 5) blur.push({ on, field, v: (marginOf(better) - marginOf(worse)) ** 2 });
+  };
+  for (const f of ['w', 'd', 'h', 'diag'] as const) {
+    const m = item[f];
+    if (!m || !m.err) continue;
+    nudge(
+      'item',
+      f,
+      m.err,
+      solve(place, p0, { ...i0, [f]: m.mm + m.err }, item.turn),
+      solve(place, p0, { ...i0, [f]: Math.max(1, m.mm - m.err) }, item.turn),
+    );
+  }
+  for (const f of PLACE_FIELDS[place.kind] as readonly Field[]) {
+    const m = place.m[f];
+    if (!m || !m.err) continue;
+    nudge(
+      'place',
+      f,
+      m.err,
+      solve(place, { ...p0, [f]: Math.max(1, m.mm - m.err) }, i0, item.turn),
+      solve(place, { ...p0, [f]: m.mm + m.err }, i0, item.turn),
+    );
+  }
+
+  const parts: PartResult[] = nominal.map((n, k) => ({
+    part: n.part,
+    margin: n.margin,
+    low: n.margin - Math.sqrt(down[k]!),
+    high: n.margin + Math.sqrt(up[k]!),
+    pose: n.pose,
+  }));
+  const deciding = parts.reduce((b, p, k) => (p.margin < parts[b]!.margin ? k : b), 0);
+  const low = Math.min(...parts.map((p) => p.low));
+  const high = Math.min(...parts.map((p) => p.high));
+  const tight = place.kind === 'spot' || place.kind === 'bag' ? 5 : TIGHT;
+  const sum = blur.reduce((a, b) => a + b.v, 0);
+  const top = blur.sort((a, b) => b.v - a.v)[0];
+  return {
+    placeId: place.id,
+    status: statusOf(total, low, high, tight),
+    margin: total,
+    low,
+    high,
+    parts,
+    deciding,
+    blur: top && sum > 1 ? { on: top.on, field: top.field, share: top.v / sum } : undefined,
+  };
+}
+
+const RANK: Record<Status, number> = { no: 0, unsure: 1, snug: 2, fits: 3 };
+
+/** The step that decides whether an item gets in: the worst status, then the least room. */
+export function bottleneck(steps: StepResult[]): StepResult | undefined {
+  return steps.reduce<StepResult | undefined>(
+    (b, s) => (!b || RANK[s.status] < RANK[b.status] || (s.status === b.status && s.margin < b.margin) ? s : b),
+    undefined,
+  );
+}
+
+const worstMargin = (i: Plain, turn: Turn, places: Place[]) =>
+  Math.min(...places.map((p) => marginOf(solve(p, plainPlace(p), i, turn))));
+
+/** The largest value of one side that still passes every place, or null when no value would do. */
+export function largest(item: Item, side: 'w' | 'd' | 'h', places: Place[]): number | null {
+  const i = plainItem(item);
+  if (side !== 'w') delete i.diag; // the listed diagonal belongs to the old depth and height
+  const ok = (mm: number) => worstMargin({ ...i, [side]: mm }, item.turn, places) >= 0;
+  if (!ok(10)) return null;
+  let lo = 10;
+  let hi = 6000;
+  if (ok(hi)) return hi;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) / 2;
+    if (ok(mid)) lo = mid;
+    else hi = mid;
+  }
+  return Math.floor((lo + 1) / 5) * 5;
+}
+
+/** The smallest change to one side that would make a failing item pass. */
+export function nearestFix(item: Item, places: Place[]): { side: 'w' | 'd' | 'h'; max: number; cut: number } | null {
+  let best: { side: 'w' | 'd' | 'h'; max: number; cut: number } | null = null;
+  for (const side of ['w', 'd', 'h'] as const) {
+    const max = largest(item, side, places);
+    if (max === null) continue;
+    const cut = item[side].mm - max;
+    if (cut > 0 && (!best || cut < best.cut)) best = { side, max, cut };
+  }
+  return best;
+}
+
+/** The item with its legs or doors off. */
+export function stripped(item: Item): Item | null {
+  const s = item.strip;
+  if (!s || !(s.w || s.d || s.h)) return null;
+  const cut = (k: 'w' | 'd' | 'h') => ({ ...item[k], mm: Math.max(1, item[k].mm - (s[k] ?? 0)) });
+  return { ...item, w: cut('w'), d: cut('d'), h: cut('h'), strip: undefined };
+}

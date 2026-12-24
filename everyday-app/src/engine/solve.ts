@@ -1,0 +1,315 @@
+import type { Mat3, Move, Pose, Turn } from './types';
+
+/**
+ * Geometry only. Everything here works on plain numbers in mm.
+ *
+ * Item axes are ordered (w, h, d): across, up, front to back.
+ * World axes are (x, y, z): across the opening, up, in the direction of travel.
+ */
+export type V3 = [number, number, number];
+
+const RAD = Math.PI / 180;
+
+/** How far each fitting pose may lean when an item must not lie down. */
+export const MAX_TILT = 45;
+
+/** World axis of each item axis, for the six ways a box can sit square. */
+const SQUARE: { perm: V3; upright: boolean }[] = [
+  { perm: [0, 1, 2], upright: true },
+  { perm: [2, 1, 0], upright: true },
+  { perm: [1, 0, 2], upright: false },
+  { perm: [2, 0, 1], upright: false },
+  { perm: [0, 2, 1], upright: false },
+  { perm: [1, 2, 0], upright: false },
+];
+
+function permMatrix(p: V3): Mat3 {
+  const R: Mat3 = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  p.forEach((world, item) => (R[world * 3 + item] = 1));
+  return R;
+}
+
+function mul(A: Mat3, B: Mat3): Mat3 {
+  const o = new Array(9).fill(0) as Mat3;
+  for (let r = 0; r < 3; r++)
+    for (let c = 0; c < 3; c++) o[r * 3 + c] = A[r * 3]! * B[c]! + A[r * 3 + 1]! * B[3 + c]! + A[r * 3 + 2]! * B[6 + c]!;
+  return o;
+}
+
+export function rot(axis: 0 | 1 | 2, deg: number): Mat3 {
+  const c = Math.cos(deg * RAD);
+  const s = Math.sin(deg * RAD);
+  if (axis === 0) return [1, 0, 0, 0, c, -s, 0, s, c];
+  if (axis === 1) return [c, 0, s, 0, 1, 0, -s, 0, c];
+  return [c, -s, 0, s, c, 0, 0, 0, 1];
+}
+
+/** Outer size of a turned box. */
+export function extents(R: Mat3, d: V3): V3 {
+  return [0, 1, 2].map(
+    (r) => Math.abs(R[r * 3]!) * d[0] + Math.abs(R[r * 3 + 1]!) * d[1] + Math.abs(R[r * 3 + 2]!) * d[2],
+  ) as V3;
+}
+
+const slack = (e: V3, c: V3) => Math.min(c[0] - e[0], c[1] - e[1], c[2] - e[2]);
+
+export type Fit = { margin: number; pose: Pose };
+
+/** Which way a square pose is described: standing, quarter turn, on its side, on its end. */
+function squareMove(perm: V3, d: V3, travel: boolean): Move {
+  const up = perm.indexOf(1); // item axis that points up
+  if (up === 1) return perm[0] === 0 ? 'asis' : travel ? 'quarter' : 'quarter';
+  const longest = d.indexOf(Math.max(...d));
+  return up === longest ? 'end' : 'side';
+}
+
+const pose = (move: Move, R: Mat3, angle: number, d: V3): Pose => ({ move, R, angle, ext: extents(R, d) });
+
+/** Best square pose. Prefers poses in the order people would try them: a later pose must win by 1 mm. */
+export function squareFit(d: V3, c: V3, turn: Turn, opts: { yaw?: boolean } = {}): Fit | null {
+  let best: Fit | null = null;
+  let firstOk: Fit | null = null;
+  for (const s of SQUARE) {
+    if (!s.upright && turn !== 'any') continue;
+    if (opts.yaw === false && s.perm[0] !== 0) continue;
+    const R = permMatrix(s.perm);
+    const m = slack(extents(R, d), c);
+    const fit = { margin: m, pose: pose(squareMove(s.perm, d, c[2] === Infinity), R, 0, d) };
+    if (!best || m > best.margin + 1) best = fit;
+    if (!firstOk && m >= COMFORT) firstOk = fit;
+  }
+  // The simplest pose with comfortable room beats an awkward pose with more room.
+  return firstOk ?? best;
+}
+
+/** Room at which nobody needs a cleverer way of carrying it. */
+export const COMFORT = 50;
+
+/** Golden section search for the maximum of f on [lo, hi]; f must have one peak there. */
+function peak(f: (x: number) => number, lo: number, hi: number, it = 24): [number, number] {
+  const g = 0.6180339887;
+  let a = lo;
+  let b = hi;
+  let x1 = b - g * (b - a);
+  let x2 = a + g * (b - a);
+  let f1 = f(x1);
+  let f2 = f(x2);
+  for (let i = 0; i < it; i++) {
+    if (f1 < f2) {
+      a = x1;
+      x1 = x2;
+      f1 = f2;
+      x2 = a + g * (b - a);
+      f2 = f(x2);
+    } else {
+      b = x2;
+      x2 = x1;
+      f2 = f1;
+      x1 = b - g * (b - a);
+      f1 = f(x1);
+    }
+  }
+  return f1 > f2 ? [x1, f1] : [x2, f2];
+}
+
+/** Coarse grid, then a golden section around the best cell. */
+function search(f: (x: number) => number, lo: number, hi: number, cells: number): [number, number] {
+  let bi = 0;
+  let bv = -Infinity;
+  const step = (hi - lo) / cells;
+  for (let i = 0; i <= cells; i++) {
+    const v = f(lo + i * step);
+    if (v > bv) {
+      bv = v;
+      bi = i;
+    }
+  }
+  const r = peak(f, Math.max(lo, lo + (bi - 1) * step), Math.min(hi, lo + (bi + 1) * step));
+  return r[1] > bv ? r : [lo + bi * step, bv];
+}
+
+/** Lean about one world axis, starting from every square pose. */
+export function tiltFit(d: V3, c: V3, turn: Turn, axes: (0 | 1 | 2)[], move: Move): Fit | null {
+  let best: Fit | null = null;
+  for (const s of SQUARE) {
+    if (!s.upright && turn !== 'any') continue;
+    const P = permMatrix(s.perm);
+    for (const axis of axes) {
+      if (axis !== 1 && turn === 'upright') continue;
+      const max = axis !== 1 && turn === 'tilt' ? MAX_TILT : 90;
+      const [ang, m] = search((x) => slack(extents(mul(rot(axis, x), P), d), c), 0, max, 30);
+      if (ang > 1 && ang < 89 && (!best || m > best.margin + 0.5)) {
+        const R = mul(rot(axis, ang), P);
+        best = { margin: m, pose: pose(move, R, Math.min(ang, 90 - ang), d) };
+      }
+    }
+  }
+  return best;
+}
+
+/** Corner to corner: any rotation at all. Only for things that may lie any way. */
+export function crossFit(d: V3, c: V3): Fit | null {
+  const at = (x: number, y: number, z: number) => mul(rot(1, y), mul(rot(0, x), rot(2, z)));
+  const f = (x: number, y: number, z: number) => slack(extents(at(x, y, z), d), c);
+  let b: V3 = [0, 0, 0];
+  let bv = -Infinity;
+  for (let x = 0; x < 180; x += 12)
+    for (let y = 0; y < 180; y += 12)
+      for (let z = 0; z < 90; z += 12) {
+        const v = f(x, y, z);
+        if (v > bv) {
+          bv = v;
+          b = [x, y, z];
+        }
+      }
+  for (let step = 6; step > 0.05; step /= 2) {
+    let moved = true;
+    while (moved) {
+      moved = false;
+      for (let ax = 0; ax < 3; ax++)
+        for (const dir of [-step, step]) {
+          const t: V3 = [...b];
+          t[ax] = t[ax]! + dir;
+          const v = f(...t);
+          if (v > bv + 1e-6) {
+            bv = v;
+            b = t;
+            moved = true;
+          }
+        }
+    }
+  }
+  return { margin: bv, pose: pose('cross', at(...b), 0, d) };
+}
+
+/** Put a box inside a closed space (a lift, a car boot, a bag). */
+export function insideFit(d: V3, c: V3, turn: Turn): Fit {
+  const sq = squareFit(d, c, turn);
+  if (sq && sq.margin >= 0) return sq;
+  let best = sq;
+  const t = tiltFit(d, c, turn, [0, 1, 2], 'lean');
+  if (t && (!best || t.margin > best.margin)) best = t;
+  if (best && best.margin < 0 && turn === 'any') {
+    const x = crossFit(d, c);
+    if (x && x.margin > best.margin + 2) best = x;
+  }
+  return best!;
+}
+
+/** Carry a box through a flat opening w × h, moving along z. */
+export function throughFit(d: V3, w: number, h: number, turn: Turn, diag?: number): Fit {
+  const c: V3 = [w, h, Infinity];
+  const sq = squareFit(d, c, turn)!;
+  if (sq.margin >= COMFORT) return sq;
+  let best = sq;
+  if (diag !== undefined && turn !== 'upright') {
+    // Sofa profile: its narrowest breadth is the listed diagonal depth, not depth or height.
+    const [L, H, D] = d;
+    const tall = Math.min(Math.hypot(D, H), D + H);
+    const flat = Math.min(w - diag, h - tall);
+    const onEnd = turn === 'any' ? Math.min(w - diag, h - L) : -Infinity;
+    const m = Math.max(flat, onEnd);
+    if (m > best.margin + 5) {
+      const lean = Math.atan2(D, H) / RAD;
+      const ang = Math.max(15, Math.min(60, 90 - lean));
+      // Travelling lengthways with the back tipped over, or on end and swung round the frame.
+      const R = flat >= onEnd ? mul(rot(2, ang), permMatrix([2, 1, 0])) : mul(rot(1, ang), permMatrix([1, 0, 2]));
+      best = { margin: m, pose: pose('hook', R, ang, d) };
+    }
+  }
+  if (best.margin < 0) {
+    const t = tiltFit(d, c, turn, [2], 'tilt');
+    if (t && t.margin > best.margin + 2) best = t;
+  }
+  return best;
+}
+
+/** Longest rectangle of thickness t that can be turned round a right-angled corner. */
+export function cornerReach(a: number, b: number, t: number): number {
+  if (t > Math.min(a, b)) return -Infinity;
+  const g = (deg: number) => {
+    const s = Math.sin(deg * RAD);
+    const k = Math.cos(deg * RAD);
+    return -(b * s + a * k - t) / (s * k);
+  };
+  return -search(g, 0.5, 89.5, 40)[1];
+}
+
+/** Does an L × t footprint get from a corridor a wide into one b wide? */
+export function cornerPasses(a: number, b: number, L: number, t: number): { ok: boolean; turns: boolean } {
+  const long = Math.max(L, t);
+  const thin = Math.min(L, t);
+  if (thin <= Math.min(a, b) && long <= Math.max(a, b)) return { ok: true, turns: false };
+  return { ok: long <= cornerReach(a, b, thin), turns: true };
+}
+
+/** Spare room round a corner: how much bigger both sides of the footprint could be. */
+export function cornerSlack(a: number, b: number, L: number, t: number): number {
+  let lo = -Math.max(L, t, a, b);
+  let hi = Math.max(a, b);
+  for (let i = 0; i < 26; i++) {
+    const mid = (lo + hi) / 2;
+    if (cornerPasses(a, b, L + mid, t + mid).ok) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Take a box round a right-angled corner between corridors a and b wide, h high. */
+export function cornerFit(d: V3, a: number, b: number, h: number, turn: Turn): Fit {
+  let best: Fit | null = null;
+  let firstOk: Fit | null = null;
+  const consider = (f: Fit) => {
+    if (!best || f.margin > best.margin + 1) best = f;
+    if (!firstOk && f.margin >= COMFORT) firstOk = f;
+  };
+  for (const s of SQUARE) {
+    if (!s.upright && turn !== 'any') continue;
+    if (s.perm[2] === 0 && s.upright) continue; // a quarter turn is the same footprint
+    const R = permMatrix(s.perm);
+    const e = extents(R, d);
+    const m = Math.min(cornerSlack(a, b, e[0], e[2]), h - e[1]);
+    const sq = squareMove(s.perm, d, true);
+    const turns = cornerPasses(a, b, e[0], e[2]).turns;
+    consider({ margin: m, pose: pose(sq === 'asis' && turns ? 'swing' : sq, R, 0, d) });
+  }
+  if (firstOk) return firstOk;
+  if (best!.margin < 0 && turn !== 'upright') {
+    // Raise one end: the footprint gets shorter while the height grows.
+    for (const s of SQUARE) {
+      if (!s.upright && turn !== 'any') continue;
+      const P = permMatrix(s.perm);
+      const e = extents(P, d);
+      const axis = e[0] >= e[2] ? 2 : 0;
+      const f = (x: number) => {
+        const k = extents(mul(rot(axis, x), P), d);
+        return Math.min(cornerSlack(a, b, k[0], k[2]), h - k[1]);
+      };
+      const [ang, m] = search(f, 2, turn === 'tilt' ? MAX_TILT : 80, 13);
+      if (m > best!.margin + 2) best = { margin: m, pose: pose('raise', mul(rot(axis, ang), P), ang, d) };
+    }
+  }
+  return best!;
+}
+
+/** Usual pitch of a house stair, as rise over run, and its cosine. */
+const PITCH = 0.75;
+const PITCH_COS = 0.8;
+
+/** Carry a box up a straight flight w wide with h of headroom above the steps. */
+export function flightFit(d: V3, w: number, h: number, turn: Turn): Fit {
+  let best: Fit | null = null;
+  for (const s of SQUARE) {
+    if (!s.upright && turn !== 'any') continue;
+    const R = permMatrix(s.perm);
+    const e = extents(R, d);
+    // Kept level, the steps rise under its length. Tipped to the slope, it only needs the square headroom.
+    const level = h - (e[1] + e[2] * PITCH);
+    const sloped = turn === 'upright' ? -Infinity : h * PITCH_COS - e[1];
+    const m = Math.min(w - e[0], Math.max(level, sloped));
+    const fit = { margin: m, pose: pose(squareMove(s.perm, d, true), R, 0, d) };
+    if (m >= COMFORT) return fit;
+    if (!best || m > best.margin + 1) best = fit;
+  }
+  return best!;
+}
