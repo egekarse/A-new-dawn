@@ -1,0 +1,169 @@
+/**
+ * Plays the built web app with two simulated players (real multi-touch), and takes pictures.
+ *   npx expo export --platform web && npx tsx scripts/play.mts <out folder> [case]
+ */
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { extname, join } from 'node:path';
+import { Run, RunMode, Tightness, dailyRun, dayKey, makeRun } from '../src/core/levels';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const out = process.argv[2] ?? '/tmp/shots';
+const only = process.argv[3];
+mkdirSync(out, { recursive: true });
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.ttf': 'font/ttf', '.wav': 'audio/wav' };
+const server = createServer((q, r) => {
+  const f = join('dist', decodeURIComponent((q.url ?? '/').split('?')[0]));
+  const path = existsSync(f) && !f.endsWith('/') ? f : 'dist/index.html';
+  r.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(readFileSync(path));
+});
+await new Promise<void>((r) => server.listen(0, r));
+const url = `http://localhost:${(server.address() as { port: number }).port}/`;
+const SEED = Math.floor(0.37 * 2 ** 31);
+const browser = await chromium.launch();
+const bad: string[] = [];
+const check = (ok: unknown, what: string) => { if (!ok) bad.push(what); console.log(`${ok ? 'ok ' : 'BAD'} ${what}`); };
+
+type Opt = { w?: number; h?: number; lang?: 'en' | 'tr'; theme?: string; learned?: boolean; tight?: Tightness; save?: object; reduced?: boolean };
+async function open(name: string, o: Opt = {}) {
+  const ctx = await browser.newContext({ viewport: { width: o.w ?? 390, height: o.h ?? 800 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: o.lang === 'tr' ? 'tr-TR' : 'en-GB', reducedMotion: o.reduced ? 'reduce' : 'no-preference' });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e: Error) => check(false, `${name}: page error ${e.message}`));
+  p.on('console', (m: { type(): string; text(): string }) => { if (m.type() === 'error') check(false, `${name}: console ${m.text().slice(0, 200)}`); });
+  await p.addInitScript(([data]: [string | null]) => { Math.random = () => 0.37; if (data && !localStorage.getItem('ikilim.save')) localStorage.setItem('ikilim.save', data); },
+    [o.learned === false ? null : JSON.stringify({ v: 1, learned: true, settings: { theme: o.theme ?? 'light', tight: o.tight ?? 0, lang: o.lang ?? 'en' }, ...o.save })]);
+  await p.goto(url);
+  await p.waitForSelector('text=/İkilim|one tile|bir karede/i');
+  await p.waitForTimeout(500);
+  const cdp = await ctx.newCDPSession(p);
+  const touch = (type: string, pts: { x: number; y: number }[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((q, id) => ({ ...q, id })) });
+  const shot = (n: string) => p.screenshot({ path: join(out, `${name}-${n}.png`) });
+  return { p, touch, shot, ctx };
+}
+type Session = Awaited<ReturnType<typeof open>>;
+const board = async ({ p }: Session) => (await p.waitForSelector('[data-testid=board]')).boundingBox();
+
+async function play(g: Session, run: Run, name: string, opts: { slip?: boolean; shots?: boolean } = {}) {
+  const { p, touch, shot } = g;
+  let red = 0; let blue = 0;
+  for (let i = 0; i < run.rounds.length; i++) {
+    const round = run.rounds[i];
+    if (i === 0 || run.mode === 'daily') {
+      await p.waitForSelector('[data-testid=seat-red]');
+      await p.waitForTimeout(260);
+      if (opts.shots) await shot(`${i}-ready`);
+      await p.tap('[data-testid=seat-red]');
+      await p.tap('[data-testid=seat-blue]');
+    }
+    await p.waitForSelector('[data-testid=board]');
+    await p.waitForTimeout(600);
+    const b = await board(g);
+    const n = round.tiles.length;
+    // Read the grid from the page rather than trusting our own sums.
+    const lefts = await p.$$eval('[data-testid=board] > div', (d: HTMLElement[], k: number) => d.slice(0, k).map((x) => { const r = x.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }), n);
+    if (lefts.length !== n) { check(false, `${name}: ${lefts.length} tiles, expected ${n}`); return; }
+    if (opts.shots) await shot(`${i}-${round.kind}`);
+    const at = (k: number) => lefts[k];
+    if (round.kind === 'match') {
+      const press = async (k: number) => {
+        await touch('touchStart', [{ x: at(k).x - 14, y: at(k).y }]);
+        if (i === 0 && opts.shots) { await p.waitForTimeout(80); await shot('one-finger'); }
+        await touch('touchStart', [{ x: at(k).x - 14, y: at(k).y }, { x: at(k).x + 14, y: at(k).y + 8 }]);
+        await touch('touchEnd', []);
+      };
+      if (opts.slip && i === 1) {
+        await press((round.answer + 1) % n);
+        await p.waitForTimeout(400);
+        await shot('wrong');
+        await p.waitForTimeout(1800);
+      }
+      await press(round.answer);
+      await p.waitForTimeout(350);
+      if (opts.shots && i < 2) await shot(`${i}-found`);
+      await p.waitForTimeout(1300);
+    } else if (round.kind === 'count') {
+      for (const k of round.order) { await touch('touchStart', [at(k)]); await touch('touchEnd', []); await p.waitForTimeout(40); }
+      await p.waitForTimeout(800);
+    } else if (round.kind === 'thread') {
+      if (opts.slip && i === 0) {
+        // Follow the way red alone thinks is open, straight into blue's knot.
+        const wrong = round.path.findIndex((q, k) => k < round.path.length - 1 && [q - round.cols, q + 1, q - 1].some((m) => round.tiles[m] && (round.tiles[m].red === 'knot' || round.tiles[m].blue === 'knot') && Math.abs((m % round.cols) - (q % round.cols)) + Math.abs(Math.floor(m / round.cols) - Math.floor(q / round.cols)) === 1));
+        const q = round.path[wrong];
+        const m = [q - round.cols, q + 1, q - 1].find((z) => round.tiles[z] && (round.tiles[z].red === 'knot' || round.tiles[z].blue === 'knot') && Math.abs((z % round.cols) - (q % round.cols)) + Math.abs(Math.floor(z / round.cols) - Math.floor(q / round.cols)) === 1)!;
+        const pts = [...round.path.slice(0, wrong + 1), m];
+        await touch('touchStart', [at(pts[0])]);
+        for (const z of pts.slice(1)) await touch('touchMove', [at(z)]);
+        await touch('touchEnd', []);
+        await p.waitForTimeout(200);
+        await shot('knot');
+        await p.waitForTimeout(900);
+      }
+      await touch('touchStart', [at(round.path[0])]);
+      for (let k = 1; k < round.path.length; k++) {
+        const a = at(round.path[k - 1]); const z = at(round.path[k]);
+        for (let f = 1; f <= 4; f++) await touch('touchMove', [{ x: a.x + ((z.x - a.x) * f) / 4, y: a.y + ((z.y - a.y) * f) / 4 }]);
+        if (opts.shots && k === round.path.length - 2) await shot(`${i}-drawing`);
+      }
+      await touch('touchEnd', []);
+      await p.waitForTimeout(1100);
+    } else {
+      const redWins = i % 3 !== 1;
+      if (opts.slip && i === 0) {
+        const miss = round.tiles.findIndex((_, k) => k !== round.redAt && k !== round.blueAt);
+        await touch('touchStart', [at(miss)]); await touch('touchEnd', []);
+        await p.waitForTimeout(1150);
+      }
+      await touch('touchStart', [at(redWins ? round.redAt : round.blueAt)]); await touch('touchEnd', []);
+      if (redWins) red++; else blue++;
+      await p.waitForTimeout(300);
+      if (opts.shots && i < 2) await shot(`${i}-point`);
+      await p.waitForTimeout(1250);
+      if (red === 5 || blue === 5) break;
+    }
+    void b;
+  }
+  await p.waitForSelector('[data-testid=figure]', { timeout: 4000 }).catch(() => {});
+  const figure = await p.textContent('[data-testid=figure]').catch(() => null);
+  check(figure, `${name}: reaches the result (${figure})`);
+  await p.waitForTimeout(1500);
+  if (opts.shots) await shot('result');
+  const save = await p.evaluate(() => JSON.parse(localStorage.getItem('ikilim.save')!));
+  check(save.bands.length >= 1 && save.bands[0].mode === run.mode, `${name}: row saved, snags ${save.bands[0]?.snags}`);
+  return save;
+}
+
+const cases: Record<string, () => Promise<void>> = {
+  async first() {
+    const g = await open('first', { learned: false });
+    await g.shot('learn1'); await g.p.waitForTimeout(1700); await g.shot('learn1-red'); await g.p.waitForTimeout(3700); await g.shot('learn1-blue');
+    await g.p.click('text=Next'); await g.p.waitForTimeout(400); await g.shot('learn2');
+    await g.p.click('text=Next'); await g.p.waitForTimeout(400); await g.shot('learn3');
+    await g.p.click('text=Play a first game');
+    await play(g, makeRun('match', 0, SEED), 'first', { shots: true, slip: true });
+    await g.p.fill('[data-testid=word]', 'şaşkın İğne'); await g.p.waitForTimeout(200); await g.shot('naming'); await g.p.click('text=Save'); await g.p.waitForTimeout(300); await g.shot('named');
+    const w = await g.p.evaluate(() => JSON.parse(localStorage.getItem('ikilim.save')!).words);
+    check(Object.values(w)[0] === 'şaşkın İğne', 'first: word saved');
+    await g.p.click('text=Home'); await g.p.waitForTimeout(500); await g.shot('home');
+    await g.p.click('[data-testid=open-words]'); await g.p.waitForTimeout(400); await g.shot('words');
+    await g.p.reload(); await g.p.waitForTimeout(900);
+    check(await g.p.isVisible('text=Our kilim'), 'first: opens at home the second time');
+    await g.ctx.close();
+  },
+  async count() { const g = await open('count', { tight: 1 }); await g.p.click('[data-testid=mode-count]'); await play(g, makeRun('count', 1, SEED), 'count', { shots: true }); await g.ctx.close(); },
+  async thread() { const g = await open('thread', { tight: 1, lang: 'tr', theme: 'dim' }); await g.shot('home'); await g.p.click('[data-testid=mode-thread]'); await play(g, makeRun('thread', 1, SEED), 'thread', { shots: true, slip: true }); await g.ctx.close(); },
+  async race() { const g = await open('race', { tight: 1, theme: 'dark' }); await g.shot('home'); await g.p.click('[data-testid=mode-race]'); await play(g, makeRun('race', 1, SEED), 'race', { shots: true, slip: true }); await g.ctx.close(); },
+  async daily() {
+    const g = await open('daily', { lang: 'tr' }); await g.p.click('[data-testid=daily]');
+    const save = await play(g, dailyRun(dayKey(new Date())), 'daily', { shots: true });
+    check(save?.daily[dayKey(new Date())], 'daily: result kept'); await g.ctx.close();
+  },
+  async tight() { const g = await open('tight', { tight: 2 }); await g.p.click('[data-testid=mode-match]'); await play(g, makeRun('match', 2, SEED), 'tight', { shots: true }); await g.ctx.close(); },
+};
+for (const mode of ['count', 'thread'] as RunMode[]) cases[`${mode}2`] = async () => { const g = await open(`${mode}2`, { tight: 2 }); await g.p.click(`[data-testid=mode-${mode}]`); await play(g, makeRun(mode, 2, SEED), `${mode}2`, { shots: true }); await g.ctx.close(); };
+
+await Promise.all(Object.entries(cases).filter(([k]) => !only || only.split(',').includes(k)).map(([k, f]) => f().catch((e) => check(false, `${k}: ${String(e).slice(0, 300)}`))));
+await browser.close();
+server.close();
+console.log(bad.length ? `\n${bad.length} problems` : '\nAll good');
+process.exit(bad.length ? 1 : 0);
