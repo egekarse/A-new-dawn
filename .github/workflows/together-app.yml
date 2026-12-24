@@ -51,3 +51,4 @@ jobs:
   phone:
     needs: apk
     uses: ./.github/workflows/together-app-phone.yml
+    with: { after_build: true }

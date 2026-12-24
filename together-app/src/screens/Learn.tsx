@@ -56,7 +56,7 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
   useBack(() => { if (!step) return false; setStep(step - 1); });
   const wide = width >= 640 && width > height * 0.85;
   const paneW = wide ? width * 0.5 : width;
-  const paneH = wide ? height : height * (height < 700 ? 0.37 : 0.48);
+  const paneH = wide ? height : height * (height < 700 ? (step === 3 ? 0.31 : 0.37) : 0.48);
   const art = Math.min(paneW - 60, paneH - inset.top - 80, 380);
   const titles = [s.learn.tryTitle, s.learn.flatTitle, s.learn.leanTitle, s.learn.checkTitle];
   const texts = [s.learn.try, s.learn.flat, s.learn.lean, s.learn.check];
@@ -74,8 +74,11 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
       return;
     }
     feel('snag');
-    setHint(save.settings.strong ? s.learn.checkNo : `${s.learn.checkNo} ${s.learn.checkStrong}`);
-    if (!save.settings.strong) set({ strong: true });
+    // The first miss makes the colours stronger. Later ones make the pictures easier to read from higher up.
+    const { strong, lean } = save.settings;
+    setHint([s.learn.checkNo, !strong ? s.learn.checkStrong : lean > 0 ? s.learn.checkLean : ''].join(' ').trim());
+    if (!strong) set({ strong: true });
+    else if (lean > 0) set({ lean: (lean - 1) as 0 | 1 | 2 });
     // A new pair, so that the right number cannot be found by trying them all.
     setQuiz(makeQuiz());
     setRead({ red: false, blue: false });
@@ -104,12 +107,10 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
         <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 12, flexGrow: 1, justifyContent: wide ? 'center' : 'flex-start' }}>
           <Rise key={step} style={{ gap: 10, maxWidth: 480, paddingBottom: 8, width: '100%', alignSelf: 'center' }}>
             <Txt kind="title" accessibilityRole="header">{titles[step]}</Txt>
-            <Txt>{texts[step]}</Txt>
+            {/* The answer takes the place of the question, so small screens hold both. */}
+            {step === 3 && hint ? <Txt kind="label" accessibilityLiveRegion="polite">{hint}</Txt> : <Txt>{texts[step]}</Txt>}
             {step === 2 && (
               <Txt kind="small" color={t.soft}>{s.learn.leanTall}</Txt>
-            )}
-            {step === 3 && !!hint && (
-              <Txt kind="label" accessibilityLiveRegion="polite">{hint}</Txt>
             )}
           </Rise>
         </ScrollView>
