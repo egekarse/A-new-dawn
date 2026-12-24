@@ -63,7 +63,10 @@ export function flush() {
   }
 }
 
+let ready = false;
+/** Reads the save once. A rebuilt window finds it in memory, which may be newer than the file. */
 export async function load() {
+  if (ready) return;
   try {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
@@ -73,6 +76,7 @@ export async function load() {
   } catch {
     // Unreadable save: start fresh rather than not start at all.
   }
+  ready = true;
   listeners.forEach((l) => l());
 }
 

@@ -26,6 +26,9 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 /** Where the last touch went down. New screens grow from there. */
 const touch = { x: 0, y: 0 };
 
+/** The open screen. Kept outside React, so it survives when Android rebuilds the window. */
+let place: Route = { name: 'home' };
+
 function Screen({ route, go, calm }: { route: Route; go: (r: Route) => void; calm: boolean }) {
   const { width, height } = useWindowDimensions();
   const [from] = useState(() => ({ x: touch.x || width / 2, y: touch.y || height / 2 }));
@@ -49,7 +52,7 @@ function Screen({ route, go, calm }: { route: Route; go: (r: Route) => void; cal
 export default function App() {
   const [fonts, fontError] = useFonts({ Gabarito_500Medium, Gabarito_700Bold, Gabarito_800ExtraBold });
   const [loaded, setLoaded] = useState(false);
-  const [route, setRoute] = useState<Route>({ name: 'home' });
+  const [route, setRoute] = useState(place);
   const scheme = useColorScheme();
   const settings = useStore((d) => d.settings);
   const reduced = useReducedMotion();
@@ -71,16 +74,19 @@ export default function App() {
     else SystemUI.setBackgroundColorAsync(theme.bg).catch(() => {});
   }, [theme.bg]);
 
-  const go = useCallback((r: Route) => setRoute(r), []);
+  const go = useCallback((r: Route) => {
+    place = r;
+    setRoute(r);
+  }, []);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       const up = parentOf(route);
       if (!up) return false;
-      setRoute(up);
+      go(up);
       return true;
     });
     return () => sub.remove();
-  }, [route]);
+  }, [route, go]);
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
