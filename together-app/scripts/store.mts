@@ -27,7 +27,7 @@ const WORDS = {
   tr: { n13: 'küskün kedi', goz: 'baklava', kocboynuzu: 'kızgın karınca', n8: 'babaannemin evi', pitrak: 'şaşkın güneş', kus: 'tavuk', n16: 'dört simit' },
 };
 const TEXT = {
-  en: [['One phone.<br>Two views.', 'Lay it flat between you.'], ['Red sees<br>this', 'from the bottom edge'], ['Blue sees<br>this', 'from the right edge. So talk.'], ['Four games<br>in one weave', 'And a new daily set for everyone'], ['Every game<br>weaves a row', 'Your kilim grows as you play'], ['Name what<br>you both saw', 'A dictionary only you two speak'], ['Two messages,<br>one picture', 'Send a note they must tip to read']],
+  en: [['One phone.<br>Two views.', 'Lay it flat between you.'], ['Red sees<br>this', 'from the bottom edge'], ['Blue sees<br>this', 'from the right edge. So talk.'], ['Four games<br>in one weave', 'And a new daily set for everyone'], ['Every game<br>weaves a row', 'Your kilim grows as you play'], ['Name what<br>you both saw', 'A dictionary only you two speak'], ['Two notes,<br>one picture', 'Send a note they must tip to read']],
   tr: [['Tek telefon.<br>İki bakış.', 'Aranıza düz koyun.'], ['Kırmızı<br>bunu görür', 'alt kenardan'], ['Mavi<br>bunu görür', 'sağ kenardan. Hadi konuşun.'], ['Bir dokumada<br>dört oyun', 'Üstüne her gün herkese aynı yeni set'], ['Her oyun<br>bir sıra dokur', 'Oynadıkça kiliminiz büyür'], ['Gördüğünüze<br>ad verin', 'Yalnızca ikinizin bildiği bir sözlük'], ['Bir resimde<br>iki mesaj', 'Telefonu yatıran okur']],
 };
 
@@ -77,7 +77,7 @@ for (const lang of ['en', 'tr'] as const) {
     `<div class="a" style="top:640px">${phone(s.home, 740)}</div>`,
     `<div class="a" style="top:640px">${phone(s.kilim, 740)}</div>`,
     `<div class="a" style="top:640px">${phone(s.words, 740)}</div>`,
-    `<div class="a" style="top:660px"><div style="zoom:.84">${s.note}</div></div>`,
+    `<div class="a" style="top:720px"><div style="zoom:.84">${s.note}</div></div>`,
   ];
   mkdirSync(`store/${lang}/iphone`, { recursive: true });
   // Google Play takes 1080 x 2160. The App Store wants 1320 x 2868 for the 6.9 inch iPhone.

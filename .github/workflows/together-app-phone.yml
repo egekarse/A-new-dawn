@@ -1,0 +1,57 @@
+name: İkilim on an Android emulator
+
+# Plays the last APK of this branch. Runs when the script changes, and after every APK build.
+on:
+  push:
+    paths: ['together-app/scripts/phone.py', '.github/workflows/together-app-phone.yml']
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the APK
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ikilim-apk&per_page=20" --jq "[.artifacts[]|select(.workflow_run.head_branch==\"$GITHUB_REF_NAME\" and .expired==false)][0].id")
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > apk.zip && unzip apk.zip
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: together-app/package-lock.json }
+      - run: npm ci && npx tsx scripts/answers.mts > answers.json
+        working-directory: together-app
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 6144M
+          disable-animations: false
+          script: python3 together-app/scripts/phone.py ikilim.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ikilim-phone, path: phone, retention-days: 14 }
+      # Small copies in the log, so the pictures can be checked without downloading anything.
+      - if: always()
+        run: |
+          pip install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('phone/*.png')):
+              i = Image.open(f).convert('RGB')
+              i.thumbnail((560, 700))
+              b = io.BytesIO()
+              i.save(b, 'WEBP', quality=60)
+              print('PICTURE', f, base64.b64encode(b.getvalue()).decode())
+          PY

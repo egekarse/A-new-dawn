@@ -39,7 +39,8 @@
     "typecheck": "tsc --noEmit",
     "play": "expo export --platform web --output-dir dist && tsx scripts/play.mts",
     "build:web": "scripts/build-web.sh",
-    "store": "npm run build:web && tsx scripts/store.mts"
+    "store": "npm run build:web && tsx scripts/store.mts",
+    "check": "tsc --noEmit && vitest run"
   },
   "private": true
 }

@@ -115,14 +115,15 @@ export const tileCentre = (g: Grid, i: number) => {
   return { x: (i % g.cols) * (s.w + g.gap) + s.w / 2, y: Math.floor(i / g.cols) * (s.h + g.gap) + s.h / 2 };
 };
 
-export function Board({ tiles, grid, weave, marks, reduced, onFingers, trail, children }: {
+export function Board({ tiles, grid, weave, marks, reduced, onFingers, trail, label, children }: {
+  label: string;
   tiles: Tile[]; grid: Grid; weave: Weave; marks: Record<number, Mark>; reduced: boolean; trail?: number[]; children?: React.ReactNode;
 } & Handlers) {
   const fingers = usePointers(onFingers);
   const s = tileSize(grid);
   const line = trail?.length ? trail.map((i, k) => { const p = tileCentre(grid, i); return `${k ? 'L' : 'M'}${p.x} ${p.y}`; }).join('') : '';
   return (
-    <View {...(fingers as object)} testID="board" collapsable={false} style={[{ width: grid.w, height: grid.h }, Platform.OS === 'web' && ({ touchAction: 'none', userSelect: 'none', cursor: 'pointer' } as object)]}>
+    <View {...(fingers as object)} testID="board" accessible accessibilityLabel={label} collapsable={false} style={[{ width: grid.w, height: grid.h }, Platform.OS === 'web' && ({ touchAction: 'none', userSelect: 'none', cursor: 'pointer' } as object)]}>
       {tiles.map((t, i) => (
         <View key={i} pointerEvents="none" style={{ position: 'absolute', left: (i % grid.cols) * (s.w + grid.gap), top: Math.floor(i / grid.cols) * (s.h + grid.gap) }}>
           <TileView tile={t} w={s.w} h={s.h} weave={weave} mark={marks[i] ?? 'none'} delay={i * 22} reduced={reduced} />

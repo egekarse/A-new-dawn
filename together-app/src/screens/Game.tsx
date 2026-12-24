@@ -420,7 +420,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
           { rotateX: lean.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${(Math.acos(1 / weave.stretch) * 180) / Math.PI}deg`] }) },
           ...(looking === 'blue' ? [{ rotateZ: '90deg' }] : []),
         ] }]}>
-          {!paused && <Board key={at} tiles={round.tiles} grid={grid} weave={weave} marks={marks} trail={trail} reduced={reduced} onFingers={onFingers} />}
+          {!paused && <Board key={at} label={s.modes[kind].name} tiles={round.tiles} grid={grid} weave={weave} marks={marks} trail={trail} reduced={reduced} onFingers={onFingers} />}
           {!paused && round.kind === 'thread' && [round.path[0], round.cols - 1].map((i, k) => (
             <View key={i} pointerEvents="none" style={[st.abs, { left: tileCentre(grid, i).x - 12, top: k ? -arrows : grid.h + 4 }]}>
               <Svg width={24} height={22} viewBox="0 0 24 22"><Path d={k ? 'M5 0h3v2h11v3h-3v3h3v3H8v11H5z' : 'M8 3h8v3h3v8h-3v3H8v-3H5V6h3z'} fill={BOARD.gold} /></Svg>
