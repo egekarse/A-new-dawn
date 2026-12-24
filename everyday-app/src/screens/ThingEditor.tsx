@@ -13,7 +13,7 @@ import { ITEM_ICON, MeasureField } from './parts';
 type Sides = { w?: Measure; d?: Measure; h?: Measure };
 
 /** Add a thing, or change one. */
-export function ThingPage({ item, seed }: { item?: Item; seed?: Sides }) {
+export function ThingPage({ item, seed, onSaved }: { item?: Item; seed?: Sides; onSaved?: () => void }) {
   const c = useTheme();
   const { t } = useEnv();
   const nav = useNav();
@@ -40,6 +40,7 @@ export function ThingPage({ item, seed }: { item?: Item; seed?: Sides }) {
     const i = build();
     update((s) => ({ items: item ? s.items.map((x) => (x.id === i.id ? i : x)) : [i, ...s.items] }));
     buzz('done');
+    onSaved?.();
     nav.close();
   };
   useGuard(dirty, () => nav.open(

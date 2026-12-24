@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, Platform, ScrollView, useWindowDimensions, View } from 'react-native';
 import { handFromHeight, measureWith, PAPERS, rebuild, unitFromTries, unitTyped, UNIT_LIMITS, type Hand, type Unit, type UnitKey } from '../engine/hand';
 import { getState, update, useStore } from '../store';
 import { Hello } from '../draw/Hello';
 import { UnitMark } from '../draw/Hops';
 import { buzz, useEnv } from '../ui/env';
 import { Appear, Button, Icon, LengthField, T, Tap } from '../ui/kit';
-import { Page, useNav } from '../ui/panels';
+import { Ask, Page, useNav } from '../ui/panels';
 import { RADIUS, useTheme } from '../ui/theme';
 import { Row } from './parts';
 import { Ruler } from './Ruler';
@@ -15,7 +15,7 @@ const UNITS: UnitKey[] = ['span', 'thumb', 'pace'];
 
 /** Save one unit. Without a hand yet, the others start from an average grown-up and say so by their wide range. */
 function saveUnit(key: UnitKey, u: Unit) {
-  const hand: Hand = getState().hand ?? handFromHeight(1700);
+  const hand: Hand = getState().hand ?? handFromHeight(1700, 'average');
   update(() => ({ hand: { ...hand, [key]: u } }));
 }
 
@@ -44,7 +44,9 @@ export function HandPage() {
             </View>
             {m && <T kind="small" color={c.soft}>{t.hand.within(f.len(m.err), nearText)}</T>}
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-              <Button style={{ flexGrow: 1 }} kind={k === 'span' && (!u || (u.from === 'height' && !u.checks.length)) ? 'main' : 'quiet'} title={t.hand.set} label={`${t.hand.set}: ${t.hand[k]}`} onPress={() => nav.open(<SetPage unit={k} />)} testID={`set-${k}`} />
+              <Button style={{ flexGrow: 1 }} kind={k === 'span' && (!u || ((u.from === 'height' || u.from === 'average') && !u.checks.length)) ? 'main' : 'quiet'} title={t.hand.set} label={`${t.hand.set}: ${t.hand[k]}`} onPress={() => (u?.checks.length
+                ? nav.open(<Ask title={t.hand.again} body={t.hand.againBody} actions={[{ title: t.hand.set, kind: 'main', onPress: () => nav.open(<SetPage unit={k} />) }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })
+                : nav.open(<SetPage unit={k} />))} testID={`set-${k}`} />
               {u && u.checks.length > 0 && <Button style={{ flexGrow: 1 }} kind="quiet" title={t.hand.reset} onPress={() => saveUnit(k, rebuild(k, { ...u, checks: [] }))} />}
             </View>
           </View>
@@ -64,7 +66,7 @@ export function SetPage({ unit, onDone }: { unit: UnitKey; onDone?: () => void }
   const [way, setWay] = useState<'pick' | 'type' | 'paper'>(unit === 'span' ? 'pick' : 'type');
   const [mm, setMm] = useState<number | null>(null);
   const [tries, setTries] = useState<number[]>([]);
-  const [past, setPast] = useState(50);
+  const { height: tall } = useWindowDimensions();
   const [lo, hi] = UNIT_LIMITS[unit];
   const good = mm !== null && mm >= lo && mm <= hi;
   const finish = (u: Unit) => {
@@ -74,6 +76,8 @@ export function SetPage({ unit, onDone }: { unit: UnitKey; onDone?: () => void }
     onDone?.();
   };
   const half = PAPERS[paper].long / 2;
+  // The line waits near where this hand is expected to end.
+  const [past, setPast] = useState(() => Math.max(20, Math.round((getState().hand?.span.mm ?? 200) - half)));
   const span = half + past;
   const spanOk = span >= lo && span <= hi;
   return (
@@ -97,7 +101,7 @@ export function SetPage({ unit, onDone }: { unit: UnitKey; onDone?: () => void }
         <Appear style={{ gap: 18 }}>
           <Numbered n={1} text={t.hand.paperStep1(paper === 'a4' ? 'A4' : t.units.letter)} />
           <Numbered n={2} text={t.hand.paperStep2} />
-          <Ruler mm={past} onChange={setPast} height={340} body="" />
+          <Ruler mm={past} onChange={setPast} height={Math.max(340, Math.min(tall - 150, 780))} body="" />
           {tries.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {tries.map((x, i) => (
@@ -136,11 +140,24 @@ export function StartView() {
   const [step, setStep] = useState<'hello' | 'height' | 'guess'>('hello');
   const [height, setHeight] = useState<number | null>(null);
   const hand = useStore((s) => s.hand);
-  const ok = height !== null && height >= 1000 && height <= 2300;
+  // "1,75" means metres and "5.9" means feet, even though the field says cm or in.
+  const real = height === null ? null : f.unit === 'cm' ? (height > 10 && height < 25 ? height * 100 : height) : height > 101 && height < 200 ? height * 12 : height;
+  const ok = real !== null && real >= 1000 && real <= 2300;
+  const at = useRef(step);
+  at.current = step;
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (at.current === 'hello') return false;
+      setStep(at.current === 'guess' ? 'height' : 'hello');
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
   const begin = () => update(() => ({ started: true }));
   const guess = () => {
     if (!ok) return;
-    update(() => ({ hand: handFromHeight(height!) }));
+    update(() => ({ hand: handFromHeight(real!) }));
     buzz('done');
     setStep('guess');
   };
@@ -161,7 +178,7 @@ export function StartView() {
             <T kind="title">{t.start.heightTitle}</T>
             <T color={c.soft}>{t.start.heightBody}</T>
             <LengthField label={t.start.height} mm={height} onChange={setHeight} onSubmit={guess} testID="height" />
-            {height !== null && !ok && height > 300 && <T kind="small" color={c.bad}>{t.hand.limits(f.len(1000), f.len(2300))}</T>}
+            {height !== null && !ok && <T kind="small" color={height > 300 ? c.bad : c.soft}>{t.hand.limits(f.len(1000), f.len(2300))}</T>}
             <Button title={t.common.next} disabled={!ok} onPress={guess} testID="height-next" />
             <Button kind="plain" title={t.common.back} onPress={() => setStep('hello')} />
           </>

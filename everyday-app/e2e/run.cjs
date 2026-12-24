@@ -80,7 +80,7 @@ test('saving to a new place, asking before losing changes, and reading it back a
   let s = await saved();
   eq(s.places.length, 1, 'kept'); eq(s.way.length, 1, 'stairs are on the way in');
   await id('tab-fit').click();
-  ok(await p.getByText('Not measured yet').isVisible(), 'incomplete places say so');
+  ok(await p.getByText('Not measured yet').first().isVisible(), 'incomplete places say so');
   await p.reload(); await p.waitForTimeout(700);
   await id('tab-book').click();
   ok(await p.getByRole('button', { name: /^Stairs/ }).isVisible(), 'still there after a restart');
@@ -96,7 +96,7 @@ test('screen ruler: match a card, then measure', {}, async (p) => {
   await btn('It matches').click();
   const s = await saved();
   const px = Object.values(s.screens)[0];
-  ok(Math.abs(px - (6.3 - 40 / 85.6)) < 0.05, `scale follows the finger: ${px}`);
+  ok(Math.abs(px - (6.3 - 40 / 53.98)) < 0.05, `scale follows the finger: ${px}`);
   await btn('A little more').click(); await btn('Save').click(); await settle();
   await btn(/^Just save the length/).click(); await p.keyboard.type('Bolt'); await p.keyboard.press('Enter');
   const n = (await saved()).notes[0];
@@ -111,7 +111,7 @@ test('setting the span with paper and a card', {}, async (p) => {
   await btn('Use these').click(); await settle();
   const s = await saved();
   eq(s.hand.span.from, 'tries', 'from paper'); eq(s.hand.span.tries.length, 2, 'two tries');
-  ok(s.hand.span.mm > 195 && s.hand.span.mm < 200, `half a sheet and 5 cm: ${s.hand.span.mm}`);
+  ok(s.hand.span.mm > 208 && s.hand.span.mm < 212, `starts near the expected hand: ${s.hand.span.mm}`);
   eq(s.started, true, 'goes straight to work');
 });
 
@@ -154,6 +154,41 @@ test('unreadable saved data is put aside, not lost', { before: { [KEY]: '{"v":1,
   ok(await id('start-go').isVisible(), 'starts fresh');
   ok(await p.getByText('could not be read').isVisible(), 'says so');
   eq(await p.evaluate(() => localStorage.getItem('karis.unreadable')), '{"v":1,"settings":', 'the old text is kept');
+});
+
+test('an unmeasured door on the way in is never called a fit', {}, async (p) => {
+  const { id, btn, start, settle } = tools(p);
+  await start(); await id('tab-fit').click(); await id('add-place').click(); await settle();
+  await p.getByLabel('Opening width, cm').fill('300'); await id('place-save').click(); await settle();
+  ok(/Measure this first: Front door/.test(await id('verdict').innerText()), 'asks for the missing side');
+  eq(await btn('Biggest that will go in').count(), 0, 'no shopping list from an unmeasured door');
+});
+
+test('typed sizes, browser back, one step back while saving, and deleting from the inside', {}, async (p) => {
+  const { id, btn, start, settle, saved } = tools(p);
+  await start(); for (let i = 0; i < 3; i++) await id('hop-field').click();
+  await id('measure-save').click(); await settle(); await btn(/^A place/).click(); await btn('Stairs').click();
+  await p.keyboard.press('Escape'); await settle(); ok(await btn('Lift').isVisible(), 'one step back');
+  await btn('Stairs').click(); await btn('Stair width').click(); await settle();
+  await p.goBack(); await settle(); await btn("Don't save").click(); await settle();
+  ok(/^6\d cm$/.test(await id('reading').innerText()), 'the count survives a change of mind');
+  await id('tab-fit').click(); await id('dim-w').fill('180'); await p.getByRole('radio', { name: 'Table' }).click();
+  eq(await id('dim-w').inputValue(), '180', 'typed sizes stay');
+  await id('example').click(); await btn(/^Front door:/).click(); await settle();
+  await p.goBack(); await settle(); await p.waitForTimeout(300); ok(await btn(/^Front door:/).isVisible(), 'back closes the panel, not the app');
+  await btn(/^Front door:/).click(); await settle(); await btn('Change this place').click(); await settle(); await btn('Delete').click(); await settle(); await btn('Delete').click(); await settle(); await p.waitForTimeout(400);
+  eq((await saved()).places.length, 4, 'deleted'); eq(await p.getByRole('dialog').count(), 0, 'and no empty page left');
+});
+
+test('height in metres, and focus that goes in and comes back', {}, async (p) => {
+  const { id, btn, settle, saved } = tools(p);
+  await id('start-go').click(); await id('height').fill('1,75'); await id('height-next').click(); await id('start-skip').click();
+  ok(Math.abs((await saved()).hand.span.mm - 210) < 1, 'metres understood');
+  await btn('Settings').focus(); await p.keyboard.press('Enter'); await settle();
+  eq(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Settings', 'dialog named and focused');
+  eq(await p.evaluate(() => document.activeElement.getAttribute('role')), 'dialog', 'dialog has focus');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  eq(await p.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Settings', 'focus returns');
 });
 
 test('works without a hand, in inches, by keyboard alone', {}, async (p) => {

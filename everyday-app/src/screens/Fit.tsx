@@ -1,10 +1,10 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { bottleneck, stepFor, isComplete, largest } from '../engine/check';
 import { listed } from '../engine/hand';
 import type { Item, ItemKind, Place, Status, StepResult } from '../engine/types';
 import { EXAMPLE_WAY, exampleHome, isExample, newId, TYPICAL, typicalItem } from '../store/model';
-import { update, useStore } from '../store';
+import { getState, update, useStore } from '../store';
 import { BoxArt } from '../draw/MoveArt';
 import { buzz, useEnv, useLayout, type Env } from '../ui/env';
 import { Appear, Button, Icon, LengthField, T, Tap, TextField } from '../ui/kit';
@@ -41,12 +41,27 @@ export function FitView() {
   const way = useStore((s) => s.way);
   const [typed, setTyped] = useState<Record<'w' | 'd' | 'h', boolean>>({ w: true, d: true, h: true });
   const [more, setMore] = useState(false);
-  const set = (p: Partial<Item>) => update((s) => ({ draft: { ...s.draft, ...p } }));
+  const mine = useRef(draft);
+  const put = (d: Item) => {
+    mine.current = d;
+    update(() => ({ draft: d }));
+  };
+  const set = (p: Partial<Item>) => put({ ...getState().draft, ...p });
+  // When another screen puts a thing here, a field left empty before must not stay empty.
+  useEffect(() => {
+    if (draft !== mine.current) setTyped({ w: true, d: true, h: true });
+  }, [draft]);
+  const opened = useStore((s) => s.items.find((i) => i.id === s.draft.id));
   const ready = typed.w && typed.d && typed.h;
 
   const pick = (kind: ItemKind) => {
-    update(() => ({ draft: typicalItem(kind) }));
-    setTyped({ w: true, d: true, h: true });
+    if (kind === draft.kind) return;
+    const plain = typicalItem(draft.kind);
+    const own = (['w', 'd', 'h'] as const).some((k) => plain[k].mm !== draft[k].mm);
+    // Sizes somebody typed stay. Only our example sizes make way for the next example.
+    const next = typicalItem(kind);
+    put(own ? { ...next, w: draft.w, d: draft.d, h: draft.h } : next);
+    if (!own) setTyped({ w: true, d: true, h: true });
   };
 
   // Typing stays quick: the answers follow a moment later.
@@ -60,6 +75,8 @@ export function FitView() {
   }, [places, way, settled]);
   const wayResults = onWay.flatMap((p) => results.get(p.id) ?? []);
   const worst = bottleneck(wayResults);
+  // One unmeasured door is enough to not know, unless something else already stops it.
+  const gap = onWay.find((p) => !isComplete(p));
 
   const art = (
     <View style={{ alignItems: 'center' }}>
@@ -82,6 +99,7 @@ export function FitView() {
         })}
       </ScrollView>
       {art}
+      {opened && <T kind="head" center>{opened.name}</T>}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {(['w', 'd', 'h'] as const).map((k) => (
           <LengthField key={k} big testID={`dim-${k}`} label={t.fit.size[k]} mm={typed[k] ? draft[k].mm : null}
@@ -98,7 +116,7 @@ export function FitView() {
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button style={{ flex: 1 }} kind="quiet" title={more ? t.fit.less : t.fit.more} onPress={() => setMore(!more)} />
-        <Button style={{ flex: 1 }} kind="quiet" icon="bookmark" title={t.common.save} label={t.fit.keep} disabled={!ready} onPress={() => nav.open(<KeepPage draft={draft} />, { small: true })} />
+        <Button style={{ flex: 1 }} kind="quiet" icon="bookmark" title={t.common.save} label={t.fit.keep} disabled={!ready} onPress={() => nav.open(<KeepPage draft={draft} opened={opened} />, { small: true })} />
       </View>
     </View>
   );
@@ -111,8 +129,9 @@ export function FitView() {
       <Row key={p.id} icon={PLACE_ICON[p.kind]} title={p.name} sub={t.fit.missing} onPress={() => nav.open(<PlacePage place={p} />)} />
     );
   };
+  const at = places.find((p) => p.id === worst?.placeId)?.name ?? '';
   const verdict: Record<Status, string> = {
-    fits: t.fit.getsIn, snug: t.fit.getsInSnug, unsure: t.fit.getsInUnsure, no: t.fit.stuck(places.find((p) => p.id === worst?.placeId)?.name ?? ''),
+    fits: t.fit.getsIn, snug: t.fit.getsInSnug, unsure: t.fit.unsureAt(at), no: t.fit.stuck(at),
   };
 
   const answers = !places.length ? (
@@ -128,10 +147,10 @@ export function FitView() {
     <View style={{ gap: 20 }}>
       {onWay.length > 0 && (
         <View style={{ gap: 8 }}>
-          {worst && <Verdict status={worst.status} title={verdict[worst.status]} sub={spareText(env, worst)} />}
+          {gap && worst?.status !== 'no' ? <Verdict status="unsure" title={t.fit.missing} sub={t.fit.first(gap.name)} /> : worst && <Verdict status={worst.status} title={verdict[worst.status]} sub={spareText(env, worst)} />}
           <T kind="small" color={c.soft} style={{ marginTop: 6 }}>{t.fit.way}</T>
           {onWay.map(line)}
-          <Button kind="plain" title={t.fit.limits} onPress={() => nav.open(<LimitsPage />)} />
+          {!gap && <Button kind="plain" title={t.fit.limits} onPress={() => nav.open(<LimitsPage />)} />}
         </View>
       )}
       {others.length > 0 && (
@@ -185,27 +204,37 @@ function ResultRow({ place, r, onPress }: { place: Place; r: StepResult; onPress
 }
 
 /** Name the thing and keep it in the notebook. */
-function KeepPage({ draft }: { draft: Item }) {
+function KeepPage({ draft, opened }: { draft: Item; opened?: Item }) {
   const { t } = useEnv();
   const { close, toast } = useNav();
   const [name, setName] = useState('');
+  const renew = () => {
+    update((s) => ({ items: s.items.map((i) => (i.id === opened!.id ? { ...draft, name: opened!.name, createdAt: opened!.createdAt } : i)) }));
+    buzz('done');
+    close();
+    toast(t.fit.kept);
+  };
   const save = () => {
-    update((s) => ({ items: [{ ...draft, id: newId(), name: name.trim() || t.fit.kinds[draft.kind], createdAt: Date.now() }, ...s.items] }));
+    const kept = { ...draft, id: newId(), name: name.trim() || t.fit.kinds[draft.kind], createdAt: Date.now() };
+    update((s) => ({ items: [kept, ...s.items], draft: { ...kept } }));
     buzz('done');
     close();
     toast(t.fit.kept);
   };
   return (
     <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 24, gap: 14 }} keyboardShouldPersistTaps="handled">
-      <T kind="head">{t.fit.keep}</T>
-      <TextField label={t.common.name} value={name} onChange={setName} placeholder={t.fit.kinds[draft.kind]} maxLength={40} autoFocus onSubmitEditing={save} returnKeyType="done" />
-      <Button title={t.common.save} icon="check" onPress={save} />
+      {opened && <Button title={t.fit.renew(opened.name)} icon="check" onPress={renew} />}
+      <T kind="head">{opened ? t.fit.asNew : t.fit.keep}</T>
+      <TextField label={t.common.name} value={name} onChange={setName} placeholder={t.fit.kinds[draft.kind]} maxLength={40} autoFocus={!opened} onSubmitEditing={save} returnKeyType="done" />
+      <Button kind={opened ? 'quiet' : 'main'} title={t.common.save} icon="check" onPress={save} />
       <Button kind="quiet" title={t.common.cancel} onPress={close} />
     </ScrollView>
   );
 }
 
 const LIMIT_KINDS = ['sofa', 'wardrobe', 'table', 'mattress', 'fridge', 'box'] as const;
+/** Below this width nobody would call it that any more. */
+const LEAST: Record<(typeof LIMIT_KINDS)[number], number> = { sofa: 1200, wardrobe: 500, table: 800, mattress: 800, fridge: 500, box: 200 };
 
 /** The largest of each kind that gets in: a list to take to the shop. */
 export function LimitsPage() {
@@ -221,8 +250,13 @@ export function LimitsPage() {
       // Shrink the places to the short end of their ranges, so the answer is one to rely on.
       const safe = on.map((p) => ({ ...p, m: Object.fromEntries(Object.entries(p.m).map(([key, m]) => [key, { ...m!, mm: m!.mm - m!.err }])) as Place['m'] }));
       const max = largest(typical, 'w', safe);
-      const [name, d, h] = [t.fit.kinds[k], f.len(typical.d.mm), f.len(typical.h.mm)];
-      return { k, text: max === null ? t.fit.limitNone(name) : max >= 6000 ? t.fit.limitAny(name, d, h) : t.fit.limitLine(name, f.len(max), d, h) };
+      const [name, w, d, h] = [t.fit.kinds[k], f.len(typical.w.mm), f.len(typical.d.mm), f.len(typical.h.mm)];
+      if (max === null || max < LEAST[k]) {
+        // The usual depth cannot pass at a sensible width, so say how deep it may be instead.
+        const deep = largest(typical, 'd', safe);
+        return { k, text: deep && deep >= typical.d.mm / 2 ? t.fit.limitDeep(name, f.len(deep), w, h) : t.fit.limitNone(name, d, h) };
+      }
+      return { k, text: max >= 6000 ? t.fit.limitAny(name, d, h) : t.fit.limitLine(name, f.len(max), d, h) };
     });
   }, [places, way, t, f]);
   return (

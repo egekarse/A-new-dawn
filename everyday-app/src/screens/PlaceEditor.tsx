@@ -15,7 +15,7 @@ import { MeasureField, PLACE_ICON } from './parts';
 const ON_WAY: Record<PlaceKind, boolean> = { opening: true, lift: true, corner: true, stairs: true, spot: false, boot: false, bag: false };
 
 /** Add a place, or change one. */
-export function PlacePage({ place, seed }: { place?: Place; seed?: { kind: PlaceKind; m: Place['m'] } }) {
+export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { kind: PlaceKind; m: Place['m'] }; onSaved?: () => void }) {
   const c = useTheme();
   const { t } = useEnv();
   const nav = useNav();
@@ -44,6 +44,7 @@ export function PlacePage({ place, seed }: { place?: Place; seed?: { kind: Place
       way: way ? (s.way.includes(p.id) ? s.way : [...s.way, p.id]) : s.way.filter((x) => x !== p.id),
     }));
     buzz('done');
+    onSaved?.();
     nav.close();
   };
   const remove = () => {
@@ -55,6 +56,10 @@ export function PlacePage({ place, seed }: { place?: Place; seed?: { kind: Place
 
   const pickKind = (k: PlaceKind) => {
     setKind(k);
+    // A door's width is a door's width, whether it opens on a room, a lift or a car.
+    const mouth = (x: PlaceKind) => x === 'lift' || x === 'boot';
+    if (kind === 'opening' && mouth(k)) setM((o) => ({ ...o, dw: o.dw ?? o.w, dh: o.dh ?? o.h, w: undefined, h: undefined }));
+    if (mouth(kind) && k === 'opening') setM((o) => ({ ...o, w: o.dw, h: o.dh, dw: undefined, dh: undefined }));
     if (!place) setWay(ON_WAY[k]);
   };
   const labels = t.place.fields[kind] as Record<string, string>;

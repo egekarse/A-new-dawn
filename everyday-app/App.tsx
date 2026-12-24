@@ -7,8 +7,8 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { Component, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AppState, Platform, useColorScheme, View } from 'react-native';
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState, BackHandler, Platform, useColorScheme, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { makeFormat } from './src/engine/format';
 import { deviceLang, strings, type Lang } from './src/i18n';
@@ -106,10 +106,21 @@ function Shell({ unreadable }: { unreadable: boolean }) {
   const c = useTheme();
   const { t } = useEnv();
   const nav = useNav();
-  const { wide } = useLayout();
+  const { wide, height } = useLayout();
+  // A phone on its side has no room for a title. The tabs already say where you are.
+  const low = wide && height < 440;
   const inset = useSafeAreaInsets();
   const started = useStore((s) => s.started);
   const [tab, setTab] = useState<Tab>('measure');
+
+  // Android's back goes to the first tab before it leaves. Panels, set up later, are asked first.
+  const at = useRef(tab);
+  at.current = started ? tab : 'measure';
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => at.current !== 'measure' && (setTab('measure'), true));
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (unreadable) nav.toast(t.error.load);
@@ -137,15 +148,16 @@ function Shell({ unreadable }: { unreadable: boolean }) {
     // Kept alive, so a half-finished count survives a look at another tab.
     <View key={key} style={{ flex: 1, display: tab === key ? 'flex' : 'none' }}>{node}</View>
   );
+  const gear = <IconButton icon="settings" label={t.common.settings} onPress={() => nav.open(<SettingsPage />)} />;
   const title = { measure: 'Karış', fit: t.fit.title, book: t.book.title }[tab];
   return (
     <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column', paddingTop: inset.top, paddingLeft: inset.left, paddingRight: inset.right }}>
-      {wide && <View accessibilityRole="tablist" accessibilityLabel={t.common.menu} style={{ width: 104, justifyContent: 'center', gap: 12, padding: 8, borderRightWidth: 1, borderRightColor: c.line }}>{items}</View>}
+      {wide && <View accessibilityRole="tablist" accessibilityLabel={t.common.menu} style={{ width: 88, justifyContent: 'center', gap: low ? 4 : 12, padding: 4, borderRightWidth: 1, borderRightColor: c.line }}>{items}{low && <View style={{ alignItems: 'center' }}>{gear}</View>}</View>}
       <View style={{ flex: 1 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 10, paddingVertical: 6 }}>
+        {low ? <View style={{ height: 12 }} /> : <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 10, paddingVertical: 6 }}>
           <T kind="title" style={{ flex: 1 }}>{title}</T>
-          <IconButton icon="settings" label={t.common.settings} onPress={() => nav.open(<SettingsPage />)} />
-        </View>
+          {gear}
+        </View>}
         {page('measure', <MeasureView />)}
         {page('fit', <FitView />)}
         {page('book', <BookView onCheck={() => setTab('fit')} />)}

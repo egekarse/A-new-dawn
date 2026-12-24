@@ -11,6 +11,7 @@ import { Ask, useNav } from '../ui/panels';
 import { useTheme } from '../ui/theme';
 import { ITEM_ICON, PLACE_ICON, Row, STATUS_ICON, useStatusLook } from './parts';
 import { PlacePage } from './PlaceEditor';
+import { SavePage } from './Save';
 import { ThingPage } from './ThingEditor';
 
 /** Everything that was kept: the way in, other places, things and loose lengths. */
@@ -97,7 +98,7 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
           <T color={c.soft}>{t.book.emptyBody}</T>
         </View>
       )}
-      {total > 6 && <TextField label={t.book.search} value={q} onChange={setQ} returnKeyType="search" />}
+      {(total > 6 || q !== '') && <TextField label={t.book.search} value={q} onChange={setQ} returnKeyType="search" />}
       {none && <T color={c.soft}>{t.book.noMatch}</T>}
       {wide && (things.length > 0 || lengths.length > 0) && places.length > 0 ? <View style={{ flexDirection: 'row', gap: 24 }}><View style={{ flex: 1 }}>{a}</View><View style={{ flex: 1 }}>{b}</View></View> : <>{a}{b}</>}
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -170,6 +171,7 @@ function NoteSheet({ note }: { note: Note }) {
       <T kind="small" color={c.soft}>{t.place.how[note.m.how]}, {new Date(note.createdAt).toLocaleDateString(lang)}</T>
       <TextField label={t.common.name} value={name} onChange={setName} maxLength={60} onSubmitEditing={save} returnKeyType="done" />
       <Button title={t.common.save} icon="check" onPress={save} />
+      <Button kind="quiet" title={t.save.assign} onPress={() => { nav.close(); nav.open(<SavePage measure={note.m} onSaved={() => {}} assign />); }} />
       <Button kind="danger" icon="trash" title={t.common.remove} onPress={() => nav.open(
         <Ask title={`${t.common.remove}: ${note.name}?`} actions={[{ title: t.common.remove, kind: 'danger', onPress: () => { update((s) => ({ notes: s.notes.filter((n) => n.id !== note.id) })); nav.close(); } }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />
     </ScrollView>

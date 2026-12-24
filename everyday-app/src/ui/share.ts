@@ -3,8 +3,7 @@ import { Platform, Share } from 'react-native';
 
 export async function copy(text: string): Promise<boolean> {
   try {
-    await Clipboard.setStringAsync(text);
-    return true;
+    return (await Clipboard.setStringAsync(text)) !== false;
   } catch {
     return false;
   }

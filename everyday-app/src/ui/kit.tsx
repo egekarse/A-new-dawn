@@ -89,6 +89,7 @@ export function Tap({ onPress, label, hint, role = 'button', state, disabled, st
         accessibilityLabel={label}
         accessibilityHint={hint}
         accessibilityState={{ ...state, disabled }}
+        aria-selected={role === 'tab' ? !!state?.selected : undefined}
         aria-checked={role === 'radio' || role === 'switch' ? !!(state?.checked ?? state?.selected) : undefined}
         disabled={disabled}
         hitSlop={hitSlop}
@@ -235,7 +236,7 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID }: {
   const bad = text.trim() !== '' && f.parse(text) === null;
   return (
     <View style={{ gap: 6, flex: big ? 1 : undefined }}>
-      <T kind="small" color={c.soft} numberOfLines={big ? 1 : undefined}>{label}</T>
+      <T kind="small" color={c.soft} numberOfLines={big ? 1 : undefined} adjustsFontSizeToFit={big} minimumFontScale={0.7}>{label}</T>
       <View onLayout={(e) => big && setTight(e.nativeEvent.layout.width < 100)} style={[s.lenBox, big && { minHeight: 56 }, { backgroundColor: c.sunk, borderColor: bad ? c.bad : focus ? c.link : 'transparent' }]}>
         <TextInput
           testID={testID}
@@ -243,8 +244,9 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID }: {
           aria-invalid={bad}
           value={text}
           selectTextOnFocus
-          inputMode="decimal"
-          keyboardType="decimal-pad"
+          // Feet and inches need ' and ", which number pads do not have.
+          inputMode={f.unit === 'cm' ? 'decimal' : 'text'}
+          keyboardType={f.unit === 'cm' ? 'decimal-pad' : Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
           returnKeyType="done"
           maxFontSizeMultiplier={1.3}
           maxLength={9}

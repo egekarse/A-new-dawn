@@ -134,7 +134,7 @@ function readItem(x: unknown): Item | null {
   const diag = readMeasure(o.diag);
   if (diag) i.diag = diag;
   const s = obj(o.strip);
-  if (s) i.strip = { w: num(s.w, 0, 5000) ?? 0, d: num(s.d, 0, 5000) ?? 0, h: num(s.h, 0, 5000) ?? 0 };
+  if (s) i.strip = { w: num(s.w, 0, 100000) ?? 0, d: num(s.d, 0, 100000) ?? 0, h: num(s.h, 0, 100000) ?? 0 };
   return i;
 }
 
@@ -149,7 +149,7 @@ function readHand(x: unknown): Hand | null {
     const bmm = num(b.mm, 5, 2000), bse = num(b.se, 0.0001, 1), bw = num(b.wander, 0.0001, 1);
     if (!mm || se === null || wander === null || !bmm || !bse || !bw) return null;
     return {
-      mm, se, wander, from: oneOf(u.from, ['height', 'tries', 'typed'] as const, 'typed'),
+      mm, se, wander, from: oneOf(u.from, ['height', 'average', 'tries', 'typed'] as const, 'typed'),
       tries: list(u.tries).filter((t): t is number => num(t, 5, 2000) !== null),
       checks: list(u.checks).flatMap((c) => {
         const k2 = obj(c);

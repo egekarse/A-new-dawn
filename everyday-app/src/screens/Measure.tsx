@@ -19,6 +19,10 @@ const MODES: Mode[] = ['span', 'thumb', 'pace', 'paper', 'card', 'ruler'];
 const isBody = (m: Mode): m is UnitKey => m === 'span' || m === 'thumb' || m === 'pace';
 const PARTS = [0, 0.25, 0.5, 0.75] as const;
 
+type Count = { whole: number; part: number; done: number[] };
+type Tally = Count & { undo: Count[]; taped: Measure | null };
+const EMPTY: Tally = { whole: 0, part: 0, done: [], undo: [], taped: null };
+
 /** Counting spans, thumbs, steps, sheets or cards, and what they add up to. */
 export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   const c = useTheme();
@@ -30,26 +34,22 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   const hand = useStore((s) => s.hand);
   const paper = useStore((s) => s.settings.paper);
   const [mode, setMode] = useState<Mode>('span');
-  const [whole, setWhole] = useState(0);
-  const [part, setPart] = useState(0);
-  const [done, setDone] = useState<number[]>([]);
-  const [taped, setTaped] = useState<Measure | null>(null);
+  // Each way of measuring keeps its own count, so a look at another one loses nothing.
+  const [tallies, setTallies] = useState<Partial<Record<Mode, Tally>>>({});
+  const { whole, part, done, undo } = tallies[mode] ?? EMPTY;
+  const taped = tallies[mode]?.taped ?? null;
   const [rulerMm, setRulerMm] = useState(30);
   const [box, setBox] = useState({ w: 320, h: 200 });
 
   const now = whole + part;
   const counts = now > 0 ? [...done, now] : done;
-  const reset = () => {
-    setWhole(0);
-    setPart(0);
-    setDone([]);
-    setTaped(null);
-  };
-  const pickMode = (m: Mode) => {
-    if (m === mode) return;
-    setMode(m);
-    reset();
-  };
+  /** Every change to the count goes through here, so every one can be taken back. */
+  const put = (next: Partial<Tally>) =>
+    setTallies((all) => {
+      const old = all[mode] ?? EMPTY;
+      return { ...all, [mode]: { ...old, taped: null, ...next, undo: [...old.undo, { whole: old.whole, part: old.part, done: old.done }].slice(-200) } };
+    });
+  const reset = () => setTallies((all) => ({ ...all, [mode]: EMPTY }));
 
   let result: Measure | null = null;
   if (mode === 'ruler') result = { mm: rulerMm, err: 1, how: 'ruler' };
@@ -59,30 +59,20 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   }
   const shown = taped ?? result;
   const unit = isBody(mode) && hand ? hand[mode] : null;
-  const rough = unit?.from === 'height' && unit.checks.length === 0;
+  const rough = (unit?.from === 'height' || unit?.from === 'average') && unit.checks.length === 0;
   const needsHand = isBody(mode) && !hand;
 
   const hop = () => {
-    setTaped(null);
     if (whole >= 199) return;
     buzz();
-    setWhole(whole + 1);
+    put({ whole: whole + 1 });
   };
   const back = () => {
-    setTaped(null);
-    if (part) setPart(0);
-    else if (whole) setWhole(whole - 1);
-    else if (done.length) {
-      const last = done[done.length - 1]!;
-      setDone(done.slice(0, -1));
-      setWhole(Math.floor(last));
-      setPart(last % 1);
-    }
+    const last = undo[undo.length - 1];
+    if (last) setTallies((all) => ({ ...all, [mode]: { ...last, taped: null, undo: undo.slice(0, -1) } }));
   };
   const again = () => {
-    setDone([...done, now]);
-    setWhole(0);
-    setPart(0);
+    put({ done: [...done, now], whole: 0, part: 0 });
   };
   const finish = () => {
     if (!shown) return;
@@ -92,6 +82,8 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
 
   const paperName = paper === 'a4' ? 'A4' : t.units.letter;
   const ends = shown && f.ends(shown);
+  // The big number shrinks to fit narrow phones; a browser will not do that by itself.
+  const big = shown ? Math.floor(Math.min(short ? 46 : 64, (box.w - 48) / (f.measure(shown).length * 0.56))) : 64;
   const per = shown && mode !== 'ruler' ? shown.err / (result!.mm / (result!.count || 1)) : 0;
 
   const modes = (
@@ -100,7 +92,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
         const on = m === mode;
         const fg = on ? c.ground : c.ink;
         return (
-          <Tap key={m} role="radio" state={{ selected: on }} label={t.units[m]} onPress={() => pickMode(m)} style={[st.mode, { backgroundColor: on ? c.ink : c.surface }]}>
+          <Tap key={m} role="radio" state={{ selected: on }} label={t.units[m]} onPress={() => setMode(m)} style={[st.mode, { backgroundColor: on ? c.ink : c.surface }]}>
             {m === 'ruler' ? <Icon name="ruler" size={18} color={on ? c.ground : c.link} /> : <UnitMark kind={m} size={20} color={on ? c.ground : c.link} />}
             <T kind="small" color={fg}>{t.units[m]}</T>
           </Tap>
@@ -133,7 +125,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
         <View style={{ gap: 2, paddingRight: 48 }}>
           {shown && ends ? (
             <>
-              <T kind="huge" color={c.onTape} numberOfLines={1} adjustsFontSizeToFit testID="reading" style={short ? { fontSize: 46, lineHeight: 56 } : undefined}>{f.measure(shown)}</T>
+              <T kind="huge" color={c.onTape} numberOfLines={1} adjustsFontSizeToFit testID="reading" style={{ fontSize: big, lineHeight: Math.ceil(big * 1.2) }}>{f.measure(shown)}</T>
               <T kind="strong" color={c.onTape} accessibilityLiveRegion="polite">{t.measure.between(ends[0], ends[1])}</T>
               <T kind="small" color={c.onTapeSoft}>
                 {counts.length > 1 ? t.measure.goes(counts.length) : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
@@ -150,7 +142,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
           <Hops kind={mode} count={now} err={now ? per : 0} width={box.w} height={Math.min(box.h, 220)} />
         </View>
       </Tap>
-      {(whole > 0 || part > 0 || done.length > 0) && (
+      {undo.length > 0 && (
         <View style={{ position: 'absolute', right: 12, top: 12 }}>
           <IconButton icon="undo-2" label={t.measure.minusOne} onPress={back} color={c.onTape} bg={c.tapeDeep} />
         </View>
@@ -168,7 +160,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
             return (
               <View key={q} style={{ flex: 1 }}>
                 <Tap role="radio" state={{ selected: on }} label={t.measure.parts[q]} testID={`part-${q}`}
-                  onPress={() => { setTaped(null); setPart(q); buzz(); }}
+                  onPress={() => { if (q !== part) put({ part: q }); buzz(); }}
                   style={[st.part, { backgroundColor: on ? c.ink : c.surface }]}>
                   <T kind="num" color={on ? c.ground : c.ink}>{q === 0 ? '0' : countText(q, f.comma)}</T>
                 </Tap>
@@ -188,7 +180,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
         <Button style={{ flex: 1 }} kind="quiet" title={t.measure.again} disabled={!now || !!taped} onPress={again} />
         {isBody(mode) && (
           <Button style={{ flex: 1 }} kind="quiet" title={t.measure.checkTape} disabled={!counts.length || !!taped}
-            onPress={() => nav.open(<TapePage unit={mode} count={counts.reduce((a, b) => a + b, 0) / counts.length} expect={result!.mm} onTape={setTaped} />, { small: true })} />
+            onPress={() => nav.open(<TapePage unit={mode} count={counts.reduce((a, b) => a + b, 0) / counts.length} expect={result!.mm} onTape={(m) => put({ taped: m })} />, { small: true })} />
         )}
       </View>
       <Button title={onUse ? t.measure.use : t.common.save} icon="check" disabled={!shown} onPress={finish} testID="measure-save" />
@@ -203,7 +195,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
           <View style={{ flex: 1.4 }}>{field}</View>
           {controls && (
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: 14 }}>
-              {unit && isBody(mode) ? (
+              {unit && isBody(mode) && height >= 480 ? (
                 <Tap onPress={() => nav.open(<HandPage />)} label={`${t.measure.yours[mode]}: ${f.len(unit.mm)}`} style={{ backgroundColor: c.surface, borderRadius: RADIUS.m, padding: 16, gap: 2 }}>
                   <T kind="small" color={c.soft}>{t.measure.yours[mode]}</T>
                   <T kind="title">{f.len(unit.mm)}</T>

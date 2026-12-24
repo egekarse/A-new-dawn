@@ -7,7 +7,8 @@ const perUnit = (u: LengthUnit) => (u === 'cm' ? 10 : IN);
 
 /** Decimals worth showing for a given range: never more than the measurement can support. */
 export function decimalsFor(err: number, u: LengthUnit): number {
-  return err < (u === 'cm' ? 10 : 6) ? 1 : 0;
+  if (u === 'in') return err < 1.6 ? 2 : err < 6 ? 1 : 0;
+  return err < 10 ? 1 : 0;
 }
 
 export function number(mm: number, u: LengthUnit, comma: boolean, decimals = 1): string {
@@ -40,25 +41,29 @@ export function makeFormat(u: LengthUnit, comma: boolean) {
     /** "± 4 cm" */
     plus: (m: Measure) => `± ${len(m.err, decimalsFor(m.err, u))}`,
     /** Small differences, shown in mm when that reads better. */
-    fine: (mm: number) => (u === 'cm' && Math.abs(mm) < 10 ? `${Math.max(1, Math.round(Math.abs(mm)))} mm` : len(Math.abs(mm))),
+    fine: (mm: number) => (u === 'cm' && Math.abs(mm) < 10 ? `${Math.max(1, Math.round(Math.abs(mm)))} mm` : len(Math.abs(mm), u === 'in' && Math.abs(mm) < 12 ? 2 : 1)),
     /** Reads "92", "92,5", "92.5", "1.20 m" and "3' 2\"" into mm. */
-    parse: (text: string): number | null => parseLength(text, u),
+    parse: (text: string): number | null => parseLength(text, u, comma),
     angle: (deg: number) => `${Math.max(5, Math.round(deg / 5) * 5)}°`,
   };
 }
 
-export function parseLength(text: string, u: LengthUnit): number | null {
-  const s = text.trim().toLowerCase().replace(',', '.');
+export function parseLength(text: string, u: LengthUnit, comma = false): number | null {
+  let s = text.trim().toLowerCase();
+  // Where the comma marks decimals, 1.234 is one thousand two hundred and thirty-four.
+  if (comma && /^\d{1,3}(\.\d{3})+(,|\D|$)/.test(s)) s = s.replace(/\./g, '');
+  s = s.replace(',', '.');
   if (!s) return null;
   const feet = s.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft)\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/);
-  if (feet) return (Number(feet[1]) * 12 + Number(feet[2] ?? 0)) * IN;
+  if (feet) return sane((Number(feet[1]) * 12 + Number(feet[2] ?? 0)) * IN);
   const m = s.match(/^(\d*\.?\d+|\d+\.)\s*(mm|cm|m|in|")?$/);
   if (!m) return null;
   const v = Number(m[1]);
   const k = m[2] === 'mm' ? 1 : m[2] === 'cm' ? 10 : m[2] === 'm' ? 1000 : m[2] ? IN : perUnit(u);
-  const mm = v * k;
-  return Number.isFinite(mm) && mm > 0 && mm < 100000 ? mm : null;
+  return sane(v * k);
 }
+
+const sane = (mm: number) => (Number.isFinite(mm) && mm > 0 && mm < 100000 ? mm : null);
 
 /** 4.5 as "4½", so counts read the way people say them. */
 export function countText(n: number, comma: boolean): string {

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Animated, BackHandler, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { lastTouch, useEnv, useLayout } from './env';
@@ -37,10 +37,12 @@ export function PanelHost({ children }: { children: ReactNode }) {
   const [note, setNote] = useState<{ text: string; id: number } | null>(null);
   const ids = useRef(0);
   const guards = useRef(new Map<number, Guard>());
+  const opened = useRef(0);
   const live = useRef<Entry[]>([]);
   live.current = stack;
 
   const close = useCallback(() => {
+    opened.current = 0;
     setStack((st) => {
       const top = [...st].reverse().find((e) => !e.closing);
       return top ? st.map((e) => (e === top ? { ...e, closing: true } : e)) : st;
@@ -50,6 +52,10 @@ export function PanelHost({ children }: { children: ReactNode }) {
   const nav = useMemo<Nav>(
     () => ({
       open: (node, o) => {
+        // Two quick taps are one wish.
+        const now = Date.now();
+        if (now - opened.current < 120) return;
+        opened.current = now;
         const id = ++ids.current;
         guards.current.set(id, { current: null });
         setStack((st) => [...st, { id, node, from: { ...lastTouch }, small: !!o?.small, closing: false }]);
@@ -80,12 +86,14 @@ export function PanelHost({ children }: { children: ReactNode }) {
     return () => sub.remove();
   }, [back]);
 
+  const covered = stack.some((e) => !e.closing);
+  useBrowserBack(covered, back);
+
   const gone = useCallback((id: number) => {
     guards.current.delete(id);
     setStack((st) => st.filter((e) => e.id !== id));
   }, []);
 
-  const covered = stack.some((e) => !e.closing);
   return (
     <NavContext.Provider value={nav}>
       <View style={{ flex: 1 }} aria-hidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={covered} {...inert(covered)}>
@@ -103,6 +111,47 @@ export function PanelHost({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * In a browser the back button closes a panel instead of leaving the app. While any panel is open
+ * there is one extra step in the history to catch it.
+ */
+function useBrowserBack(covered: boolean, back: () => boolean) {
+  const trap = useRef(false);
+  const skip = useRef(false);
+  const [, again] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const f = () => {
+      if (skip.current) skip.current = false;
+      else if (trap.current) {
+        trap.current = false;
+        back();
+        again((n) => n + 1); // still open, because it asked first or there is another one: catch the next
+      }
+    };
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, [back]);
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    try {
+      if (covered && !trap.current && !skip.current) {
+        window.history.pushState(null, '');
+        trap.current = true;
+      } else if (!covered && trap.current) {
+        const id = setTimeout(() => {
+          trap.current = false;
+          skip.current = true;
+          window.history.back();
+        }, 400);
+        return () => clearTimeout(id);
+      }
+    } catch {
+      // Some frames do not allow it. The app's own back buttons still work.
+    }
+  });
+}
+
 const BackContext = createContext<() => boolean>(() => false);
 /** Close the way a back button does: asks first when there are changes. */
 export const useBack = () => useContext(BackContext);
@@ -114,6 +163,9 @@ function Panel({ entry, top, onGone, onShade }: { entry: Entry; top: boolean; on
   const c = useTheme();
   const { calm, t } = useEnv();
   const { width, height, wide } = useLayout();
+  const born = useRef(Date.now());
+  const box = useRef<ComponentRef<typeof View>>(null);
+  useFocus(box, entry.closing);
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(v, {
@@ -142,9 +194,10 @@ function Panel({ entry, top, onGone, onShade }: { entry: Entry; top: boolean; on
   return (
     <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents={entry.closing ? 'none' : 'auto'} {...inert(!top || entry.closing)}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.shade, opacity: v }]}>
-        <View style={{ flex: 1 }} onStartShouldSetResponder={() => true} onResponderRelease={onShade} accessibilityLabel={t.common.close} aria-hidden />
+        <View style={{ flex: 1 }} onStartShouldSetResponder={() => true} onResponderRelease={() => Date.now() - born.current > 350 && onShade()} accessibilityLabel={t.common.close} aria-hidden />
       </Animated.View>
       <Animated.View
+        ref={box}
         role="dialog"
         aria-modal
         accessibilityViewIsModal
@@ -152,14 +205,36 @@ function Panel({ entry, top, onGone, onShade }: { entry: Entry; top: boolean; on
           { width: w, maxHeight: maxH, backgroundColor: c.ground, overflow: 'hidden' },
           card ? { borderRadius: RADIUS.l } : { height },
           card && !entry.small && { height: Math.min(maxH, 860) },
+          web({ outlineStyle: 'none' }),
           move,
         ]}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={entry.small ? { flexShrink: 1 } : { flex: 1 }}>
+        <KeyboardAvoidingView behavior="padding" enabled={NATIVE} style={entry.small ? { flexShrink: 1 } : { flex: 1 }}>
           {entry.node}
         </KeyboardAvoidingView>
       </Animated.View>
     </View>
   );
+}
+
+/** In a browser: focus moves into a panel, the panel is named after its title, and focus returns when it closes. */
+function useFocus(ref: RefObject<ComponentRef<typeof View> | null>, closing: boolean) {
+  useEffect(() => {
+    if (Platform.OS !== 'web' || closing) return;
+    const el = ref.current as unknown as HTMLElement | null;
+    if (!el) return;
+    const before = document.activeElement as HTMLElement | null;
+    el.tabIndex = -1;
+    const title = el.querySelector('[role="heading"], h1, h2')?.textContent;
+    if (title) el.setAttribute('aria-label', title);
+    if (!el.contains(before)) el.focus({ preventScroll: true });
+    return () => {
+      // The screen underneath is free again only after the next paint.
+      setTimeout(() => {
+        const now = document.activeElement;
+        if (before?.isConnected && (!now || now === document.body || el.contains(now))) before.focus({ preventScroll: true });
+      }, 60);
+    };
+  }, [ref, closing]);
 }
 
 /** The usual inside of a panel: a title with a way back, a scrolling body, and actions that stay in reach. */
@@ -223,9 +298,9 @@ function Toast({ text, onDone }: { text: string; onDone: () => void }) {
     return () => a.stop();
   }, [calm, text, v]);
   return (
-    <View pointerEvents="none" style={[st.toastWrap, { bottom: inset.bottom + 88 }]}>
+    <View pointerEvents="none" style={[st.toastWrap, { top: inset.top + 10 }]}>
       <Animated.View role="status" accessibilityLiveRegion="polite" aria-live="polite"
-        style={[st.toast, { backgroundColor: c.ink, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }, web({ boxShadow: '0 6px 24px rgba(0,0,0,.25)' })]}>
+        style={[st.toast, { backgroundColor: c.ink, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }, web({ boxShadow: '0 6px 24px rgba(0,0,0,.25)' })]}>
         <T kind="strong" color={c.ground} center>{text}</T>
       </Animated.View>
     </View>

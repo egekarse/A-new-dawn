@@ -116,6 +116,27 @@ tap('tab-book')
 find('Kitchen gap')
 print('ok    kept after a restart')
 
+# The keyboard must not cover the field being typed in, and back closes one thing at a time.
+tap('add-place')
+time.sleep(1)
+shot('08-add-place')
+tap('Opening height, cm')
+adb('shell', 'input', 'text', '203')
+time.sleep(1)
+shot('08-keyboard')
+adb('shell', 'input', 'keyevent', 'BACK')
+adb('shell', 'input', 'keyevent', 'BACK')
+time.sleep(1)
+tap("Don't save")
+adb('shell', 'input', 'keyevent', 'BACK')
+time.sleep(1)
+find('hop-field')
+print('ok    back closes one thing at a time')
+tap('Screen')
+time.sleep(1)
+shot('08-ruler')
+tap('tab-book')
+
 # A foldable opened while the app is running, then closed again.
 size = re.findall(r'Physical size: (\d+x\d+)', adb('shell', 'wm', 'size'))[0]
 for name, wh in (('unfolded', '1768x2208'), ('unfolded-sideways', '2208x1768'), ('outer', '1080x2520')):

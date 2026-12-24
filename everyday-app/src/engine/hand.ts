@@ -18,7 +18,7 @@ export type Unit = {
   /** Spread of one placement, as a share of mm. */
   wander: number;
   /** Where the starting length came from. */
-  from: 'height' | 'tries' | 'typed';
+  from: 'height' | 'average' | 'tries' | 'typed';
   tries: number[];
   checks: Check[];
   /** The starting values, before any tape checks. */
@@ -57,8 +57,8 @@ function start(key: UnitKey, mm: number, se: number, from: Unit['from'], tries: 
   return { mm, se, wander, from, tries, checks: [], base: { mm, se, wander } };
 }
 
-export function handFromHeight(heightMm: number): Hand {
-  const make = (k: UnitKey) => start(k, heightMm * FROM_HEIGHT[k].share, FROM_HEIGHT[k].se, 'height');
+export function handFromHeight(heightMm: number, from: 'height' | 'average' = 'height'): Hand {
+  const make = (k: UnitKey) => start(k, heightMm * FROM_HEIGHT[k].share, FROM_HEIGHT[k].se, from);
   return { span: make('span'), thumb: make('thumb'), pace: make('pace') };
 }
 

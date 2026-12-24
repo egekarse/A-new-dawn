@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { checkStep, isComplete, nearestFix, stripped } from '../engine/check';
+import { checkStep, isComplete, nearestFix, statusOf, stripped, tightFor } from '../engine/check';
 import type { Field, Measure, PartResult, Place } from '../engine/types';
 import { update, useStore } from '../store';
 import { MoveArt } from '../draw/MoveArt';
@@ -24,7 +24,16 @@ export function StepPage({ placeId }: { placeId: string }) {
   const item = useStore((s) => s.draft);
   const [picked, setPicked] = useState<number | null>(null);
   const [replay, setReplay] = useState(0);
-  if (!place || !isComplete(place)) return <Page title={place?.name ?? ''}>{null}</Page>;
+  useEffect(() => {
+    if (!place) nav.close(); // it was deleted from its own editor
+  }, [place, nav]);
+  if (!place || !isComplete(place))
+    return (
+      <Page title={place?.name ?? ''}>
+        {place && <T>{t.fit.missing}</T>}
+        {place && <Button title={t.detail.editPlace} icon="pencil" onPress={() => nav.open(<PlacePage place={place} />)} />}
+      </Page>
+    );
 
   const r = checkStep(item, place);
   const k = picked !== null && picked < r.parts.length ? picked : r.deciding;
@@ -60,7 +69,7 @@ export function StepPage({ placeId }: { placeId: string }) {
         </View>
       </View>
       <Appear k={`${k}${part.pose.move}`} style={{ gap: 16 }}>
-        <Banner part={part} text={how} tight={r.status === 'snug'} />
+        <Banner part={part} text={how} tight={tightFor(place)} />
         <SpareBar part={part} />
       </Appear>
       {blur && (
@@ -72,6 +81,7 @@ export function StepPage({ placeId }: { placeId: string }) {
       {fix && <T>{t.detail.fix[fix.side](f.len(fix.max))}</T>}
       {light && <T>{checkStep(light, place).margin >= 0 ? t.detail.strippedOk : t.detail.strippedNo}</T>}
       {r.margin >= 0 && r.status !== 'unsure' && <T kind="small" color={c.soft}>{t.detail.allow}</T>}
+      {place.kind === 'spot' && !!place.air && <T kind="small" color={c.soft}>{t.detail.air(f.len(place.air))}</T>}
       {place.kind === 'stairs' && <T kind="small" color={c.soft}>{t.detail.stairsNote}</T>}
     </Page>
   );
@@ -79,16 +89,17 @@ export function StepPage({ placeId }: { placeId: string }) {
 }
 
 /** What to do here, in one line. */
-function Banner({ part, text, tight }: { part: PartResult; text: string; tight: boolean }) {
-  const status = part.high < 0 ? 'no' : part.low < 0 ? 'unsure' : tight ? 'snug' : 'fits';
+function Banner({ part, text, tight }: { part: PartResult; text: string; tight: number }) {
+  const status = statusOf(part.margin, part.low, part.high, tight);
   const look = useStatusLook(status);
   const env = useEnv();
   return (
     <View style={{ backgroundColor: look.bg, borderRadius: RADIUS.m, padding: 16, flexDirection: 'row', gap: 12 }}>
       <Icon name={STATUS_ICON[status]} size={26} color={look.fg} />
       <View style={{ flex: 1, gap: 2 }}>
-        <T kind="strong">{text}</T>
+        <T kind="strong">{status === 'unsure' ? env.t.fit.status.unsure : text}</T>
         <T kind="small" color={look.fg}>{spareText(env, { ...part, status })}</T>
+        {status === 'unsure' && <T kind="small" style={{ marginTop: 4 }}>{env.t.detail.bestTry(text)}</T>}
       </View>
     </View>
   );

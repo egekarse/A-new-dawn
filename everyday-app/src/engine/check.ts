@@ -55,6 +55,9 @@ export function isComplete(p: Place): boolean {
   return PLACE_FIELDS[p.kind].every((f) => (p.kind === 'stairs' && f === 'l') || (p.m[f as Field]?.mm ?? 0) > 0);
 }
 
+/** How much room counts as comfortable here. A shelf needs less than a doorway. */
+export const tightFor = (p: Place) => (p.kind === 'spot' || p.kind === 'bag' ? 5 : TIGHT);
+
 const marginOf = (fits: PartFit[]) => Math.min(...fits.map((f) => f.margin));
 
 export function statusOf(margin: number, low: number, high: number, tight: number): Status {
@@ -135,12 +138,11 @@ export function checkStep(item: Item, place: Place): StepResult {
   const deciding = parts.reduce((b, p, k) => (p.margin < parts[b]!.margin ? k : b), 0);
   const low = Math.min(...parts.map((p) => p.low));
   const high = Math.min(...parts.map((p) => p.high));
-  const tight = place.kind === 'spot' || place.kind === 'bag' ? 5 : TIGHT;
   const sum = blur.reduce((a, b) => a + b.v, 0);
   const top = blur.sort((a, b) => b.v - a.v)[0];
   return {
     placeId: place.id,
-    status: statusOf(total, low, high, tight),
+    status: statusOf(total, low, high, tightFor(place)),
     margin: total,
     low,
     high,

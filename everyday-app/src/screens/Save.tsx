@@ -6,7 +6,7 @@ import { newId } from '../store/model';
 import { update, useStore } from '../store';
 import { buzz, useEnv } from '../ui/env';
 import { Appear, Button, Icon, T, TextField } from '../ui/kit';
-import { Page, useNav } from '../ui/panels';
+import { Page, useGuard, useNav } from '../ui/panels';
 import { useTheme } from '../ui/theme';
 import { PLACE_ICON, ITEM_ICON, Row } from './parts';
 import { PlacePage } from './PlaceEditor';
@@ -15,13 +15,17 @@ import { ThingPage } from './ThingEditor';
 type Step = { at: 'what' } | { at: 'place' } | { at: 'thing' } | { at: 'note' } | { at: 'kind' } | { at: 'side'; place?: Place; kind?: PlaceKind; item?: Item | 'new' };
 
 /** After measuring: say what it was. */
-export function SavePage({ measure, onSaved }: { measure: Measure; onSaved: () => void }) {
+export function SavePage({ measure, onSaved, assign }: { measure: Measure; onSaved: () => void; assign?: boolean }) {
   const c = useTheme();
   const { t, f } = useEnv();
   const nav = useNav();
   const places = useStore((s) => s.places);
   const items = useStore((s) => s.items);
-  const [step, setStep] = useState<Step>({ at: 'what' });
+  const [path, setPath] = useState<Step[]>([{ at: 'what' }]);
+  const step = path[path.length - 1]!;
+  const setStep = (s: Step) => setPath([...path, s]);
+  // Back goes one question back, not out.
+  useGuard(path.length > 1, () => setPath(path.slice(0, -1)));
   const [name, setName] = useState('');
 
   const done = (then?: () => void) => {
@@ -39,17 +43,15 @@ export function SavePage({ measure, onSaved }: { measure: Measure; onSaved: () =
       done();
     } else if (step.kind) {
       const kind = step.kind;
-      onSaved();
       nav.close();
-      nav.open(<PlacePage seed={{ kind, m: { [field]: measure } }} />);
+      nav.open(<PlacePage seed={{ kind, m: { [field]: measure } }} onSaved={onSaved} />);
     }
   };
   const toItem = (side: 'w' | 'd' | 'h') => {
     if (step.at !== 'side' || !step.item) return;
     if (step.item === 'new') {
-      onSaved();
       nav.close();
-      nav.open(<ThingPage seed={{ [side]: measure }} />);
+      nav.open(<ThingPage seed={{ [side]: measure }} onSaved={onSaved} />);
     } else {
       const id = step.item.id;
       update((s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, [side]: measure } : i)) }));
@@ -70,7 +72,7 @@ export function SavePage({ measure, onSaved }: { measure: Measure; onSaved: () =
           <>
             <Row icon="door-open" title={t.save.place} sub={t.save.placeBody} onPress={() => setStep({ at: places.length ? 'place' : 'kind' })} />
             <Row icon="sofa" title={t.save.thing} sub={t.save.thingBody} onPress={() => setStep(items.length ? { at: 'thing' } : { at: 'side', item: 'new' })} />
-            <Row icon="bookmark" title={t.save.note} sub={t.save.noteBody} onPress={() => setStep({ at: 'note' })} />
+            {!assign && <Row icon="bookmark" title={t.save.note} sub={t.save.noteBody} onPress={() => setStep({ at: 'note' })} />}
           </>
         )}
         {step.at === 'place' && (

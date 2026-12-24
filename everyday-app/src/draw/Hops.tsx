@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import Svg, { Defs, G, Line, Path, Pattern, Rect } from 'react-native-svg';
 import { useProgress } from '../ui/kit';
 import { useEnv } from '../ui/env';
@@ -43,6 +44,8 @@ const TALL: Record<HopKind, number> = { span: 0.5, pace: 0.62, thumb: 1.5, paper
 export function Hops({ kind, count, err, width, height }: { kind: HopKind; count: number; err: number; width: number; height: number }) {
   const c = useTheme();
   const { calm } = useEnv();
+  // Two of these can be on the page at once, and a pattern is found by its name.
+  const hatch = `unsure${useId().replace(/\W/g, '')}`;
   const [p] = useProgress(200, `${kind}${count}`, calm);
   const shown = Math.max(count + err, kind === 'thumb' ? 8 : 4.5);
   const bar = 22;
@@ -58,7 +61,7 @@ export function Hops({ kind, count, err, width, height }: { kind: HopKind; count
   return (
     <Svg width={width} height={height} aria-hidden>
       <Defs>
-        <Pattern id="unsure" width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+        <Pattern id={hatch} width={8} height={8} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <Rect width={4} height={8} fill={c.onTape} opacity={0.75} />
         </Pattern>
       </Defs>
@@ -69,7 +72,7 @@ export function Hops({ kind, count, err, width, height }: { kind: HopKind; count
       {count > 0 && (
         <G>
           <Rect x={0} y={y + 6} width={from} height={bar} rx={3} fill={c.onTape} />
-          <Rect x={from} y={y + 6} width={Math.max(0, to - from)} height={bar} rx={3} fill="url(#unsure)" />
+          <Rect x={from} y={y + 6} width={Math.max(0, to - from)} height={bar} rx={3} fill={`url(#${hatch})`} />
           <Line x1={end} x2={end} y1={y + 2} y2={y + bar + 10} stroke={c.onTape} strokeWidth={3} strokeLinecap="round" />
         </G>
       )}
