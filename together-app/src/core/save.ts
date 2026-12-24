@@ -10,6 +10,8 @@ export type Settings = {
   together: boolean;
   sound: boolean;
   haptics: boolean;
+  /** Hold an edge to tilt the picture instead of leaning. */
+  tilt: boolean;
   tight: Tightness;
 };
 export type SaveData = {
@@ -28,7 +30,7 @@ export const STRETCH = [2.6, 3.6, 4.8] as const;
 export const EMPTY: SaveData = {
   v: 1,
   learned: false,
-  settings: { lang: null, theme: 'system', lean: 1, together: true, sound: true, haptics: true, tight: 0 },
+  settings: { lang: null, theme: 'system', lean: 1, together: true, sound: true, haptics: true, tilt: false, tight: 0 },
   bands: [], words: {}, met: [], best: {}, daily: {},
 };
 
@@ -58,6 +60,7 @@ export function readSave(text: string | null): SaveData {
         together: s.together !== false,
         sound: s.sound !== false,
         haptics: s.haptics !== false,
+        tilt: s.tilt === true,
       },
       bands: Array.isArray(x.bands) ? x.bands.filter(goodBand) : [],
       words: obj(x.words) ? Object.fromEntries(Object.entries(x.words).filter((e): e is [string, string] => typeof e[1] === 'string')) : {},

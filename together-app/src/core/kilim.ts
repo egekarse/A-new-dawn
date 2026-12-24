@@ -24,7 +24,7 @@ const SCHEMES: Record<RunMode, [Yarn, Yarn, Yarn, Yarn][]> = {
   match: [['m', 'w', 's', 'k'], ['m', 's', 'w', 'i'], ['m', 'w', 'k', 's']],
   count: [['i', 'w', 's', 'k'], ['i', 's', 'w', 'm']],
   thread: [['w', 'm', 'i', 'k'], ['w', 'i', 'm', 's']],
-  race: [['k', 'm', 'i', 'w'], ['k', 's', 'w', 'm']],
+  race: [['k', 'm', 'w', 's'], ['i', 'm', 'w', 'k'], ['k', 's', 'w', 'm']],
   daily: [['s', 'm', 'k', 'i'], ['s', 'k', 'm', 'w'], ['g', 'w', 's', 'k']],
 };
 

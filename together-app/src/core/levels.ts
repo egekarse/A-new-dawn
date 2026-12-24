@@ -17,7 +17,12 @@ export type Round = MatchRound | CountRound | ThreadRound | RaceRound;
 export type Run = { mode: RunMode; tight: Tightness; seed: number; rounds: Round[] };
 
 /** Share of the tile the repeats cover: a tighter weave is harder to read. */
-export const COVER: Record<Tightness, number> = { 0: 0.45, 1: 0.75, 2: 1 };
+const COVER: Record<Tightness, number> = { 0: 0.45, 1: 0.75, 2: 0.6 };
+/** Numbers are heavy, so in one colour they need more room than motifs do. */
+export const coverFor = (kind: Mode, t: Tightness) => (kind === 'count' && t === 2 ? 0.25 : COVER[t]);
+
+/** In the tight weave both pictures share one colour, so only the angle tells them apart. */
+export const ONE_YARN: Record<Tightness, boolean> = { 0: false, 1: false, 2: true };
 
 export const MATCH_TILES: Record<Tightness, number[]> = {
   0: [2, 4, 4, 4, 6, 6],
@@ -39,10 +44,10 @@ function motifSet(r: Rng, n: number, tight: Tightness): string[] {
   if (tight === 0) pool = shuffle(r, [...TRADITIONAL_IDS, 'n1', 'n2', 'n8', 'n10', 'n12', 'n13']);
   else if (tight === 1) pool = shuffle(r, MOTIF_IDS);
   else {
-    // The tightest weave mixes in motifs nobody has a word for, and quarter turns of the same motif.
+    // The tight weave mixes in motifs nobody has a word for, and quarter turns of the same motif.
     const turned = shuffle(r, MOTIF_IDS.filter(turnable)).slice(0, 3).flatMap((id) => [id, `${id}~`]);
-    const made = Array.from({ length: 30 }, () => `x${1 + int(r, 9999)}`);
-    pool = [...turned.slice(0, 4), ...shuffle(r, [...made, ...shuffle(r, NAMELESS_IDS).slice(0, 6)])];
+    const made = Array.from({ length: 12 }, () => `x${1 + int(r, 9999)}`);
+    pool = [...turned.slice(0, 4), ...shuffle(r, [...made, ...shuffle(r, NAMELESS_IDS).slice(0, 10)])];
   }
   const out: string[] = [];
   const least = tight === 2 ? 18 : 22;
@@ -71,11 +76,14 @@ export function makeMatch(r: Rng, n: number, tight: Tightness): MatchRound {
   return { kind: 'match', answer, tiles: red.map((id, i) => ({ red: id, blue: blue[i] })) };
 }
 
+/** Motifs that could pass for a 2 or a 5 at a low angle stay out of Count. */
+const NOT_A_NUMBER = MOTIF_IDS.filter((id) => !['n4', 'n11', 'suyolu', 'n5', 'bukagi', 'n14'].includes(id));
+
 /** Each number shows to one side only. The other side sees a plain motif there. */
 export function makeCount(r: Rng, n: number, tight: Tightness): CountRound {
   const numbers = Math.min(n, 9);
   const at = shuffle(r, Array.from({ length: n }, (_, i) => i));
-  const fillers = motifSet(r, 4, tight === 0 ? 0 : 1);
+  const fillers = shuffle(r, NOT_A_NUMBER).slice(0, tight === 0 ? 3 : 5);
   const tiles: Tile[] = Array.from({ length: n }, () => ({ red: pick(r, fillers), blue: pick(r, fillers) }));
   // Share the numbers out evenly, never more than two in a row to the same side.
   let sides: ('red' | 'blue')[];
@@ -100,7 +108,7 @@ export const neighbours = (i: number, cols: number, rows: number) => {
 
 const closed = (t: Tile) => t.red === 'knot' || t.blue === 'knot';
 /** Motifs that nobody could take for a knot, to fill the open tiles. */
-export const PLAIN = MOTIF_IDS.filter((id) => difference(bitmap(id), KNOT) >= 34);
+export const PLAIN = MOTIF_IDS.filter((id) => !['n1', 'n4', 'n6', 'bereket'].includes(id) && difference(bitmap(id), KNOT) >= 34);
 
 /** Shortest way through using only tiles that `open` accepts, or null. */
 export function route(tiles: Tile[], cols: number, rows: number, from: number, to: number, open: (t: Tile) => boolean) {
@@ -156,6 +164,15 @@ export function makeThread(r: Rng, cols: number, rows: number): ThreadRound {
     if (cols * rows > 6 && !fooled) continue;
     return { kind: 'thread', tiles, cols, rows, path: both };
   }
+}
+
+/** The same round lying on its side, for wide screens. The corners at each end stay where they are. */
+export function turnThread(t: ThreadRound): ThreadRound {
+  const { cols, rows } = t;
+  const move = (i: number) => (cols - 1 - (i % cols)) * rows + (rows - 1 - Math.floor(i / cols));
+  const tiles: Tile[] = [];
+  t.tiles.forEach((tile, i) => { tiles[move(i)] = tile; });
+  return { kind: 'thread', tiles, cols: rows, rows: cols, path: t.path.map(move) };
 }
 
 /** Red and blue each hunt a different motif that only they can see. */

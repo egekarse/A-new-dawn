@@ -6,20 +6,22 @@ import { bitmap } from '../core/motifs';
 import { WeaveOptions, weaveTile } from '../core/weave';
 import { BOARD, SPEED } from './theme';
 
-export const TileArtView = memo(function TileArtView({ tile, w, h, stretch, cover, pad = 5 }: { tile: Tile | { red: string | null; blue: string | null }; w: number; h: number; pad?: number } & WeaveOptions) {
+export type Weave = WeaveOptions & { oneYarn?: boolean };
+
+export const TileArtView = memo(function TileArtView({ tile, w, h, stretch, cover, oneYarn, pad = 5 }: { tile: Tile | { red: string | null; blue: string | null }; w: number; h: number; pad?: number } & Weave) {
   const art = useMemo(() => weaveTile(tile.red ? bitmap(tile.red) : null, tile.blue ? bitmap(tile.blue) : null, w, h, { stretch, cover }, pad), [tile.red, tile.blue, w, h, stretch, cover, pad]);
   return (
     <Svg width={w} height={h}>
-      <Path d={art.red} fill={BOARD.red} />
-      <Path d={art.blue} fill={BOARD.blue} />
-      <Path d={art.both} fill={BOARD.both} />
+      <Path d={art.red} fill={oneYarn ? BOARD.both : BOARD.red} />
+      <Path d={art.blue} fill={oneYarn ? BOARD.both : BOARD.blue} />
+      <Path d={art.both} fill={oneYarn ? BOARD.cross : BOARD.both} />
     </Svg>
   );
 });
 
 export type Mark = 'none' | 'touch' | 'good' | 'bad' | 'done';
 
-const TileView = memo(function TileView({ tile, w, h, weave, mark, delay, reduced }: { tile: Tile; w: number; h: number; weave: WeaveOptions; mark: Mark; delay: number; reduced: boolean }) {
+const TileView = memo(function TileView({ tile, w, h, weave, mark, delay, reduced }: { tile: Tile; w: number; h: number; weave: Weave; mark: Mark; delay: number; reduced: boolean }) {
   const inn = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   const shake = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -96,7 +98,7 @@ export const tileCentre = (g: Grid, i: number) => {
 };
 
 export function Board({ tiles, grid, weave, marks, reduced, onFingers, trail, children }: {
-  tiles: Tile[]; grid: Grid; weave: WeaveOptions; marks: Record<number, Mark>; reduced: boolean; trail?: number[]; children?: React.ReactNode;
+  tiles: Tile[]; grid: Grid; weave: Weave; marks: Record<number, Mark>; reduced: boolean; trail?: number[]; children?: React.ReactNode;
 } & Handlers) {
   const fingers = useFingers({ onFingers });
   const s = tileSize(grid);

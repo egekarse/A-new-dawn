@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIGITS, KNOT, MOTIFS, MOTIF_IDS, N, OPEN, bitmap, difference, fill } from '../src/core/motifs';
-import { PLAIN, Tightness, dailyRun, dayNumber, makeCount, makeMatch, makeRace, makeRun, makeThread, neighbours, route } from '../src/core/levels';
+import { turnThread, PLAIN, Tightness, dailyRun, dayNumber, makeCount, makeMatch, makeRace, makeRun, makeThread, neighbours, route } from '../src/core/levels';
 import { makeRng } from '../src/core/rng';
 import { gridFor, layoutSide, overlap, sideRects } from '../src/core/weave';
 
@@ -70,6 +70,14 @@ describe('thread', () => {
 });
 
 it('fills open tiles with motifs unlike a knot', () => { expect(PLAIN.length).toBeGreaterThanOrEqual(12); });
+
+it('lies on its side without changing', () => {
+  const a = makeThread(makeRng(3), 3, 5);
+  const b = turnThread(a);
+  expect([b.cols, b.rows, b.path[0], b.path.at(-1)]).toEqual([5, 3, 10, 4]);
+  b.path.forEach((p, i) => { if (i) expect(neighbours(b.path[i - 1], 5, 3)).toContain(p); expect(b.tiles[p]).toBe(a.tiles[a.path[i]]); });
+  expect(turnThread(b)).toEqual(a);
+});
 
 describe('race', () => {
   it('hides two different targets, each once', () => {

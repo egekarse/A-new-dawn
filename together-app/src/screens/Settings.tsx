@@ -39,6 +39,7 @@ export function SettingsScreen({ onBack, onHow, onPrivacy }: { onBack: () => voi
         </View>
         <View>
           <Toggle label={s.set.together} note={s.set.togetherNote} value={v.together} onChange={(x) => set({ together: x })} />
+          <Toggle label={s.set.tilt} note={s.set.tiltNote} value={v.tilt} onChange={(x) => set({ tilt: x })} />
           <Toggle label={s.set.sound} value={v.sound} onChange={(x) => set({ sound: x })} />
           <Toggle label={s.set.haptics} value={v.haptics} onChange={(x) => set({ haptics: x })} />
         </View>
