@@ -38,6 +38,7 @@ export function SettingsScreen({ onBack, onHow, onPrivacy }: { onBack: () => voi
           <Segments label={s.set.lean} value={v.lean} onChange={(x) => set({ lean: x as 0 | 1 | 2 })} options={s.lean.map((label, i) => ({ value: i, label }))} />
         </View>
         <View>
+          <Toggle label={s.set.strong} note={s.set.strongNote} value={v.strong} onChange={(x) => set({ strong: x })} />
           <Toggle label={s.set.together} note={s.set.togetherNote} value={v.together} onChange={(x) => set({ together: x })} />
           <Toggle label={s.set.tilt} note={s.set.tiltNote} value={v.tilt} onChange={(x) => set({ tilt: x })} />
           <Toggle label={s.set.sound} value={v.sound} onChange={(x) => set({ sound: x })} />

@@ -145,6 +145,23 @@ const cases: Record<string, () => Promise<void>> = {
     await g.shot('learn1'); await g.p.waitForTimeout(1700); await g.shot('learn1-red'); await g.p.waitForTimeout(3700); await g.shot('learn1-blue');
     await g.p.click('text=Next'); await g.p.waitForTimeout(400); await g.shot('learn2');
     await g.p.click('text=Next'); await g.p.waitForTimeout(400); await g.shot('learn3');
+    await g.p.click('text=Next'); await g.p.waitForTimeout(400); await g.shot('learn4');
+    // Try the numbers until both are right. A wrong one makes the colours stronger and brings new numbers.
+    const strong = () => g.p.evaluate(() => JSON.parse(localStorage.getItem('ikilim.save') ?? '{}').settings?.strong === true);
+    let tries = 0;
+    // Math.random is fixed here, so the numbers come back the same and a wrong one stays wrong.
+    const wrong = new Set<string>();
+    for (let k = 0; k < 60; k++) {
+      const left = (await g.p.$$eval('[data-testid^=read-]', (b: HTMLElement[]) => b.filter((x) => x.getAttribute('aria-disabled') !== 'true' && !(x as HTMLButtonElement).disabled).map((x) => x.dataset.testid!))) as string[];
+      if (!left.length) break;
+      const pick = left.find((x) => !wrong.has(x))!;
+      await g.p.click(`[data-testid=${pick}]`); tries++; await g.p.waitForTimeout(60);
+      if (!(await g.p.$eval(`[data-testid=${pick}]`, (b: HTMLElement) => b.hasAttribute('disabled') || b.getAttribute('aria-disabled') === 'true').catch(() => false))) wrong.add(pick);
+      if (tries === 1) { await g.p.waitForTimeout(300); await g.shot('learn4-first'); }
+    }
+    await g.p.waitForTimeout(300); await g.shot('learn4-done');
+    check(await g.p.isVisible('text=You are ready'), `first: both can read after ${tries} tries`);
+    check(tries === 2 || (await strong()), 'first: a wrong number turns on the strong colours');
     await g.p.click('text=Play a first game');
     await play(g, makeRun('match', 0, SEED), 'first', { shots: true, slip: true });
     await g.p.fill('[data-testid=word]', 'şaşkın İğne'); await g.p.waitForTimeout(200); await g.shot('naming'); await g.p.click('text=Save'); await g.p.waitForTimeout(300); await g.shot('named');
@@ -177,6 +194,14 @@ const cases: Record<string, () => Promise<void>> = {
       await g.p.waitForTimeout(1300);
     }
     check(await g.p.waitForSelector('[data-testid=figure]', { timeout: 3000 }).catch(() => null), 'resting: a thumb on the edge does not block the board'); await g.ctx.close();
+  },
+  /** The board closes by itself, and a tap opens it without choosing a tile. */
+  async looks() {
+    const g = await open('looks', { tight: 1, lang: 'tr' }); await g.p.click('[data-testid=mode-match]'); await g.p.waitForTimeout(300); await g.shot('ready');
+    await sit(g.p, 'red'); await sit(g.p, 'blue'); await g.p.waitForSelector('[data-testid=board]'); await g.p.waitForTimeout(5000); await g.shot('half');
+    await g.p.waitForSelector('[data-testid=reopen]', { timeout: 7000 }); check(!(await g.p.$('[data-testid=board]')), 'looks: the board closes'); await g.p.waitForTimeout(300); await g.shot('closed');
+    await g.p.touchscreen.tap(120, 200); await g.p.waitForSelector('[data-testid=board]'); await g.p.waitForTimeout(300);
+    check(!(await g.p.textContent('body')).includes('Aynı değil'), 'looks: opening does not choose a tile'); await g.ctx.close();
   },
   async note() {
     const g = await open('note', { lang: 'tr' }); await g.p.click('[data-testid=open-note]'); await g.p.waitForTimeout(400); await g.shot('empty');

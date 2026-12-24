@@ -71,6 +71,15 @@ export const DIGITS: Record<number, Bitmap> = {
   9: ['.######..', '########.', '##....##.', '##....##.', '########.', '.#######.', '......##.', '.######..', '.#####...'],
 };
 
+/** Slim figures, so that two fit side by side in one picture. */
+const SLIM = [
+  '.##.#..##..##..##..##..##..##..#.##.', '..#..##...#...#...#...#...#...#..###', '.##.#..#...#...#..#..#..#...#...####',
+  '###....#...#...#.##....#...#...####.', '#..##..##..##..#####...#...#...#...#', '#####...#...#...###....#...#...####.',
+  '.##.#...#...#...###.#..##..##..#.##.', '####...#...#..#...#..#...#...#...#..', '.##.#..##..##..#.##.#..##..##..#.##.',
+  '.##.#..##..##..#.###...#...#...#.##.',
+].map((d) => Array.from({ length: N }, (_, r) => d.slice(r * 4, r * 4 + 4)));
+const pair = (n: number): Bitmap => SLIM[Math.floor(n / 10)].map((row, r) => `${row}.${SLIM[n % 10][r]}`);
+
 /** The knot to avoid in Thread, and the ring used to check how low to lean. */
 export const KNOT: Bitmap = m(['##.....##', '###...###', '.###.###.', '..#####..', '...###...']);
 export const OPEN: Bitmap = m(['..#####..', '.#.....#.', '#.......#', '#.......#', '#.......#']);
@@ -78,7 +87,7 @@ export const OPEN: Bitmap = m(['..#####..', '.#.....#.', '#.......#', '#.......#
 const rot = (b: Bitmap): Bitmap =>
   b.map((_, r) => b.map((__, c) => b[N - 1 - c][r]).join(''));
 
-/** Every bitmap by key: a motif id, "id~" for a quarter turn, "d5" for a digit, "x<seed>" for a made-up one. */
+/** Every bitmap by key: a motif id, "id~" for a quarter turn, "d5" or "d47" for a number, "x<seed>" for a made-up one. */
 const cache = new Map<string, Bitmap>();
 export function bitmap(key: string): Bitmap {
   const hit = cache.get(key);
@@ -87,6 +96,7 @@ export function bitmap(key: string): Bitmap {
   if (key === 'knot') b = KNOT;
   else if (key === 'open') b = OPEN;
   else if (/^d\d$/.test(key)) b = DIGITS[Number(key[1])];
+  else if (/^d\d\d$/.test(key)) b = pair(Number(key.slice(1)));
   else if (key.endsWith('~')) b = rot(bitmap(key.slice(0, -1)));
   else if (key.startsWith('x')) b = invent(Number(key.slice(1)));
   else b = MOTIFS[key];

@@ -4,11 +4,12 @@ import Svg, { Path } from 'react-native-svg';
 import { Tile } from '../core/levels';
 import { bitmap } from '../core/motifs';
 import { WeaveOptions, weaveTile } from '../core/weave';
-import { BOARD, SPEED } from './theme';
+import { useBoard, SPEED } from './theme';
 
 export type Weave = WeaveOptions & { oneYarn?: boolean };
 
 export const TileArtView = memo(function TileArtView({ tile, w, h, stretch, cover, oneYarn, pad = 5 }: { tile: Tile | { red: string | null; blue: string | null }; w: number; h: number; pad?: number } & Weave) {
+  const BOARD = useBoard();
   const art = useMemo(() => weaveTile(tile.red ? bitmap(tile.red) : null, tile.blue ? bitmap(tile.blue) : null, w, h, { stretch, cover }, pad), [tile.red, tile.blue, w, h, stretch, cover, pad]);
   return (
     <Svg width={w} height={h}>
@@ -22,6 +23,7 @@ export const TileArtView = memo(function TileArtView({ tile, w, h, stretch, cove
 export type Mark = 'none' | 'touch' | 'good' | 'bad' | 'done';
 
 const TileView = memo(function TileView({ tile, w, h, weave, mark, delay, reduced }: { tile: Tile; w: number; h: number; weave: Weave; mark: Mark; delay: number; reduced: boolean }) {
+  const BOARD = useBoard();
   const inn = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   const shake = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -119,6 +121,7 @@ export function Board({ tiles, grid, weave, marks, reduced, onFingers, trail, la
   label: string;
   tiles: Tile[]; grid: Grid; weave: Weave; marks: Record<number, Mark>; reduced: boolean; trail?: number[]; children?: React.ReactNode;
 } & Handlers) {
+  const BOARD = useBoard();
   const fingers = usePointers(onFingers);
   const s = tileSize(grid);
   const line = trail?.length ? trail.map((i, k) => { const p = tileCentre(grid, i); return `${k ? 'L' : 'M'}${p.x} ${p.y}`; }).join('') : '';

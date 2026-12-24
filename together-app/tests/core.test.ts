@@ -43,12 +43,17 @@ describe('count', () => {
     for (const t of T) for (const n of [4, 6, 8, 9, 12]) for (let s = 0; s < 100; s++) {
       const c = makeCount(makeRng(s), n, t);
       expect(c.order.length).toBe(Math.min(9, n));
+      let last = 0;
       c.order.forEach((tile, i) => {
         const x = c.tiles[tile];
-        expect([x.red, x.blue].filter((v) => v === `d${i + 1}`).length).toBe(1);
-        expect([x.red, x.blue].filter((v) => /^d\d$/.test(v)).length).toBe(1);
+        const shown = [x.red, x.blue].filter((v) => /^d\d+$/.test(v));
+        expect(shown.length).toBe(1);
+        const value = Number(shown[0].slice(1));
+        if (t === 0) expect(value).toBe(i + 1);
+        expect(value).toBeGreaterThan(last);
+        last = value;
       });
-      expect(c.tiles.flatMap((x) => [x.red, x.blue]).filter((v) => /^d\d$/.test(v)).length).toBe(c.order.length);
+      expect(c.tiles.flatMap((x) => [x.red, x.blue]).filter((v) => /^d\d+$/.test(v)).length).toBe(c.order.length);
     }
   });
 });
@@ -96,6 +101,21 @@ describe('runs', () => {
     expect(dailyRun('2027-01-01')).toEqual(dailyRun('2027-01-01'));
     expect(dailyRun('2027-01-01')).not.toEqual(dailyRun('2027-01-02'));
   });
+  it('draws every number from 10 to 99 differently', () => {
+    const all = Array.from({ length: 90 }, (_, i) => bitmap(`d${i + 10}`));
+    for (const b of all) { expect(b.length).toBe(N); for (const row of b) expect(row).toMatch(/^[#.]{9}$/); }
+    for (let i = 0; i < 90; i++) for (let j = 0; j < i; j++) expect(difference(all[i], all[j]), `${i + 10} ${j + 10}`).toBeGreaterThanOrEqual(2);
+  });
+  it('gives the daily weave a different shape each weekday, and no answer twice in a day', () => {
+    const shape = (k: string) => JSON.stringify(dailyRun(k).rounds.map((r) => [r.kind, r.tiles.length]));
+    const week = Array.from({ length: 7 }, (_, i) => `2027-01-${String(i + 4).padStart(2, '0')}`);
+    expect(new Set(week.map(shape)).size).toBe(7);
+    expect(shape('2027-01-04')).toBe(shape('2027-01-11'));
+    for (let i = 1; i <= 28; i++) {
+      const answers = dailyRun(`2027-02-${String(i).padStart(2, '0')}`).rounds.flatMap((r) => (r.kind === 'match' ? [r.tiles[r.answer].red] : []));
+      expect(new Set(answers).size).toBe(answers.length);
+    }
+  });
   it('counts days without slipping', () => {
     expect(dayNumber('2026-12-25')).toBe(1);
     expect(dayNumber('2027-12-25')).toBe(366);
@@ -103,7 +123,7 @@ describe('runs', () => {
   });
   it('makes a year of daily weaves quickly', () => {
     const t0 = Date.now();
-    for (let i = 0; i < 365; i++) dailyRun(`day ${i}`);
+    for (let i = 0; i < 365; i++) dailyRun(new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10));
     expect(Date.now() - t0).toBeLessThan(5000);
   });
 });

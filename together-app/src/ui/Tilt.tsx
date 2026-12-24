@@ -3,13 +3,14 @@ import { Animated, Easing, View } from 'react-native';
 import { TileArtView } from './Board';
 import { useStore } from './store';
 import { Txt } from './parts';
-import { BOARD } from './theme';
+import { useBoard } from './theme';
 
 /**
  * Shows the trick without anyone having to lean: one tile, seen from above,
  * then from red's low seat, then from blue's.
  */
 export function Tilt({ size, red = 'n8', blue = 'n13', stretch = 3.6 }: { size: number; red?: string; blue?: string; stretch?: number }) {
+  const BOARD = useBoard();
   const { s, reduced } = useStore();
   const lean = useRef(new Animated.Value(0)).current;
   const [side, setSide] = useState<'red' | 'blue'>('red');

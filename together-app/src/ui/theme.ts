@@ -16,6 +16,11 @@ export const THEMES: Record<Theme['name'], Theme> = {
 /** The board is always dark, so that both colours stay bright when seen from low down. */
 export const BOARD = { bg: '#14100C', tile: '#1C1712', line: '#3A3028', red: '#E8492F', blue: '#4583E0', both: '#FCF3E0', cross: '#D99A33', gold: '#F0B43C', text: '#F4EADA', soft: '#B5A48F' };
 
+/** For glare and for people who find the colours hard to tell apart: brighter, on pure black. */
+export const STRONG: typeof BOARD = { ...BOARD, bg: '#000000', tile: '#000000', line: '#4A4038', red: '#FF6A3D', blue: '#59A8FF', both: '#FFFFFF' };
+export const BoardContext = createContext(BOARD);
+export const useBoard = () => useContext(BoardContext);
+
 export const ThemeContext = createContext<Theme>(THEMES.light);
 export const useTheme = () => useContext(ThemeContext);
 

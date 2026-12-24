@@ -6,7 +6,7 @@ import { Lang, STRINGS, Strings } from '../core/i18n';
 import type { Band } from '../core/kilim';
 import { EMPTY, Finished, SaveData, Settings, damaged, finish, readSave } from '../core/save';
 import { setFeel } from './feel';
-import { THEMES, ThemeContext } from './theme';
+import { BOARD, BoardContext, STRONG, THEMES, ThemeContext } from './theme';
 
 const KEY = 'ikilim.save';
 
@@ -97,7 +97,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   if (!store) return null;
   return (
     <ThemeContext.Provider value={theme}>
-      <Ctx.Provider value={store}>{children}</Ctx.Provider>
+      <BoardContext.Provider value={save?.settings.strong ? STRONG : BOARD}>
+        <Ctx.Provider value={store}>{children}</Ctx.Provider>
+      </BoardContext.Provider>
     </ThemeContext.Provider>
   );
 }

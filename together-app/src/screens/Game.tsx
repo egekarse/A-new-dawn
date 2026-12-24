@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { clock, nameOf } from '../core/i18n';
 import type { Band } from '../core/kilim';
-import { coverFor, ONE_YARN, CountRound, RACE_TO, RaceRound, Round, Run, ThreadRound, dayKey, motifsIn, neighbours, turnThread } from '../core/levels';
+import { coverFor, LOOK_FOR, ONE_YARN, CountRound, RACE_TO, RaceRound, Round, Run, ThreadRound, dayKey, motifsIn, neighbours, turnThread } from '../core/levels';
 import { STRETCH } from '../core/save';
 import { gridFor } from '../core/weave';
 import { Board, Finger, Grid, Mark, OnFingers, TileArtView, tileAt, tileCentre, useScreenTouches } from '../ui/Board';
@@ -14,7 +14,7 @@ import { useBack } from '../ui/back';
 import { feel } from '../ui/feel';
 import { Button, IconButton, Motif, Rise, Txt } from '../ui/parts';
 import { useStore } from '../ui/store';
-import { BOARD, SPEED } from '../ui/theme';
+import { BOARD, SPEED, useBoard } from '../ui/theme';
 
 type Phase = 'ready' | 'beats' | 'play' | 'reveal';
 type Reveal = { kind: 'both'; motif: string } | { kind: 'wrong'; red: string; blue: string } | { kind: 'point'; side: 'red' | 'blue'; motif: string };
@@ -34,6 +34,7 @@ function Facing({ side, width, height, children }: { side: 'red' | 'blue'; width
 }
 
 export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => void; onLeave: () => void }) {
+  const BOARD = useBoard();
   const { s, save, reduced } = useStore();
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
@@ -62,6 +63,19 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   const [score, setScore] = useState<[number, number]>([0, 0]);
   const [snags, setSnags] = useState(0);
   const [shown, setShown] = useState(0);
+  // In Match past Easy the board closes after a few seconds, and anyone may open it again.
+  const lookFor = round.kind === 'match' ? LOOK_FOR[run.tight] * 1000 : 0;
+  const [shut, setShut] = useState(false);
+  const fuse = useRef(new Animated.Value(1)).current;
+  const burning = lookFor > 0 && phase === 'play' && !paused && !shut;
+  useEffect(() => {
+    if (!burning) return;
+    fuse.setValue(1);
+    Animated.timing(fuse, { toValue: 0, duration: lookFor, easing: Easing.linear, useNativeDriver: true }).start();
+    const id = setTimeout(() => { setShut(true); setMarks({}); setNote(''); }, lookFor);
+    return () => { clearTimeout(id); fuse.stopAnimation(); };
+  }, [burning, lookFor, at, fuse]);
+  const reopen = () => { game.lift = true; feel('tap'); setShut(false); };
   const together = save.settings.together;
   // A computer cannot be leaned over, so there the edges tilt the board.
   const tilts = save.settings.tilt || noTouch;
@@ -145,7 +159,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     // Fingers still down from the last answer do not count here.
     game.lift = true;
     game.locked = false;
-    setMarks({}); setTrail([]); setReveal(null); setNote('');
+    setShut(false); setMarks({}); setTrail([]); setReveal(null); setNote('');
     setAt(i);
     if (run.mode === 'daily') { game.seats = { red: false, blue: false }; setSeats({ red: false, blue: false }); setBeat(0); setPhase('ready'); }
     else setPhase('play');
@@ -190,6 +204,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
 
   const onFingers: OnFingers = (now, kind, mouse, changed) => {
     // After a wrong pair, fingers still resting on the tile must not count again.
+    if (shut) return;
     if (kind === 'down') game.lift = false;
     if (phase !== 'play' || paused || game.locked || looking) return;
     const tapped = kind === 'down' ? changed.map((f) => tileAt(grid, f.x, f.y)).filter((i) => i >= 0) : [];
@@ -294,9 +309,10 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     return { ...g, w: area.w, h, gap: 6 };
   }, [round, area.w, area.h, arrows]);
   const kind = round.kind;
-  const weave = useMemo(() => ({ stretch: STRETCH[save.settings.lean], cover: coverFor(kind, run.tight), oneYarn: ONE_YARN[run.tight] }), [save.settings.lean, run.tight, kind]);
+  const weave = useMemo(() => ({ stretch: STRETCH[save.settings.lean], cover: save.settings.strong ? 0 : coverFor(kind, run.tight), oneYarn: ONE_YARN[run.tight] }), [save.settings.lean, save.settings.strong, run.tight, kind]);
 
   const setup = phase === 'ready' || phase === 'beats';
+  const extra = [ONE_YARN[run.tight] && s.oneYarn, lookFor > 0 && s.looks(lookFor / 1000)].filter(Boolean).join(' ');
   const leaves = paused || (setup && at === 0);
   useBack(() => { if (leaves) onLeave(); else setPaused(true); });
   useEffect(() => { if (paused && kind === 'match') { setMarks({}); setNote(''); } }, [paused, kind]);
@@ -316,6 +332,10 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
         const side = edgeAt(f);
         if (side) sit(side);
       }
+      return;
+    }
+    if (shut && phase === 'play' && !paused) {
+      if (kind === 'down' && changed.some((f) => f.y > top)) reopen();
       return;
     }
     const onBoard = (f: Finger) => ({ ...f, x: f.x - left, y: f.y - top - arrows });
@@ -402,7 +422,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
                   <Rise style={{ alignItems: 'center', gap: small ? 4 : 10, width: Math.min(400, (side === 'red' ? bw : bh) - 16) }}>
                     <Txt maxFontSizeMultiplier={small ? 1 : 1.2} kind={small ? 'head' : 'title'} color={BOARD.text} accessibilityRole="header" style={{ textAlign: 'center' }}>{s.modes[kind].name}</Txt>
                     <Txt maxFontSizeMultiplier={small ? 1 : 1.2} kind={small ? 'small' : 'body'} color={BOARD.text} style={{ textAlign: 'center' }}>{rule}</Txt>
-                    {ONE_YARN[run.tight] && <Txt maxFontSizeMultiplier={small ? 1 : 1.2} kind={small ? 'small' : 'body'} color={BOARD.gold} style={{ textAlign: 'center' }}>{s.oneYarn}</Txt>}
+                    {!!extra && <Txt maxFontSizeMultiplier={small ? 1 : 1.2} kind={small ? 'small' : 'body'} color={BOARD.gold} style={{ textAlign: 'center' }}>{extra}</Txt>}
                   </Rise>
                 </Facing>
               );
@@ -420,7 +440,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
           { rotateX: lean.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${(Math.acos(1 / weave.stretch) * 180) / Math.PI}deg`] }) },
           ...(looking === 'blue' ? [{ rotateZ: '90deg' }] : []),
         ] }]}>
-          {!paused && <Board key={at} label={s.modes[kind].name} tiles={round.tiles} grid={grid} weave={weave} marks={marks} trail={trail} reduced={reduced} onFingers={onFingers} />}
+          {!paused && !shut && <Board key={at} label={s.modes[kind].name} tiles={round.tiles} grid={grid} weave={weave} marks={marks} trail={trail} reduced={reduced} onFingers={onFingers} />}
           {!paused && round.kind === 'thread' && [round.path[0], round.cols - 1].map((i, k) => (
             <View key={i} pointerEvents="none" style={[st.abs, { left: tileCentre(grid, i).x - 12, top: k ? -arrows : grid.h + 4 }]}>
               <Svg width={24} height={22} viewBox="0 0 24 22"><Path d={k ? 'M5 0h3v2h11v3h-3v3h3v3H8v11H5z' : 'M8 3h8v3h3v8h-3v3H8v-3H5V6h3z'} fill={BOARD.gold} /></Svg>
@@ -431,6 +451,20 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
 
       {strip('red')}
       {strip('blue')}
+
+      {lookFor > 0 && phase === 'play' && !paused && !shut && (
+        <Animated.View pointerEvents="none" style={[st.abs, { left, top: top - 7, width: area.w, height: 4, backgroundColor: BOARD.gold, transformOrigin: 'left', transform: [{ scaleX: fuse }] }]} />
+      )}
+      {shut && !paused && (
+        <Pressable testID="reopen" accessibilityRole="button" accessibilityLabel={s.lookAgain} onPress={reopen} pointerEvents={onlyWeb}
+          style={[st.abs, { left, top, right: 0, bottom: 0, backgroundColor: BOARD.bg }]}>
+          <View style={[st.centre, { width: area.w, height: area.h, flexDirection: 'column', gap: 26 }]}>
+            <Facing side="blue" width={44} height={Math.min(320, area.h * 0.42)}><Txt kind="label" color={BOARD.text}>{s.lookAgain}</Txt></Facing>
+            <Motif id="goz" size={72} color={BOARD.gold} />
+            <Txt kind="label" color={BOARD.text}>{s.lookAgain}</Txt>
+          </View>
+        </Pressable>
+      )}
 
       {reveal && <RevealCard key={at} reveal={reveal} box={{ left, top, width: area.w, height: area.h }} />}
 
@@ -454,6 +488,7 @@ function Edge({ on, label, onLook, style, children }: { on: boolean; label: stri
 }
 
 function RevealCard({ reveal, box }: { reveal: Reveal; box: { left: number; top: number; width: number; height: number } }) {
+  const BOARD = useBoard();
   const { s, save, reduced } = useStore();
   const a = useRef(new Animated.Value(reduced ? 1 : 0)).current;
   useEffect(() => { if (!reduced) Animated.timing(a, { toValue: 1, duration: SPEED, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [a, reduced]);

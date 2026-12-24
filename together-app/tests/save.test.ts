@@ -3,14 +3,14 @@ import { Band, BAND_ROWS, COLS, YARN, bandGrid, gridPaths, kilimSvg } from '../s
 import { EMPTY, finish, readSave, streak } from '../src/core/save';
 import { STRINGS, clock, nameOf } from '../src/core/i18n';
 import { MOTIFS, TRADITIONAL_IDS } from '../src/core/motifs';
-import { makeRun, motifsIn } from '../src/core/levels';
+import { dailyRun, makeRun, motifsIn } from '../src/core/levels';
 
 const band = (o: Partial<Band> = {}): Band => ({ id: 'a', mode: 'match', tight: 1, day: '2026-12-25', ms: 60000, snags: 0, seed: 5, motifs: ['goz', 'n3'], ...o });
 
 describe('kilim', () => {
   it('weaves full bands in known yarns, whatever the game', () => {
     for (const mode of ['match', 'count', 'thread', 'race', 'daily'] as const) for (let seed = 0; seed < 60; seed++) {
-      const g = bandGrid(band({ mode, seed, snags: seed % 20, motifs: motifsIn(makeRun(mode, 2, seed)) }));
+      const g = bandGrid(band({ mode, seed, snags: seed % 20, motifs: motifsIn(mode === 'daily' ? dailyRun('2026-12-25') : makeRun(mode, 2, seed)) }));
       expect(g.length).toBe(BAND_ROWS);
       for (const row of g) { expect(row.length).toBe(COLS); for (const c of row) expect(YARN).toHaveProperty(c); }
     }

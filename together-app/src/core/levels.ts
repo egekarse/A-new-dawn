@@ -82,7 +82,10 @@ export function makeMatch(r: Rng, n: number, tight: Tightness): MatchRound {
 /** Motifs that could pass for a 2 or a 5 at a low angle stay out of Count. */
 const NOT_A_NUMBER = MOTIF_IDS.filter((id) => !['n4', 'n11', 'suyolu', 'n5', 'bukagi', 'n14'].includes(id));
 
-/** Each number shows to one side only. The other side sees a plain motif there. */
+/**
+ * Each number shows to one side only. The other side sees a plain motif there.
+ * On Easy they run 1, 2, 3. After that they jump about, so nobody can tell what comes next without asking.
+ */
 export function makeCount(r: Rng, n: number, tight: Tightness): CountRound {
   const numbers = Math.min(n, 9);
   const at = shuffle(r, Array.from({ length: n }, (_, i) => i));
@@ -94,7 +97,9 @@ export function makeCount(r: Rng, n: number, tight: Tightness): CountRound {
     sides = shuffle(r, Array.from({ length: numbers }, (_, i) => (i % 2 ? 'red' : 'blue')));
   } while (sides.some((s, i) => i > 1 && s === sides[i - 1] && s === sides[i - 2]));
   const order = at.slice(0, numbers);
-  order.forEach((tile, i) => { tiles[tile][sides[i]] = `d${i + 1}`; });
+  const values = tight === 0 ? order.map((_, i) => i + 1)
+    : shuffle(r, Array.from({ length: 90 }, (_, i) => i + 10)).slice(0, numbers).sort((a, b) => a - b);
+  order.forEach((tile, i) => { tiles[tile][sides[i]] = `d${values[i]}`; });
   return { kind: 'count', tiles, order };
 }
 
@@ -189,14 +194,43 @@ export function makeRace(r: Rng, n: number, tight: Tightness): RaceRound {
   return { kind: 'race', tiles: red.map((id, i) => ({ red: id, blue: blue[i] })), redTarget: red[redAt], blueTarget: blue[blueAt], redAt, blueAt };
 }
 
-export function makeRun(mode: RunMode, tight: Tightness, seed: number): Run {
+/** Seconds the Match board stays open for one look. Leaning reads it in a moment; working it out from above does not pay. */
+export const LOOK_FOR: Record<Tightness, number> = { 0: 0, 1: 10, 2: 8 };
+
+/** The daily weave changes shape through the week, Sunday first. */
+type Step = ['match', number] | ['count', number] | ['thread', number, number];
+export const WEEK: Step[][] = [
+  [['match', 4], ['count', 6], ['thread', 3, 4], ['match', 8], ['count', 9]],
+  [['match', 4], ['count', 6], ['match', 6], ['thread', 3, 4], ['match', 8]],
+  [['count', 6], ['match', 6], ['thread', 3, 4], ['count', 8], ['match', 8]],
+  [['thread', 3, 3], ['match', 6], ['count', 6], ['thread', 3, 4], ['thread', 3, 5]],
+  [['match', 6], ['thread', 3, 4], ['match', 6], ['count', 8], ['match', 9]],
+  [['count', 6], ['thread', 3, 4], ['match', 6], ['count', 8], ['thread', 4, 5]],
+  [['thread', 3, 3], ['count', 6], ['match', 6], ['thread', 3, 5], ['match', 8]],
+];
+const weekday = (key: string) => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+
+export function dailyRounds(r: Rng, day: number): Round[] {
+  const answers = new Set<string>();
+  return WEEK[day].map((step) => {
+    if (step[0] === 'count') return makeCount(r, step[1], 1);
+    if (step[0] === 'thread') return makeThread(r, step[1], step[2]);
+    // No motif is the answer twice in one day.
+    for (;;) {
+      const m = makeMatch(r, step[1], 1);
+      const id = m.tiles[m.answer].red;
+      if (!answers.has(id)) { answers.add(id); return m; }
+    }
+  });
+}
+
+export function makeRun(mode: Mode, tight: Tightness, seed: number): Run {
   const r = makeRng(seed);
   let rounds: Round[];
   if (mode === 'match') rounds = MATCH_TILES[tight].map((n) => makeMatch(r, n, tight));
   else if (mode === 'count') rounds = COUNT_TILES[tight].map((n) => makeCount(r, n, tight));
   else if (mode === 'thread') rounds = THREAD_GRID[tight].map(([c, y]) => makeThread(r, c, y));
-  else if (mode === 'race') rounds = Array.from({ length: RACE_TO * 2 - 1 }, () => makeRace(r, RACE_TILES[tight], tight));
-  else rounds = [makeMatch(r, 4, 1), makeCount(r, 6, 1), makeMatch(r, 6, 1), makeThread(r, 3, 4), makeMatch(r, 8, 1)];
+  else rounds = Array.from({ length: RACE_TO * 2 - 1 }, () => makeRace(r, RACE_TILES[tight], tight));
   return { mode, tight, seed, rounds };
 }
 
@@ -208,7 +242,10 @@ export const dayNumber = (key: string) => {
   const utc = (k: string) => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.max(1, Math.round((utc(key) - utc(FIRST_DAY)) / 86400000) + 1);
 };
-export const dailyRun = (key: string): Run => ({ ...makeRun('daily', 1, hashSeed(`ikilim ${key}`)), day: key });
+export function dailyRun(key: string): Run {
+  const seed = hashSeed(`ikilim ${key}`);
+  return { mode: 'daily', tight: 1, seed, rounds: dailyRounds(makeRng(seed), weekday(key)), day: key };
+}
 
 export const motifsIn = (run: Run): string[] => {
   const out: string[] = [];

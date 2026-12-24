@@ -139,6 +139,9 @@ def play_round(hand, r, name, den, rest):
         # A thumb resting on the red edge must not get in the way of anything.
         hand.press((5, hand.w * 0.2, hand.h * 0.97))
     if r['kind'] == 'match':
+        # The board closes after a while. Any touch opens it.
+        find('^Tap to look again$', wait=14); shot(name + '-closed')
+        hand.press((0, hand.w * 0.4, hand.h * 0.5)); hand.lift(0); time.sleep(0.5)
         x, y = at[r['answer']]
         hand.press((0, x - 30 * den / 2.6, y))
         time.sleep(0.3)
@@ -203,6 +206,7 @@ def guide():
     sh('input keyevent BACK'); time.sleep(0.6)
     find('^Two pictures, one tile$')
     tap_text('^Next$'); tap_text('^Next$'); shot('learn-3')
+    tap_text('^Next$'); shot('learn-4')
     # Leave the guide by its button, then the first game by Back.
     tap(find('^Play a first game$')); time.sleep(1.2); shot('ready')
     sh('input keyevent BACK'); time.sleep(1)
