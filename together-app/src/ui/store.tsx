@@ -86,7 +86,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       else delete words[id];
       put({ ...latest.current, words });
     },
-    clear: () => put({ ...EMPTY, learned: true, settings: latest.current.settings }),
+    clear: () => {
+      // Asked for, so it also replaces a save that could not be read.
+      canWrite.current = true;
+      AsyncStorage.removeItem(`${KEY}.bad`).catch(() => {});
+      put({ ...EMPTY, learned: true, settings: latest.current.settings });
+    },
   }, [save, lang, reduced, put]);
 
   if (!store) return null;

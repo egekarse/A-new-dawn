@@ -53,8 +53,8 @@ async function play(g: Session, run: Run, name: string, opts: { slip?: boolean; 
       await p.waitForSelector('[data-testid=seat-red]');
       await p.waitForTimeout(260);
       if (opts.shots) await shot(`${i}-ready`);
-      await p.tap('[data-testid=seat-red]');
-      await p.tap('[data-testid=seat-blue]');
+      await sit(p, 'red');
+      await sit(p, 'blue');
     }
     await p.waitForSelector('[data-testid=board]');
     await p.waitForTimeout(600);
@@ -133,6 +133,12 @@ async function play(g: Session, run: Run, name: string, opts: { slip?: boolean; 
   return save;
 }
 
+/** By place, not by element: on phones the edges let touches through to the screen below. */
+async function sit(p: any, side: string) {
+  const r = (await (await p.waitForSelector(`[data-testid=seat-${side}]`)).boundingBox())!;
+  await p.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+}
+
 const cases: Record<string, () => Promise<void>> = {
   async first() {
     const g = await open('first', { learned: false });
@@ -157,6 +163,20 @@ const cases: Record<string, () => Promise<void>> = {
     const g = await open('daily', { lang: 'tr' }); await g.p.click('[data-testid=daily]');
     const save = await play(g, dailyRun(dayKey(new Date())), 'daily', { shots: true });
     check(save?.daily[dayKey(new Date())], 'daily: result kept'); await g.ctx.close();
+  },
+  /** One thumb is already down on the red edge at every tap. */
+  async resting() {
+    const g = await open('resting', { tight: 0 }); const run = makeRun('count', 0, SEED); await g.p.click('[data-testid=mode-count]');
+    for (const side of ['red', 'blue']) await sit(g.p, side);
+    await g.p.waitForSelector('[data-testid=board]'); await g.p.waitForTimeout(600);
+    const thumb = { x: 60, y: g.p.viewportSize()!.height - 24 };
+    for (const round of run.rounds) {
+      if (round.kind !== 'count') continue;
+      const at = await g.p.$$eval('[data-testid=board] > div', (d: HTMLElement[], k: number) => d.slice(0, k).map((x) => { const r = x.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }), round.tiles.length);
+      for (const k of round.order) { await g.touch('touchStart', [thumb]); await g.touch('touchStart', [thumb, at[k]]); await g.touch('touchEnd', []); await g.p.waitForTimeout(40); }
+      await g.p.waitForTimeout(1300);
+    }
+    check(await g.p.waitForSelector('[data-testid=figure]', { timeout: 3000 }).catch(() => null), 'resting: a thumb on the edge does not block the board'); await g.ctx.close();
   },
   async note() {
     const g = await open('note', { lang: 'tr' }); await g.p.click('[data-testid=open-note]'); await g.p.waitForTimeout(400); await g.shot('empty');

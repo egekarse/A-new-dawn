@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { STRETCH } from '../core/save';
 import { TileArtView } from '../ui/Board';
+import { useBack } from '../ui/back';
 import { Tilt } from '../ui/Tilt';
 import { Button, IconButton, Rise, Segments, Txt } from '../ui/parts';
 import { useStore } from '../ui/store';
@@ -40,6 +41,7 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const [step, setStep] = useState(0);
+  useBack(() => { if (!step) return false; setStep(step - 1); });
   const wide = width >= 640 && width > height * 0.85;
   const paneW = wide ? width * 0.5 : width;
   const paneH = wide ? height : height * (height < 700 ? 0.37 : 0.48);

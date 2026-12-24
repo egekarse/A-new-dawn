@@ -19,6 +19,8 @@ import { BOARD, SPEED } from '../ui/theme';
 type Phase = 'ready' | 'beats' | 'play' | 'reveal';
 type Reveal = { kind: 'both'; motif: string } | { kind: 'wrong'; red: string; blue: string } | { kind: 'point'; side: 'red' | 'blue'; motif: string };
 const PENALTY = 5000;
+/** Phones read touches from the whole screen, so nothing on it may catch them first. */
+const onlyWeb = Platform.OS === 'web' ? 'auto' : 'none';
 const noTouch = Platform.OS === 'web' && typeof window !== 'undefined' && !window.matchMedia?.('(any-pointer: coarse)').matches;
 
 /** Text turned to face the person on the right. */
@@ -70,7 +72,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     Animated.timing(lean, { toValue: side ? 1 : 0, duration: reduced ? 0 : SPEED, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(({ finished }) => { if (finished && !side) setLooking(null); });
   };
 
-  const game = useRef({ spent: 0, since: 0, count: 0, locked: false, trail: [] as number[], drawer: null as Finger['id'] | null, seats: { red: false, blue: false }, lift: false, snags: 0, score: [0, 0] as [number, number] }).current;
+  const game = useRef({ spent: 0, since: 0, count: 0, locked: false, trail: [] as number[], drawer: null as Finger['id'] | null, holder: null as Finger['id'] | null, seats: { red: false, blue: false }, lift: false, snags: 0, score: [0, 0] as [number, number] }).current;
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>()).current;
   const later = useCallback((ms: number, fn: () => void) => {
     const id = setTimeout(() => { timers.delete(id); fn(); }, ms);
@@ -104,6 +106,8 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     let was: number | null = null;
     let live = true;
     const up = () => {
+      // Android puts the phone's own setting back, so there is no need to read it, and reading can fail.
+      if (Platform.OS === 'android') { was = 1; Brightness.setBrightnessAsync(1).catch(() => {}); return; }
       Brightness.getBrightnessAsync().then((b) => {
         if (!live || was !== null) return undefined;
         was = b;
@@ -138,7 +142,8 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     game.count = 0;
     game.trail = [];
     game.drawer = null;
-    game.lift = false;
+    // Fingers still down from the last answer do not count here.
+    game.lift = true;
     game.locked = false;
     setMarks({}); setTrail([]); setReveal(null); setNote('');
     setAt(i);
@@ -294,12 +299,22 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   const setup = phase === 'ready' || phase === 'beats';
   const leaves = paused || (setup && at === 0);
   useBack(() => { if (leaves) onLeave(); else setPaused(true); });
+  useEffect(() => { if (paused && kind === 'match') { setMarks({}); setNote(''); } }, [paused, kind]);
+  const edgeAt = (f: Finger): 'red' | 'blue' | null =>
+    f.y > top + area.h && f.x < left + area.w ? 'red' : f.x > left + area.w && f.y > top && f.y < top + area.h ? 'blue' : null;
+  // On phones every touch is read here, because a view that goes away takes its finger with it.
   const touches = useScreenTouches((now, kind, mouse, changed) => {
+    if (kind === 'down' && !setup && !paused && now.length > 1 && changed.some((f) => f.x < left + 48 && f.y < top)) { setPaused(true); return; }
+    if (tilts && !setup) {
+      const holder = kind === 'down' && !paused ? changed.find(edgeAt) : undefined;
+      if (holder && game.holder === null) { game.holder = holder.id; look(edgeAt(holder)); return; }
+      if (game.holder !== null && !now.some((f) => f.id === game.holder)) { game.holder = null; look(null); }
+    }
     if (phase === 'ready' && !paused && kind === 'down') {
       // Both players may tap their edges at the same moment.
       for (const f of changed) {
-        if (f.y > top + area.h && f.x < left + area.w) sit('red');
-        else if (f.x > left + area.w && f.y > top && f.y < top + area.h) sit('blue');
+        const side = edgeAt(f);
+        if (side) sit(side);
       }
       return;
     }
@@ -318,7 +333,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     const on = seats[side];
     if (setup) {
       return (
-        <Pressable key={side} testID={`seat-${side}`} accessibilityRole="button" accessibilityLabel={`${s[side]}: ${on ? s.ready : s.sit}`} onPress={() => sit(side)}
+        <Pressable key={side} testID={`seat-${side}`} accessibilityRole="button" accessibilityLabel={`${s[side]}: ${on ? s.ready : s.sit}`} onPress={() => sit(side)} pointerEvents={onlyWeb}
           style={[st.abs, place, { padding: 6 }]}>
           <View style={{ flex: 1, borderRadius: 4, backgroundColor: on ? colour : 'transparent', borderWidth: 2.5, borderColor: colour, overflow: 'hidden' }}>
             <Facing side={side} width={w - 17} height={h - 17}>
@@ -374,7 +389,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
       </View>
 
       {setup ? (
-        <View key={`rule-${at}`} style={[st.abs, st.centre, { left, top, width: area.w, height: area.h, flexDirection: area.h >= area.w ? 'column' : 'row-reverse' }]}>
+        <View key={`rule-${at}`} pointerEvents="none" style={[st.abs, st.centre, { left, top, width: area.w, height: area.h, flexDirection: area.h >= area.w ? 'column' : 'row-reverse' }]}>
           {phase === 'ready' ? (
             // The rule faces each player, so nobody has to read it sideways.
             (['blue', 'red'] as const).map((side) => {
@@ -385,9 +400,9 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
               return (
                 <Facing key={side} side={side} width={bw} height={bh}>
                   <Rise style={{ alignItems: 'center', gap: small ? 4 : 10, width: Math.min(400, (side === 'red' ? bw : bh) - 16) }}>
-                    <Txt kind={small ? 'head' : 'title'} color={BOARD.text} accessibilityRole="header" style={{ textAlign: 'center' }}>{s.modes[kind].name}</Txt>
-                    <Txt kind={small ? 'small' : 'body'} color={BOARD.text} style={{ textAlign: 'center' }}>{rule}</Txt>
-                    {ONE_YARN[run.tight] && <Txt kind={small ? 'small' : 'body'} color={BOARD.gold} style={{ textAlign: 'center' }}>{s.oneYarn}</Txt>}
+                    <Txt maxFontSizeMultiplier={small ? 1 : 1.2} kind={small ? 'head' : 'title'} color={BOARD.text} accessibilityRole="header" style={{ textAlign: 'center' }}>{s.modes[kind].name}</Txt>
+                    <Txt maxFontSizeMultiplier={small ? 1 : 1.2} kind={small ? 'small' : 'body'} color={BOARD.text} style={{ textAlign: 'center' }}>{rule}</Txt>
+                    {ONE_YARN[run.tight] && <Txt maxFontSizeMultiplier={small ? 1 : 1.2} kind={small ? 'small' : 'body'} color={BOARD.gold} style={{ textAlign: 'center' }}>{s.oneYarn}</Txt>}
                   </Rise>
                 </Facing>
               );
@@ -399,9 +414,9 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
           )}
         </View>
       ) : (
-        <Animated.View style={[st.abs, { left, top: top + arrows }, looking && { transform: [
+        <Animated.View pointerEvents={onlyWeb} style={[st.abs, { left, top: top + arrows }, looking && { transform: [
           { perspective: 2200 },
-          { scale: lean.interpolate({ inputRange: [0, 1], outputRange: [1, looking === 'blue' ? Math.min(1.5, (width * 0.82) / grid.h) : 0.88] }) },
+          { scale: lean.interpolate({ inputRange: [0, 1], outputRange: [1, looking === 'blue' ? Math.min(1.5, (width * 0.76) / grid.h) : 0.88] }) },
           { rotateX: lean.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${(Math.acos(1 / weave.stretch) * 180) / Math.PI}deg`] }) },
           ...(looking === 'blue' ? [{ rotateZ: '90deg' }] : []),
         ] }]}>
@@ -435,7 +450,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
 /** One player's edge. When tilting is on, holding it tips the board towards them. */
 function Edge({ on, label, onLook, style, children }: { on: boolean; label: string; onLook: (v: boolean) => void; style: StyleProp<ViewStyle>; children: React.ReactNode }) {
   if (!on) return <View pointerEvents="none" style={style}>{children}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPressIn={() => onLook(true)} onPressOut={() => onLook(false)} style={style}>{children}</Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPressIn={() => onLook(true)} onPressOut={() => onLook(false)} pointerEvents={onlyWeb} style={style}>{children}</Pressable>;
 }
 
 function RevealCard({ reveal, box }: { reveal: Reveal; box: { left: number; top: number; width: number; height: number } }) {

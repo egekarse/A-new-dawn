@@ -44,7 +44,7 @@ Real screens from the app were bent to the view from each seat (a 71 mm wide pho
 
 - Medium: both seats read all six Match tiles well enough to find the answer, every number in Count (one plain motif was mistaken for a 5, so look-alikes were removed), and every knot in Thread.
 - Count was shown again after its numbers were cut to one copy a tile: both seats read all eight numbers on the board.
-- Hard, where both pictures share a colour: red described all eight Match motifs correctly, but blue could make out only a few, because the repeats got in each other's way. Hard now shows fewer repeats and the bent picture is much clearer. That last change was checked by eye, not with a fresh reader.
+- Hard, where both pictures share a colour: red described all eight Match motifs correctly, but blue could make out only a few, because the repeats got in each other's way. Hard now shows fewer repeats, and a fresh reader in blue's seat then described all eight recognisably, though rating most of them 3 to 5 out of 5 for difficulty.
 - Secret note: both readers wrote down their own message without a mistake.
 - From straight above, a patient reader could still work out the answer by comparing shapes piece by piece, on Medium and on Hard. So the hiding is good enough for a game against the clock, but it is not a secret from someone determined to cheat.
 

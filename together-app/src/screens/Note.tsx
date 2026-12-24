@@ -1,6 +1,6 @@
 import * as Sharing from 'expo-sharing';
 import React, { useMemo, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, PixelRatio, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
@@ -47,7 +47,9 @@ export function Note({ onBack }: { onBack: () => void }) {
     try {
       setShooting(true);
       await new Promise((r) => setTimeout(r, 250));
-      const uri = await captureRef(shot, { format: 'png', quality: 1, width: CARD.w, height: CARD.h });
+      // iOS counts in points, Android in pixels.
+      const px = Platform.OS === 'ios' ? PixelRatio.get() : 1;
+      const uri = await captureRef(shot, { format: 'png', quality: 1, width: CARD.w / px, height: CARD.h / px });
       await Sharing.shareAsync(uri, { mimeType: 'image/png' });
     } catch { setStatus(s.kilimFailed); }
     finally { setShooting(false); }
