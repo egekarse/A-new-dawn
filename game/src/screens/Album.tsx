@@ -16,7 +16,7 @@ export function AlbumScreen({ go }: { go: Go }) {
   const [open, setOpen] = useState<string | null>(null);
   const known = new Set(FAMILIES.flat());
   const large = Object.keys(album).filter((k) => !known.has(k)).sort((a, b) => keySize(a) - keySize(b));
-  const groups = [...FAMILIES.map((f, i) => ({ title: i ? fill(s.squares, { n: i + 1 }) : s.square, list: f })), ...(large.length ? [{ title: fill(s.squares, { n: '7+' }), list: large }] : [])];
+  const groups = [{ title: fill(s.squares, { n: '1–3' }), list: FAMILIES.slice(0, 3).flat() }, ...FAMILIES.slice(3).map((f, i) => ({ title: fill(s.squares, { n: i + 4 }), list: f })), ...(large.length ? [{ title: fill(s.squares, { n: '7+' }), list: large }] : [])];
   const n = open ? (album[open] ?? 0) : 0;
   return (
     <>

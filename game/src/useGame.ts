@@ -29,6 +29,18 @@ export function snapTo(g: Game, slot: number, x: number, y: number): { at: Landi
   return best;
 }
 
+/** Where a piece goes when the player taps a cell: some part of it always covers that cell. */
+export function aimAt(g: Game, slot: number, cell: number): { at: Landing; cells: number[] } | null {
+  const p = g.tray[slot];
+  if (!p) return null;
+  for (const [dx, dy] of pieceCells(p)) {
+    const at = { x: (cell % g.w) - dx, y: Math.floor(cell / g.w) - dy };
+    const cells = fit(g, p, at.x, at.y);
+    if (cells) return { at, cells };
+  }
+  return null;
+}
+
 export function useGame({
   start,
   undoDepth,
@@ -47,10 +59,14 @@ export function useGame({
   const [hover, setHover] = useState<Preview | null>(null);
   const [cutting, setCutting] = useState(false);
   const [newShapes, setNewShapes] = useState<string[]>([]);
+  /** Tap to place: the chosen piece, and where it would go. */
+  const [picked, setPicked] = useState<number | null>(null);
+  const aim = useRef<{ at: Landing; cells: number[] } | null>(null);
   /** Set once the last animation is through. */
   const [settled, setSettled] = useState(true);
   const live = useRef(game);
   const fxId = useRef(0);
+  const shown = useRef<Preview | null>(null);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const change = useRef(onChange);
   change.current = onChange;
@@ -80,6 +96,8 @@ export function useGame({
       setPast((p) => [...p, before].slice(-undoDepth));
       show(o.game);
       setHover(null);
+      setPicked(null);
+      aim.current = null;
       const add: Fx[] = fade ? [fade] : [];
       o.pairs.forEach((pair, i) => {
         const delay = i * PAIR_GAP;
@@ -93,7 +111,7 @@ export function useGame({
       if (add.length) {
         const ids = new Set(add.map((f) => f.id));
         setFx((f) => [...f, ...add]);
-        later((o.pairs.length ? PAIR_MS + 400 : 260) + (o.pairs.length - 1) * PAIR_GAP, () => setFx((f) => f.filter((q) => !ids.has(q.id))));
+        later((o.pairs.length ? PAIR_MS + 400 : 260) + Math.max(0, o.pairs.length - 1) * PAIR_GAP, () => setFx((f) => f.filter((q) => !ids.has(q.id))));
       }
       if (o.pairs.length)
         update((d) => {
@@ -117,18 +135,23 @@ export function useGame({
   );
 
   const onGrab = useCallback(() => {
+    shown.current = null;
+    aim.current = null;
     play('lift');
     feel.tick();
     setCutting(false);
+    setPicked(null);
   }, []);
 
   const onHover = useCallback((slot: number, x: number, y: number) => {
     const s = snapTo(live.current, slot, x, y);
-    setHover((h) => {
-      if (!s) return null;
-      if (h && h.cells.length === s.cells.length && h.cells.every((c, i) => c === s.cells[i])) return h;
-      return preview(live.current, s.cells);
-    });
+    const h = shown.current;
+    if (s && h && h.cells.length === s.cells.length && h.cells.every((c, i) => c === s.cells[i])) return;
+    const next = s ? preview(live.current, s.cells) : null;
+    // A tick under the finger the moment a twin comes within reach.
+    if (next?.twin && !h?.twin) feel.tick();
+    shown.current = next;
+    setHover(next);
   }, []);
 
   const onDrop = useCallback((slot: number, x: number, y: number): Landing | null => {
@@ -138,11 +161,11 @@ export function useGame({
   }, []);
 
   const onLand = useCallback(
-    (slot: number, at: Landing) => {
+    (slot: number, at: Landing): boolean => {
       const g = live.current;
       const p = g.tray[slot];
       const cells = p && fit(g, p, at.x, at.y);
-      if (!cells) return;
+      if (!cells) return false;
       const old = blobsOf(g);
       const o = place(g, slot, cells);
       const parts = [{ cells, size: cells.length }];
@@ -151,6 +174,7 @@ export function useGame({
       if (o.joined) feel.fuse();
       else feel.drop();
       apply(o, { id: ++fxId.current, kind: 'fade', parts });
+      return true;
     },
     [apply],
   );
@@ -184,12 +208,41 @@ export function useGame({
     [apply],
   );
 
+  const onPick = useCallback(
+    (slot: number) => {
+      aim.current = null;
+      setHover(null);
+      if (picked === slot) return onTurn(slot);
+      play('lift');
+      feel.tick();
+      setCutting(false);
+      setPicked(slot);
+    },
+    [picked, onTurn],
+  );
+
+  /** First tap shows the piece on the board, a second one on the same spot puts it down. */
+  const onCell = useCallback(
+    (cell: number) => {
+      if (cutting) return onCut(cell);
+      if (picked === null) return;
+      if (aim.current?.cells.includes(cell)) return void onLand(picked, aim.current.at);
+      aim.current = aimAt(live.current, picked, cell);
+      setHover(aim.current && preview(live.current, aim.current.cells));
+      if (aim.current) feel.tick();
+      else feel.no();
+    },
+    [cutting, picked, onCut, onLand],
+  );
+
   const reset = useCallback(
     (g: Game) => {
       clearTimers();
       setFx([]);
       setHover(null);
       setCutting(false);
+      setPicked(null);
+      aim.current = null;
       setSettled(true);
       show(g);
     },
@@ -217,7 +270,7 @@ export function useGame({
   );
 
   const state = useMemo(() => status(game), [game]);
-  return { game, past, fx, hover, cutting, setCutting, newShapes, state, settled, onGrab, onHover, onDrop, onLand, onTurn, onCut, undo, restart };
+  return { game, past, fx, hover, cutting, setCutting, newShapes, state, settled, onGrab, onHover, onDrop, onLand, onTurn, onCut, picked, onPick, onCell, undo, restart };
 }
 
 /** Turns the tray piece so that it matches the cells it should cover. */

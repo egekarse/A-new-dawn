@@ -102,7 +102,7 @@ export function HomeScreen({ go }: { go: Go }) {
           justifyContent: wide ? 'space-evenly' : 'space-between',
         }}
       >
-        <View style={{ flex: wide ? 0 : 1, justifyContent: 'center', gap: lu * 0.55 }}>
+        <View style={{ flex: wide ? undefined : 1, justifyContent: 'center', gap: lu * 0.55 }}>
           <Logo u={lu} />
           <Txt kind="title" style={{ fontSize: Math.max(18, lu * 0.72), lineHeight: Math.max(26, lu) }}>
             {s.tagline}

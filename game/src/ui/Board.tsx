@@ -1,5 +1,5 @@
 import { memo, useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -16,11 +16,12 @@ import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { blobsOf, points, STONE, type Game, type Pair, type Preview } from '../engine/game';
 import { shapeKey } from '../engine/shape';
+import { fill, useStrings } from '../i18n';
 import { Blob, bounds, PAD, type Look } from './Blob';
 import { useCalm } from './motion';
 import { outline } from './outline';
 import { Txt } from './text';
-import { edgeOf, paperFor, useTheme } from './theme';
+import { edgeOf, mix, paperFor, useTheme } from './theme';
 
 export type Fx =
   | { id: number; kind: 'fade'; parts: { cells: number[]; size: number }[] }
@@ -164,7 +165,7 @@ function PairFx({ g, u, pair, delay, label }: { g: Game; u: number; pair: Pair; 
         <Blob cells={b} u={u} color={color} />
       </Animated.View>
       <Animated.View style={[place(a, u), { zIndex: 2 }, move]}>
-        <Blob cells={a} u={u} color={color} />
+        <Blob cells={a} u={u} color={mix(color, '#FFFFFF', 0.16)} />
       </Animated.View>
       {!calm && (
         <View style={{ position: 'absolute', left: cx, top: cy }}>
@@ -202,6 +203,32 @@ function Ring({ g, u, cells, color }: { g: Game; u: number; cells: number[]; col
   );
 }
 
+/** Every cell as a button, for playing with taps or a screen reader. */
+function Cells({ g, u, hover, onCell }: { g: Game; u: number; hover: Preview | null; onCell: (cell: number) => void }) {
+  const s = useStrings();
+  const what = g.cells.map((c) => (c === STONE ? s.stone : s.empty));
+  let n = 0;
+  for (const cells of blobsOf(g).values()) {
+    const used = g.used.includes(shapeKey(points(g, cells)));
+    const name = fill(s.shapeOf, { id: ++n, n: cells.length }) + (used ? `, ${s.usedUp}` : '');
+    for (const c of cells) what[c] = name;
+  }
+  for (const c of hover?.cells ?? []) what[c] = hover!.twin ? `${s.wouldPair}. ${s.aimed}` : s.aimed;
+  return (
+    <>
+      {what.map((w, c) => (
+        <Pressable
+          key={c}
+          onPress={() => onCell(c)}
+          accessibilityRole="button"
+          accessibilityLabel={fill(s.cell, { r: Math.floor(c / g.w) + 1, c: (c % g.w) + 1, what: w })}
+          style={{ position: 'absolute', left: (c % g.w) * u, top: Math.floor(c / g.w) * u, width: u, height: u, zIndex: 6 }}
+        />
+      ))}
+    </>
+  );
+}
+
 export function Board({
   g,
   u,
@@ -211,6 +238,7 @@ export function Board({
   numbers,
   fx,
   onCut,
+  onCell,
 }: {
   g: Game;
   u: number;
@@ -220,11 +248,13 @@ export function Board({
   numbers: boolean;
   fx: Fx[];
   onCut: (cell: number) => void;
+  /** Given when pieces are placed with taps. */
+  onCell?: (cell: number) => void;
 }) {
   const t = useTheme();
   const { w, h } = g;
   const tap = useTapGesture({
-    enabled: cutting,
+    enabled: cutting && !onCell,
     maxDistance: 20,
     onDeactivate: (e) => {
       'worklet';
@@ -264,6 +294,7 @@ export function Board({
         )}
         {hint && !hover && <Ring g={g} u={u} cells={hint} color={t.ink} />}
         {fx.map((f) => (f.kind === 'pair' ? <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} /> : <Fade key={f.id} g={g} u={u} parts={f.parts} />))}
+        {onCell && <Cells g={g} u={u} hover={hover} onCell={onCell} />}
       </View>
     </GestureDetector>
   );

@@ -17,7 +17,7 @@ import { parentOf, type Route } from './src/screens/nav';
 import { LevelScreen, LongScreen } from './src/screens/Play';
 import { SettingsScreen } from './src/screens/Settings';
 import { prepareSounds } from './src/sound';
-import { dayKey, flush, load, useStore } from './src/store';
+import { flush, load, useStore } from './src/store';
 import { CalmContext } from './src/ui/motion';
 import { T, ThemeContext, THEMES } from './src/ui/theme';
 
@@ -39,7 +39,7 @@ function Screen({ route, go, calm }: { route: Route; go: (r: Route) => void; cal
       {route.name === 'home' && <HomeScreen go={go} />}
       {route.name === 'levels' && <LevelsScreen go={go} />}
       {route.name === 'level' && <LevelScreen index={route.index} go={go} />}
-      {(route.name === 'endless' || route.name === 'daily') && <LongScreen mode={route.name} day={dayKey()} go={go} />}
+      {(route.name === 'endless' || route.name === 'daily') && <LongScreen mode={route.name} go={go} />}
       {route.name === 'album' && <AlbumScreen go={go} />}
       {route.name === 'settings' && <SettingsScreen go={go} />}
     </Animated.View>

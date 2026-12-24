@@ -11,6 +11,8 @@ export type Settings = {
   haptics: boolean;
   numbers: boolean;
   calm: boolean;
+  /** Place pieces with taps instead of dragging. */
+  taps: boolean;
 };
 
 export type DailyResult = { day: string; score: number; log: number[] };
@@ -33,7 +35,7 @@ export type Data = {
 
 const FRESH: Data = {
   v: 1,
-  settings: { theme: 'system', lang: 'system', sound: true, haptics: true, numbers: false, calm: false },
+  settings: { theme: 'system', lang: 'system', sound: true, haptics: true, numbers: false, calm: false, taps: false },
   solved: [],
   album: {},
   best: 0,

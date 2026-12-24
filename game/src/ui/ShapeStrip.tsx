@@ -20,7 +20,7 @@ export function ShapeStrip({ used, width, onPress }: { used: readonly string[]; 
       <View style={{ flexDirection: 'row', alignItems: 'center', height: 36 }}>
         {list.map((k) => (
           <View key={k} style={{ width: size, alignItems: 'center' }}>
-            <Glyph shape={k} size={size - 5} cell={8} on={used.includes(k)} />
+            <Glyph shape={k} size={size - 4} cell={9} on={used.includes(k)} />
           </View>
         ))}
         <Txt kind="small" style={{ marginLeft: 'auto', fontVariant: ['tabular-nums'] }}>

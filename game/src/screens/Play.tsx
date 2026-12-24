@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Platform, Share, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, Share, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fitsAnywhere, levelGame, newGame, type Game, type Pair } from '../engine/game';
 import { hintFor, type Step } from '../engine/hint';
 import { hashSeed } from '../engine/rng';
 import { chapterOf, LEVELS } from '../data/levels';
 import { fill, num, useLang, useStrings } from '../i18n';
-import { getData, streakOf, update, useStore } from '../store';
+import { dayKey, getData, streakOf, update, useStore } from '../store';
 import { Board } from '../ui/Board';
 import { Btn, IconBtn, Sheet } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
@@ -14,6 +14,7 @@ import { gameLayout } from '../ui/layout';
 import { ShapeStrip } from '../ui/ShapeStrip';
 import { Txt } from '../ui/text';
 import { paperFor, useTheme } from '../ui/theme';
+import { useTaps } from '../ui/motion';
 import { Demo, TrayPiece } from '../ui/Tray';
 import { useGame } from '../useGame';
 import type { Go } from './nav';
@@ -32,13 +33,21 @@ type Controller = ReturnType<typeof useGame>;
 function Table({ c, layout, hint, demo }: { c: Controller; layout: ReturnType<typeof useFrame>; hint?: Step | null; demo?: Step | null }) {
   const numbers = useStore((d) => d.settings.numbers);
   const { board, u, slots } = layout;
+  const taps = useTaps();
+  const s = useStrings();
+  const said = useRef(c.game.log.length);
+  useEffect(() => {
+    const { log } = c.game;
+    if (log.length > said.current) AccessibilityInfo.announceForAccessibility(fill(s.paired, { n: log.at(-1)! }));
+    said.current = log.length;
+  }, [c.game, s]);
   const g = c.game;
   const kinds = hint && hint.kind !== 'x' ? g.tray.findIndex((p) => p?.kind === hint.kind) : -1;
   const demoSlot = demo ? g.tray.findIndex((p) => p?.kind === demo.kind) : -1;
   return (
     <>
       <View style={{ position: 'absolute', left: board.x, top: board.y }}>
-        <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} onCut={c.onCut} />
+        <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} onCut={c.onCut} onCell={taps ? c.onCell : undefined} />
       </View>
       {demo && demoSlot >= 0 && !c.hover && (
         <Demo
@@ -64,6 +73,8 @@ function Table({ c, layout, hint, demo }: { c: Controller; layout: ReturnType<ty
               onDrop={c.onDrop}
               onLand={c.onLand}
               onTurn={c.onTurn}
+              picked={i === c.picked}
+              onPick={taps ? c.onPick : undefined}
             />
           ),
       )}
@@ -171,6 +182,21 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
 
 const SQUARES = ['🟨', '🟥', '🟪', '🟦', '🟩', '🟫', '⬜', '⬛'];
 
+/** Some frames refuse the clipboard API but still allow the old way. */
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const box = document.createElement('textarea');
+    box.value = text;
+    document.body.appendChild(box);
+    box.select();
+    const ok = document.execCommand('copy');
+    box.remove();
+    if (!ok) throw new Error('copy refused');
+  }
+}
+
 function useShare() {
   const s = useStrings();
   const lang = useLang();
@@ -181,7 +207,7 @@ function useShare() {
     const message = fill(s.shareText, { date, score: num(score, lang), pairs: log.length, squares: log.map((n) => SQUARES[Math.min(n, 8) - 1]).join('') });
     try {
       if (Platform.OS === 'web') {
-        await navigator.clipboard.writeText(message);
+        await copyText(message);
         setCopied(true);
         setTimeout(() => setCopied(false), 1800);
       } else await Share.share({ message });
@@ -204,11 +230,13 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 /** Endless and daily: one long game for points. */
-export function LongScreen({ mode, day, go }: { mode: 'endless' | 'daily'; day: string; go: Go }) {
+export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) {
   const s = useStrings();
   const t = useTheme();
   const lang = useLang();
   const daily = mode === 'daily';
+  // Fixed on entry, so a game that runs past midnight still belongs to the day it began.
+  const [day] = useState(() => dayKey());
   const fresh = useCallback(() => newGame(mode, daily ? hashSeed(`ikiz ${day}`) : newSeed()), [mode, daily, day]);
   const [start] = useState(() => {
     const d = getData();
@@ -223,6 +251,7 @@ export function LongScreen({ mode, day, go }: { mode: 'endless' | 'daily'; day: 
   const c = useGame({ start, undoDepth: 1, label, onChange });
   const layout = useFrame(c.game, 96);
   const best = useStore((d) => d.best);
+  const results = useStore((d) => d.results);
   const [record] = useState({ best });
   const [sheet, setSheet] = useState<'used' | 'restart' | null>(null);
   const { share, copied } = useShare();
@@ -252,9 +281,11 @@ export function LongScreen({ mode, day, go }: { mode: 'endless' | 'daily'; day: 
       <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', gap: 8 }}>
         <IconBtn name="back" label={s.home} onPress={() => go({ name: 'home' })} />
         <View style={{ flex: 1, justifyContent: 'center' }}>
-          <Txt kind="button" numberOfLines={1}>
-            {daily ? s.daily : s.endless}
-          </Txt>
+          {layout.head.w >= 320 && (
+            <Txt kind="button" numberOfLines={1}>
+              {daily ? s.daily : s.endless}
+            </Txt>
+          )}
         </View>
         {!daily && <IconBtn name="restart" label={s.restart} disabled={g.placed === 0} onPress={() => setSheet('restart')} />}
         {!daily && <IconBtn name="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />}
@@ -319,7 +350,7 @@ export function LongScreen({ mode, day, go }: { mode: 'endless' | 'daily'; day: 
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: 4 }}>
             <Stat label={s.pairs} value={String(g.log.length)} />
             <Stat label={s.biggest} value={String(top)} />
-            {daily ? <Stat label={s.streak.replace('{n} ', '')} value={String(streakOf(getData().results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
+            {daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
           </View>
           {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.log)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
           <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />

@@ -3,7 +3,7 @@ import Svg, { Path } from 'react-native-svg';
 import { keyToPoints } from '../engine/shape';
 import { bounds } from './Blob';
 import { outline } from './outline';
-import { edgeOf, paperFor, useTheme } from './theme';
+import { edgeOf, offColor, paperFor, useTheme } from './theme';
 
 /** A small shape in a square box, laid flat (wider than tall). Filled once it is found. */
 export const Glyph = memo(function Glyph({ shape, size, on, cell }: { shape: string; size: number; on: boolean; cell?: number }) {
@@ -22,7 +22,7 @@ export const Glyph = memo(function Glyph({ shape, size, on, cell }: { shape: str
   return (
     <Svg width={size} height={size}>
       {on && u > 9 && <Path d={d} fill={edgeOf(color)} transform={`translate(${ox} ${oy + u * 0.09})`} />}
-      <Path d={d} fill={on ? color : t.well} transform={`translate(${ox} ${oy})`} />
+      <Path d={d} fill={on ? color : offColor(t)} transform={`translate(${ox} ${oy})`} />
     </Svg>
   );
 });

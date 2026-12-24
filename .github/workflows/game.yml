@@ -2,11 +2,12 @@ name: Game (ikiz)
 
 on:
   push:
-    paths: ['game/**', '.github/workflows/game.yml']
+    paths: ['game/**', '.github/workflows/game.yml', '!game/store/**', '!game/**/*.md', '!game/tools/phone.py']
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: game-${{ github.ref }}
@@ -39,7 +40,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 17, cache: gradle, cache-dependency-path: game/package-lock.json }
       - run: npm ci
       - run: npx expo prebuild -p android --no-install
       # Signed with the public debug key: fine for trying on a phone, not for a store.
@@ -48,3 +49,7 @@ jobs:
       - run: mv android/app/build/outputs/apk/release/app-release.apk ikiz.apk
       - uses: actions/upload-artifact@v4
         with: { name: ikiz-apk, path: game/ikiz.apk, retention-days: 30 }
+
+  phone:
+    needs: apk
+    uses: ./.github/workflows/game-phone.yml

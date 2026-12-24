@@ -1,0 +1,63 @@
+# Store text
+
+Names and texts stay within the limits of both stores: name 30, Apple subtitle 30, Google short text 80, full text 4000 characters.
+
+## English
+
+**Name:** ikiz: Twin Shapes
+**Apple subtitle:** A calm shape matching puzzle
+**Google short text:** Build two matching shapes and they vanish. A calm block puzzle, no ads.
+**Apple keywords:** block,puzzle,polyomino,match,shape,logic,brain,offline,relax,twin,merge,calm
+
+**Full text**
+
+Two shapes that match cancel each other out. That is the whole idea, and it goes a long way.
+
+Drag a piece onto the board. If it touches another piece, the two become one bigger shape. When a shape has a twin anywhere on the board, turned or mirrored, one flies over to the other and both are gone.
+
+The catch: every shape works only once per game. The easy ones run out quickly, so you have to build bigger and stranger twins to keep the board clear.
+
+• 120 levels in eight chapters. Every one has been solved by a computer, so none is impossible.
+• Endless: no clock, no limit, just your best score.
+• Daily: 40 pieces, the same for everyone, once a day.
+• Scissors: earn a cut with every larger pair and snip a square out of any shape.
+• An album of all 56 shapes of up to six squares.
+• Hints that take you back to the last good position.
+• Light, dim and dark. Phones, foldables and tablets.
+• English and Turkish.
+
+No ads, no account, no tracking. Works without internet.
+
+## Türkçe
+
+**Ad:** ikiz: Eş Şekiller
+**Apple alt başlığı:** Sakin bir şekil bulmacası
+**Google kısa açıklaması:** Aynı iki şekli kur, tahtadan kalksınlar. Reklamsız, sakin bir blok bulmaca.
+**Apple anahtar kelimeleri:** blok,bulmaca,şekil,eşleştirme,zeka,mantık,çevrimdışı,sakin,ikiz,parça,oyun
+
+**Tam açıklama**
+
+Aynı olan iki şekil birbirini götürür. Bütün fikir bu, ama düşündüğünden çok daha derin.
+
+Bir parçayı tahtaya sürükle. Başka bir parçaya değerse ikisi tek ve daha büyük bir şekil olur. Tahtada bir ikizi varsa, dönmüş ya da aynalanmış olsa bile, uçup onun üstüne oturur ve ikisi birden kalkar.
+
+İşin püf noktası: her şekil bir oyunda yalnızca bir kez eşleşir. Kolay olanlar çabuk biter; tahtayı boş tutmak için giderek daha büyük ve daha tuhaf ikizler kurman gerekir.
+
+• Sekiz başlıkta 120 bölüm. Hepsi bilgisayarla çözüldü, çözümsüz bölüm yok.
+• Sonsuz: süre yok, sınır yok, yalnızca en iyi puanın var.
+• Günlük: 40 parça, herkese aynı, günde bir kez.
+• Makas: büyük çiftlerle kesme hakkı kazan, istediğin şekilden bir kare çıkar.
+• Altı kareye kadar 56 şeklin hepsini topladığın bir albüm.
+• Seni son doğru konuma geri götüren ipuçları.
+• Açık, loş ve koyu tema. Telefon, katlanabilir telefon ve tablet.
+• Türkçe ve İngilizce.
+
+Reklam yok, hesap yok, takip yok. İnternetsiz çalışır.
+
+## Answers for the store forms
+
+- Category: Games, Puzzle. Second: Board (Apple).
+- Age rating: no violence, no chat, no purchases, no gambling. Expect 4+ and PEGI 3.
+- Data safety (Google) and privacy label (Apple): no data collected, no data shared.
+- Ads: none. In-app purchases: none.
+- Encryption: none beyond the system's own (already set for Apple in `app.json`).

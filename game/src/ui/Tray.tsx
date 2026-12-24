@@ -4,6 +4,7 @@ import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } f
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { pieceCells, type Piece } from '../engine/game';
+import { useStrings } from '../i18n';
 import { Blob, bounds, PAD } from './Blob';
 import type { GameLayout, Rect } from './layout';
 import { useCalm } from './motion';
@@ -22,11 +23,13 @@ export const TrayPiece = memo(function TrayPiece({
   layout,
   fits,
   marked,
+  picked,
   onGrab,
   onHover,
   onDrop,
   onLand,
   onTurn,
+  onPick,
 }: {
   piece: Piece;
   slot: number;
@@ -34,15 +37,20 @@ export const TrayPiece = memo(function TrayPiece({
   layout: GameLayout;
   fits: boolean;
   marked: boolean;
+  picked: boolean;
   onGrab: (slot: number) => void;
   /** Position of the piece's corner on the board, in cells. */
   onHover: (slot: number, x: number, y: number) => void;
   /** Returns where the piece settles, or null when it goes back. */
   onDrop: (slot: number, x: number, y: number) => Landing | null;
-  onLand: (slot: number, at: Landing) => void;
+  /** False when the spot was taken in the meantime. */
+  onLand: (slot: number, at: Landing) => boolean;
   onTurn: (slot: number) => void;
+  /** Given when pieces are placed with taps: a tap picks first and turns after that. */
+  onPick?: (slot: number) => void;
 }) {
   const t = useTheme();
+  const s = useStrings();
   const calm = useCalm();
   const { u, rest, board } = layout;
   const cells = pieceCells(piece);
@@ -58,17 +66,22 @@ export const TrayPiece = memo(function TrayPiece({
   const spin = useSharedValue(0);
   const held = useSharedValue(0);
   const last = useSharedValue(-1);
+  const downX = useSharedValue(0);
+  const downY = useSharedValue(0);
+  /** 0 on the finger, 1 fully above it. */
+  const raise = useSharedValue(0);
 
   useEffect(() => {
     scale.value = calm ? rest : withSpring(rest, { duration: 380, dampingRatio: 0.7 });
   }, [rest, calm, scale]);
 
   const turn = () => {
+    if (onPick && !picked) return onPick(slot);
     if (!calm) {
       spin.value = -90;
       spin.value = withTiming(0, { duration: 170, easing: Easing.out(Easing.cubic) });
     }
-    onTurn(slot);
+    (onPick ?? onTurn)(slot);
   };
 
   const goHome = () => {
@@ -79,6 +92,10 @@ export const TrayPiece = memo(function TrayPiece({
     held.value = withTiming(0, c);
   };
 
+  const land = (at: Landing) => {
+    if (!onLand(slot, at)) goHome();
+  };
+
   const drop = (x: number, y: number) => {
     const at = onDrop(slot, x, y);
     if (!at) return goHome();
@@ -86,7 +103,7 @@ export const TrayPiece = memo(function TrayPiece({
     tx.value = withTiming(board.x + at.x * u + pw / 2 - cx, c);
     ty.value = withTiming(board.y + at.y * u + ph / 2 - cy, c, (done) => {
       'worklet';
-      if (done) scheduleOnRN(onLand, slot, at);
+      if (done) scheduleOnRN(land, at);
     });
   };
 
@@ -94,22 +111,27 @@ export const TrayPiece = memo(function TrayPiece({
   const pan = usePanGesture({
     minDistance: 5,
     maxPointers: 1,
+    onBegin: (e) => {
+      'worklet';
+      downX.value = e.absoluteX;
+      downY.value = e.absoluteY;
+    },
     onActivate: () => {
       'worklet';
       held.value = 1;
       last.value = -1;
       scale.value = withTiming(1, { duration: 130 });
+      raise.value = withTiming(1, { duration: 130 });
       scheduleOnRN(onGrab, slot);
     },
     onUpdate: (e) => {
       'worklet';
       if (held.value !== 1) return;
-      // The piece rises to its place above the finger over the first few pixels.
-      const up = Math.min(1, Math.hypot(e.translationX, e.translationY) / 40);
-      tx.value = e.translationX;
-      ty.value = e.translationY - lift * up;
+      // Measured from the touch itself: e.translation only starts once the drag is recognised, so a fast one would lag.
+      tx.value = e.absoluteX - downX.value;
+      ty.value = e.absoluteY - downY.value;
       const x = (cx + tx.value - pw / 2 - board.x) / u;
-      const y = (cy + ty.value - ph / 2 - board.y) / u;
+      const y = (cy + ty.value - lift - ph / 2 - board.y) / u;
       const step = Math.round(x * 4) * 1000 + Math.round(y * 4);
       if (step !== last.value) {
         last.value = step;
@@ -120,6 +142,8 @@ export const TrayPiece = memo(function TrayPiece({
       'worklet';
       if (held.value !== 1) return;
       held.value = 0.5;
+      ty.value -= lift * raise.value;
+      raise.value = 0;
       const x = (cx + tx.value - pw / 2 - board.x) / u;
       const y = (cy + ty.value - ph / 2 - board.y) / u;
       scheduleOnRN(drop, e.canceled ? -99 : x, y);
@@ -137,7 +161,7 @@ export const TrayPiece = memo(function TrayPiece({
 
   const move = useAnimatedStyle(() => ({
     zIndex: held.value > 0 ? 30 : 10,
-    transform: [{ translateX: tx.value }, { translateY: ty.value }, { rotate: `${spin.value}deg` }, { scale: scale.value }],
+    transform: [{ translateX: tx.value }, { translateY: ty.value - lift * raise.value }, { rotate: `${spin.value}deg` }, { scale: scale.value }],
   }));
   const color = paperFor(t, cells.length);
 
@@ -148,7 +172,7 @@ export const TrayPiece = memo(function TrayPiece({
         style={[{ position: 'absolute', left: cx - pw / 2 - PAD * u, top: cy - ph / 2 - PAD * u, opacity: fits ? 1 : 0.35 }, move]}
       >
         <Blob cells={cells} u={u} color={color} />
-        {marked && (
+        {(marked || picked) && (
           <View style={{ position: 'absolute' }}>
             <Blob cells={cells} u={u} color={t.ink} look="ring" />
           </View>
@@ -159,11 +183,14 @@ export const TrayPiece = memo(function TrayPiece({
           collapsable={false}
           accessible
           accessibilityRole="button"
-          accessibilityLabel={`${cells.length}`}
+          accessibilityLabel={s.pieces[piece.kind]}
+          accessibilityHint={s.pieceHint}
+          accessibilityState={{ selected: picked, disabled: !fits }}
           accessibilityActions={[{ name: 'activate' }]}
           onAccessibilityAction={turn}
           testID={`piece-${slot}`}
           style={[{ position: 'absolute', left: rect.x, top: rect.y, width: rect.w, height: rect.h, zIndex: 12 }, Platform.OS === 'web' && ({ cursor: 'grab', touchAction: 'none' } as object)]}
+          {...(Platform.OS === 'web' ? ({ tabIndex: 0, onKeyDown: (e: { key: string }) => e.key === 'Enter' && turn() } as object) : null)}
         />
       </GestureDetector>
     </>

@@ -1,0 +1,169 @@
+"""Plays the installed APK on an Android emulator with real touches, and saves pictures and timings in ./phone.
+
+Needs adb and one running emulator:  python3 tools/phone.py ikiz.apk
+"""
+import json, os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+
+PKG = 'com.ikiz.game'
+HERE = os.path.dirname(os.path.abspath(__file__))
+LEVELS = json.load(open(os.path.join(HERE, '../src/data/levels.json')))
+PIECES = {'1': [(0, 0)], '2': [(0, 0), (1, 0)], 'I': [(0, 0), (1, 0), (2, 0)], 'L': [(0, 0), (1, 0), (0, 1)]}
+OUT = 'phone'
+os.makedirs(OUT, exist_ok=True)
+failed = []
+
+
+def adb(*a, raw=False):
+    r = subprocess.run(['adb', *a], capture_output=True, timeout=120)
+    return r.stdout if raw else r.stdout.decode(errors='replace')
+
+
+def sh(c):
+    return adb('shell', c)
+
+
+def shot(name):
+    open(f'{OUT}/{name}.png', 'wb').write(adb('exec-out', 'screencap', '-p', raw=True))
+
+
+def nodes():
+    """Everything on screen: (label, id, x0, y0, x1, y1)."""
+    for _ in range(4):
+        sh('uiautomator dump /sdcard/ui.xml')
+        xml = sh('cat /sdcard/ui.xml')
+        if '<hierarchy' in xml:
+            out = []
+            for n in ET.fromstring(xml[xml.index('<?xml'):]).iter('node'):
+                box = tuple(int(v) for v in re.findall(r'-?\d+', n.get('bounds')))
+                out.append((n.get('content-desc') or n.get('text') or '', n.get('resource-id') or '', *box))
+            sh('rm /sdcard/ui.xml')
+            return out
+        time.sleep(0.5)
+    raise RuntimeError('no screen content')
+
+
+def find(pattern, by=0, wait=6):
+    end = time.time() + wait
+    while True:
+        hits = [n for n in nodes() if re.search(pattern, n[by])]
+        if hits:
+            return hits[-1][2:]
+        if time.time() > end:
+            raise RuntimeError(f'not on screen: {pattern}')
+
+
+def tap(box):
+    sh(f'input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}')
+
+
+def check(name, f):
+    try:
+        f()
+        print('ok  ', name, flush=True)
+    except Exception as e:
+        failed.append(name)
+        print('FAIL', name, e, flush=True)
+        shot('fail-' + re.sub(r'\W+', '-', name))
+
+
+norm = lambda p: sorted((x - min(a for a, _ in p), y - min(b for _, b in p)) for x, y in p)
+
+
+def turned(p, n):
+    for _ in range(n):
+        p = [(-y, x) for x, y in p]
+    return norm(p)
+
+
+def solve(i, density):
+    level = LEVELS[i]
+    w = level['b'].index('/')
+    tray = list(level['p'])
+    for kind, *cells in level['a']:
+        screen = nodes()
+        box = lambda name: next(n[2:] for n in screen if n[1].endswith(name))
+        board = box('board')
+        u = (board[2] - board[0]) / w
+        slot = tray.index(kind)
+        tray[slot] = None
+        at = [(c % w, c // w) for c in cells]
+        piece = box(f'piece-{slot}')
+        for _ in range(next(r for r in range(4) if turned(PIECES[kind], r) == norm(at))):
+            tap(piece)
+            time.sleep(0.25)
+        x0, y0 = min(x for x, _ in at), min(y for _, y in at)
+        pw, ph = (max(x for x, _ in at) - x0 + 1) * u, (max(y for _, y in at) - y0 + 1) * u
+        # The piece floats above the finger, so the finger ends lower.
+        tx, ty = board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph / 2 + ph / 2 + 46 * density
+        sh(f'input swipe {(piece[0] + piece[2]) // 2} {(piece[1] + piece[3]) // 2} {tx:.0f} {ty:.0f} 450')
+        time.sleep(0.5)
+
+
+def fresh(size=None, density=420):
+    sh(f'am force-stop {PKG}')
+    sh(f'wm size {size}' if size else 'wm size reset')
+    sh(f'wm density {density}')
+    time.sleep(1)
+
+
+adb('install', '-r', sys.argv[1])
+print('permissions:', re.findall(r'(android\.permission\.\w+)', sh(f'dumpsys package {PKG} | grep -A20 "requested permissions"')))
+adb('logcat', '-c')
+
+times = []
+for _ in range(4):
+    sh(f'am force-stop {PKG}')
+    time.sleep(1)
+    m = re.search(r'TotalTime: (\d+)', sh(f'am start -W -n {PKG}/.MainActivity'))
+    times.append(int(m[1]) if m else -1)
+print('cold start ms:', times)
+
+DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
+time.sleep(2)
+check('home', lambda: (find(r'^(Play|Levels)\.'), shot('home')))
+check('open level 1', lambda: (tap(find(r'^(Play|Levels)\.')), time.sleep(1), shot('level-1')))
+sh(f'dumpsys gfxinfo {PKG} reset')
+for i in range(12):
+    check(f'solve level {i + 1}', lambda i=i: (solve(i, DEN), time.sleep(0.8), i in (1, 6) and shot(f'won-{i + 1}'), tap(find(r'^Next level$')), time.sleep(0.6)))
+g = sh(f'dumpsys gfxinfo {PKG}')
+print('\n'.join(re.findall(r'(?:Total frames|Janky frames|\d+th percentile|\d+th gpu percentile).*', g)[:14]))
+
+check('back to the list', lambda: (sh('input keyevent BACK'), time.sleep(0.8), find('^Level 14$'), shot('levels')))
+check('back to home', lambda: (sh('input keyevent BACK'), time.sleep(0.8), find(r'^Endless\.')))
+check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
+check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
+check('settings', lambda: (tap(find('^Settings$')), time.sleep(1), shot('settings'), sh('input keyevent BACK'), time.sleep(0.8)))
+check('shapes', lambda: (tap(find(r'^Shapes\.')), time.sleep(1), shot('shapes'), sh('input keyevent BACK'), time.sleep(0.8)))
+
+
+def fold():
+    """Opens the phone in the middle of a game and closes it again."""
+    tap(find(r'^Endless\.'))
+    time.sleep(1)
+    for name, size, density in [('fold-open', '1840x2208', 374), ('fold-cover', '968x2376', 420), ('small', '720x1280', 320)]:
+        sh(f'wm size {size}')
+        sh(f'wm density {density}')
+        time.sleep(3)
+        find('board', by=1)
+        shot(name)
+    sh('wm size reset')
+    sh('wm density reset')
+    time.sleep(3)
+    find('board', by=1)
+
+
+check('unfold during a game', fold)
+sh('cmd uimode night yes')
+time.sleep(2)
+shot('dark')
+sh('cmd uimode night no')
+
+mem = re.search(r'TOTAL PSS:\s+(\d+)', sh(f'dumpsys meminfo {PKG}'))
+print('memory MB:', int(mem[1]) // 1024 if mem else '?')
+log = adb('logcat', '-d')
+open(f'{OUT}/logcat.txt', 'w').write(log)
+bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|ReactNativeJS.*(Error|Warn)|ANR in ' + PKG, l)]
+print('crashes and script errors:', len(bad), *bad[:10], sep='\n')
+print('failed:', failed)
+sys.exit(bool(failed or bad))

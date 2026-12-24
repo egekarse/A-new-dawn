@@ -42,7 +42,7 @@ export function SettingsScreen({ go }: { go: Go }) {
   const t = useTheme();
   const v = useStore((d) => d.settings);
   const [ask, setAsk] = useState(false);
-  const flag = (label: string, k: 'sound' | 'haptics' | 'numbers' | 'calm') => (
+  const flag = (label: string, k: 'sound' | 'haptics' | 'numbers' | 'calm' | 'taps') => (
     <Choice label={label} value={v[k]} options={[[true, s.on], [false, s.off]]} onPick={(x) => setSetting(k, x)} />
   );
   return (
@@ -54,6 +54,10 @@ export function SettingsScreen({ go }: { go: Go }) {
         {Platform.OS !== 'web' && flag(s.haptics, 'haptics')}
         {flag(s.numbers, 'numbers')}
         {flag(s.calm, 'calm')}
+        {flag(s.taps, 'taps')}
+        <Txt kind="small" style={{ marginTop: -10, marginBottom: 18 }}>
+          {s.tapsNote}
+        </Txt>
         <Txt kind="title" style={{ marginTop: 14, marginBottom: 8, fontSize: 22, lineHeight: 30 }}>
           {s.howTo}
         </Txt>
