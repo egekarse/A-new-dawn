@@ -33,6 +33,8 @@ describe('numbers', () => {
     expect(parseLength('92', 'cm')).toBe(920);
     expect(parseLength('92,5', 'cm')).toBe(925);
     expect(parseLength('1.2 m', 'cm')).toBe(1200);
+    expect(parseLength('0.925 m', 'cm')).toBe(925);
+    expect(parseLength('1.250', 'cm', true)).toBe(12500);
     expect(parseLength('36', 'in')).toBeCloseTo(914.4);
     expect(parseLength(`5'10"`, 'in')).toBeCloseTo(1778);
     for (const bad of ['', 'abc', '-3', '0', '1e9', '9'.repeat(20)]) expect(parseLength(bad, 'cm')).toBeNull();

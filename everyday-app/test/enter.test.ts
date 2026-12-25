@@ -44,7 +44,7 @@ describe('standing something up inside a lift', () => {
     for (let i = 0; i < 400; i++) {
       const d: V3 = [u(200, 2400), u(200, 2200), u(200, 1200)], c: V3 = [u(800, 1600), u(2000, 2600), u(900, 2200)];
       for (const turn of ['any', 'tilt', 'upright'] as const)
-        expect(Math.min(COMFORT, enterFit(d, u(700, 1200), u(1900, 2200), c, turn).inside.margin)).toBeLessThanOrEqual(insideFit(d, c, turn).margin + 1.01);
+        expect(Math.min(COMFORT, enterFit(d, u(700, 1200), u(1900, 2200), c, turn).inside.margin)).toBeLessThanOrEqual(insideFit(d, c, turn).margin + 15.01); // insideFit ignores a lean that gains less than 15
     }
   });
 });

@@ -6,7 +6,7 @@ import { Hello } from '../draw/Hello';
 import { UnitMark } from '../draw/Hops';
 import { buzz, useEnv, useLayout } from '../ui/env';
 import { Appear, Button, Icon, LengthField, Notice, T, Tap } from '../ui/kit';
-import { Ask, Page, useNav } from '../ui/panels';
+import { Ask, Page, useNav, panels } from '../ui/panels';
 import { RADIUS, useTheme } from '../ui/theme';
 import { Row } from './parts';
 import { Ruler } from './Ruler';
@@ -49,7 +49,8 @@ export function HandPage() {
               <Button style={{ flexGrow: 1 }} kind={k === 'span' && (!u || ((u.from === 'height' || u.from === 'average') && !u.checks.length)) ? 'main' : 'quiet'} title={t.hand.set} label={`${t.hand.set}: ${t.hand[k]}`} onPress={() => (u?.checks.length
                 ? nav.open(<Ask title={t.hand.again} body={t.hand.againBody} actions={[{ title: t.hand.set, kind: 'main', onPress: () => nav.open(<SetPage unit={k} />) }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })
                 : nav.open(<SetPage unit={k} />))} testID={`set-${k}`} />
-              {u && u.checks.length > 0 && <Button style={{ flexGrow: 1 }} kind="quiet" title={t.hand.reset} onPress={() => saveUnit(k, rebuild(k, { ...u, checks: [] }))} />}
+              {u && u.checks.length > 0 && <Button style={{ flexGrow: 1 }} kind="quiet" title={t.hand.reset} onPress={() => nav.open(
+                <Ask title={`${t.hand.reset}?`} body={t.hand.againBody} actions={[{ title: t.hand.reset, kind: 'danger', onPress: () => saveUnit(k, rebuild(k, { ...u, checks: [] })) }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />}
             </View>
           </View>
         );
@@ -151,7 +152,7 @@ export function StartView() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (at.current === 'hello') return false;
+      if (panels.open || at.current === 'hello') return false;
       setStep(at.current === 'guess' ? 'height' : 'hello');
       return true;
     });

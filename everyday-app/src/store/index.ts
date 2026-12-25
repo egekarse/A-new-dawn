@@ -28,28 +28,31 @@ async function write() {
   }
 }
 
-/** Read what was saved. Says whether there was something it could not read. */
+/**
+ * Read what was saved. Says whether there was something in it that made no sense. Throws when the phone would not
+ * let us read at all: starting empty then would soon write over what is there.
+ */
 export async function load(): Promise<{ unreadable: boolean }> {
-  let raw: string | null = null;
+  const raw = await AsyncStorage.getItem(KEY).catch(() => AsyncStorage.getItem(KEY));
+  if (!raw) return { unreadable: false };
+  let s: State | null = null;
   try {
-    raw = await AsyncStorage.getItem(KEY);
-    if (raw) {
-      const s = readState(JSON.parse(raw));
-      if (s) {
-        state = s;
-        emit();
-        return { unreadable: false };
-      }
-    }
+    s = readState(JSON.parse(raw));
   } catch {
-    // Falls through: put it aside below.
+    // Not JSON: put aside below.
   }
-  if (raw) {
-    await AsyncStorage.setItem(ASIDE, raw).catch(() => {});
+  if (!s) {
+    const older = await aside();
+    await AsyncStorage.setItem(ASIDE, older ? `${older}\n\n${raw}` : raw).catch(() => {});
     return { unreadable: true };
   }
+  state = s;
+  emit();
   return { unreadable: false };
 }
+
+/** What was put aside because it could not be read, if anything. */
+export const aside = () => AsyncStorage.getItem(ASIDE).catch(() => null);
 
 export function setSaveErrorHandler(f: (() => void) | null) {
   onSaveError = f;

@@ -32,6 +32,9 @@ export function useGuard(dirty: boolean, onAsk: () => void) {
   });
 }
 
+/** Whether a panel is open, for back handlers of the screens underneath. */
+export const panels = { open: false };
+
 export function PanelHost({ children }: { children: ReactNode }) {
   const [stack, setStack] = useState<Entry[]>([]);
   const [note, setNote] = useState<{ text: string; id: number } | null>(null);
@@ -72,7 +75,7 @@ export function PanelHost({ children }: { children: ReactNode }) {
       close,
       toast: (text) => {
         setNote({ text, id: ++ids.current });
-        say(text);
+        say(text, 600); // after the screen reader has moved back from the panel that just closed
       },
     }),
     [close],
@@ -100,6 +103,7 @@ export function PanelHost({ children }: { children: ReactNode }) {
   }, [back]);
 
   const covered = stack.some((e) => !e.closing);
+  panels.open = covered;
   useBrowserBack(covered, back);
 
   const gone = useCallback((id: number) => {
@@ -188,6 +192,7 @@ function Panel({ entry, top, onGone, onShade }: { entry: Entry; top: boolean; on
     const id = setTimeout(() => readFrom(title.node), MOTION + 120);
     return () => {
       clearTimeout(id);
+      lastPressed.node = opener; // for a panel that takes this one's place
       setTimeout(() => readFrom(opener), MOTION);
     };
   }, [entry.closing, title]);

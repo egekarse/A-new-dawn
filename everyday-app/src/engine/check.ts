@@ -6,8 +6,11 @@ import { cornerFit, diagBelongs, enterFit, flightFit, insideFit, squareFit, thro
 export const TIGHT = 20;
 
 const HAND = new Set<Measure['how']>(['span', 'thumb', 'pace']);
-/** How much of a hand's doubt is the hand itself, and so the same for every side it measured. */
+/** How much of a hand's doubt is the hand itself, and so the same for every side it measured. Our own estimate. */
 const SHARED = 0.85;
+
+/** A hand only guessed from height gives ranges wider than this share of the length. A hand set on paper does not. */
+const ROUGH = 0.125;
 
 type Plain = { w: number; d: number; h: number; diag?: number };
 type PlainPlace = Partial<Record<Field, number>>;
@@ -161,6 +164,36 @@ export function checkStep(item: Item, place: Place): StepResult {
     deciding,
     blur: top && sum > 1 ? { on: top.on, field: top.field, share: top.v / sum } : undefined,
   };
+}
+
+/** What a "yes" leans on without anything having confirmed it, and the side to measure again. */
+export type Lean = { why: 'once' | 'rough'; on: 'item' | 'place'; field: string };
+
+/**
+ * Ranges cannot cover a lost count, or a hand unlike others of its height. A "yes" that either of those would turn
+ * into a "no" is still our best answer, so it stays, but the person is told what it leans on.
+ */
+export function leansOn(item: Item, place: Place, r: StepResult): Lean | null {
+  if (r.status !== 'fits' && r.status !== 'snug') return null;
+  const i0 = plainItem(item);
+  const p0 = plainPlace(place);
+  const fails = (p: PlainPlace, i: Plain) => marginOf(solve(place, p, i, item.turn)) < 0;
+  const sides = [
+    ...(PLACE_FIELDS[place.kind] as readonly Field[]).map((f) => ({ on: 'place' as const, field: f as string, m: place.m[f] })),
+    ...(['w', 'd', 'h'] as const).map((f) => ({ on: 'item' as const, field: f as string, m: item[f] as Measure | undefined })),
+  ];
+  // A place turns out smaller than measured, or a thing larger.
+  const off = (list: typeof sides, by: (m: Measure) => number) => {
+    const p = { ...p0 } as Record<string, number>;
+    const i = { ...i0 } as Record<string, number>;
+    for (const s of list) (s.on === 'place' ? p : i)[s.field] = Math.max(1, s.m!.mm + (s.on === 'place' ? -1 : 1) * by(s.m!));
+    return fails(p as PlainPlace, i as Plain);
+  };
+  const once = sides.find((s) => s.m?.times === 1 && s.m.count && off([s], (m) => m.mm / m.count!));
+  if (once) return { why: 'once', on: once.on, field: once.field };
+  const rough = sides.filter((s) => s.m && HAND.has(s.m.how) && s.m.err > ROUGH * s.m.mm);
+  const all = rough.length > 0 && off(rough, (m) => 1.4 * m.err);
+  return all ? { why: 'rough', on: rough[0]!.on, field: rough[0]!.field } : null;
 }
 
 /** Length that has to stay straight on both sides of a door, when it is long enough to meet a wall there. */

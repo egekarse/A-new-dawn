@@ -71,8 +71,8 @@ export function makeFormat(u: LengthUnit, comma: boolean) {
 export function parseLength(text: string, u: LengthUnit, comma = false): number | null {
   let s = text.trim().toLowerCase().replace(/[’‘′]/g, "'").replace(/[”“″]|''/g, '"').replace(/i\u0307/g, 'i').replace(/inches|inch|inç/, 'in').replace(/feet|foot|fit|ayak/, 'ft');
   // Where the comma marks decimals, 1.234 is one thousand two hundred and thirty-four.
-  if (comma && /^\d{1,3}(\.\d{3})+(,|\D|$)/.test(s)) s = s.replace(/\./g, '');
-  if (!comma && /^\d{1,3}(,\d{3})+(\.|\D|$)/.test(s)) s = s.replace(/,/g, '');
+  if (comma && /^[1-9]\d{0,2}(\.\d{3})+(,|\D|$)/.test(s)) s = s.replace(/\./g, '');
+  if (!comma && /^[1-9]\d{0,2}(,\d{3})+(\.|\D|$)/.test(s)) s = s.replace(/,/g, '');
   s = s.replace(',', '.');
   if (!s) return null;
   // Fractions, the way tapes in inches are read: 32 1/2, 32½, 5' 3 1/4".

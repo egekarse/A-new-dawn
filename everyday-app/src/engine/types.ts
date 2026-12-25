@@ -11,6 +11,8 @@ export type Measure = {
   how: How;
   /** How many hand spans, thumbs or paces were counted, when it was measured that way. */
   count?: number;
+  /** How many times it was counted. One count alone can be one off without anybody noticing. */
+  times?: number;
 };
 
 export type Turn = 'any' | 'tilt' | 'upright';

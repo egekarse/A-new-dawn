@@ -59,11 +59,17 @@ export function MeasureField({ label, value, onChange, preset = 'tape', target }
   const now = value && (TYPED as readonly string[]).includes(value.how) ? (value.how as 'tape') : how;
   const byHand = value && !(TYPED as readonly string[]).includes(value.how);
   const cycle = () => {
-    const next = byHand ? preset : TYPED[(TYPED.indexOf(now) + 1) % TYPED.length]!;
+    const next = TYPED[(TYPED.indexOf(now) + 1) % TYPED.length]!;
     setHow(next);
     if (value) onChange(typed[next](value.mm));
   };
   const name = t.place.how[byHand ? value.how : now];
+  const pill = value && (
+    <>
+      <Icon name={byHand ? 'hand' : now === 'tape' ? 'ruler' : now === 'listed' ? 'tag' : 'eye'} size={16} color={c.soft} />
+      <T kind="small" color={c.soft}>{name}, {f.plus(value)}</T>
+    </>
+  );
   return (
     <View style={{ gap: 8 }}>
       <LengthField label={label} mm={value?.mm ?? null} onChange={(mm) => onChange(mm ? typed[how](mm) : undefined)} right={
@@ -75,10 +81,12 @@ export function MeasureField({ label, value, onChange, preset = 'tape', target }
         </Tap>} />
       {value && (
         <View style={{ flexDirection: 'row' }}>
-          <Tap onPress={cycle} label={`${t.place.howLabel} ${name}, ${f.plus(value)}`} hitSlop={8} style={[st.how, { backgroundColor: c.sunk }]}>
-            <Icon name={byHand ? 'hand' : now === 'tape' ? 'ruler' : now === 'listed' ? 'tag' : 'eye'} size={16} color={c.soft} />
-            <T kind="small" color={c.soft}>{name}, {f.plus(value)}</T>
-          </Tap>
+          {byHand ? (
+            // A count stays a count: calling it a tape reading would make it look far surer than it is.
+            <View style={[st.how, { paddingHorizontal: 0 }]}>{pill}</View>
+          ) : (
+            <Tap onPress={cycle} label={`${t.place.howLabel} ${name}, ${f.plus(value)}`} hitSlop={8} style={[st.how, { backgroundColor: c.sunk }]}>{pill}</Tap>
+          )}
         </View>
       )}
     </View>

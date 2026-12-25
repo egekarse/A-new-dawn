@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import app from '../../app.json';
 import { readState } from '../store/model';
-import { getState, replaceAll, update, useStore, wipe } from '../store';
+import { aside, getState, replaceAll, update, useStore, wipe } from '../store';
 import { openCopy, saveCopy } from '../ui/files';
 import { buzz, useEnv } from '../ui/env';
 import { Button, Choice, Notice, T, TextField, Toggle } from '../ui/kit';
@@ -17,6 +17,8 @@ export function SettingsPage() {
   const nav = useNav();
   const s = useStore((x) => x.settings);
   const set = (p: Partial<typeof s>) => update((x) => ({ settings: { ...x.settings, ...p } }));
+  const [lost, setLost] = useState<string | null>(null);
+  useEffect(() => void aside().then(setLost), []);
   const exportCopy = async () => {
     const day = new Date();
     const stamp = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
@@ -48,6 +50,7 @@ export function SettingsPage() {
       <Group title={t.settings.data} body={t.settings.dataBody}>
         <Button kind="quiet" icon="download" title={t.settings.export} onPress={exportCopy} />
         <Button kind="quiet" icon="upload" title={t.settings.import} onPress={() => nav.open(<ImportPage />)} />
+        {lost && <Button kind="quiet" icon="download" title={t.settings.lost} onPress={() => void saveCopy('karis-unreadable.txt', lost)} />}
         <Button kind="danger" icon="trash" title={t.settings.wipe} onPress={() => nav.open(
           <Ask title={t.settings.wipe} body={t.settings.wipeBody} actions={[{ title: t.settings.wipeYes, kind: 'danger', onPress: () => { void wipe(); nav.close(); } }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />
       </Group>
@@ -91,7 +94,8 @@ function ImportPage() {
       // Not JSON: handled below.
     }
     if (!s) return setBad(true);
-    replaceAll(s);
+    // The ruler's scale belongs to this phone's screen, not to the one the copy came from.
+    replaceAll({ ...s, screens: getState().screens });
     buzz('done');
     nav.close();
     nav.toast(t.settings.imported);

@@ -87,7 +87,7 @@ export function exampleHome(names: { door: string; lift: string; corner: string;
   const m = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tape(v)])) as Place['m'];
   return [
     { id: 'ex-lift', name: names.lift, kind: 'lift', createdAt: 1, m: m({ dw: 1000, dh: 2100, w: 1100, d: 1400, h: 2400 }) },
-    { id: 'ex-door', name: names.door, kind: 'opening', createdAt: 2, m: { w: { mm: 860, err: 34, how: 'span', count: 4.25 }, h: tape(2030) } },
+    { id: 'ex-door', name: names.door, kind: 'opening', createdAt: 2, m: { w: { mm: 860, err: 34, how: 'span', count: 4.25, times: 2 }, h: tape(2030) } },
     { id: 'ex-corner', name: names.corner, kind: 'corner', createdAt: 3, m: m({ a: 1150, b: 1050, h: 2600 }) },
     { id: 'ex-niche', name: names.niche, kind: 'spot', createdAt: 4, air: 20, m: m({ w: 720, d: 700, h: 1950 }) },
     { id: 'ex-boot', name: names.boot, kind: 'boot', createdAt: 5, m: m({ dw: 1000, dh: 700, w: 1050, d: 850, h: 800 }) },
@@ -115,6 +115,8 @@ function readMeasure(x: unknown): Measure | null {
   const m: Measure = { mm, err: num(o.err, 0, MOST_MM) ?? 5, how: oneOf(o.how, HOWS, 'tape') };
   const count = num(o.count, 0, 10000);
   if (count) m.count = count;
+  const times = num(o.times, 1, 1000);
+  if (times) m.times = times;
   return m;
 }
 
@@ -170,7 +172,7 @@ function readHand(x: unknown): Hand | null {
       tries: list(u.tries).filter((t): t is number => num(t, 5, 2000) !== null),
       checks: list(u.checks).flatMap((c) => {
         const k2 = obj(c);
-        const count = k2 && num(k2.count, 0.1, 10000), m = k2 && num(k2.mm, 1, 100000);
+        const count = k2 && num(k2.count, 0.1, 10000), m = k2 && num(k2.mm, 1, MOST_MM);
         return count && m ? [{ count, mm: m, at: num(k2!.at, 0, 1e15) ?? 0 }] : [];
       }),
       base: { mm: bmm, se: bse, wander: bw },

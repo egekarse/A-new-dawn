@@ -86,6 +86,10 @@ export function squareFit(d: V3, c: V3, turn: Turn, opts: { yaw?: boolean } = {}
 /** Room at which nobody needs a cleverer way of carrying it. */
 export const COMFORT = 50;
 
+/** A cleverer way of carrying it has to bring real room, unless the simple way does not work at all. */
+const worthIt = (f: Fit, than: Fit) =>
+  than.margin < 0 ? f.margin > than.margin + 2 : Math.min(f.margin, COMFORT) > than.margin + 15;
+
 /** Golden section search for the maximum of f on [lo, hi]; f must have one peak there. */
 function peak(f: (x: number) => number, lo: number, hi: number, it = 24): [number, number] {
   const g = 0.6180339887;
@@ -211,10 +215,10 @@ export function crossFit(d: V3, c: V3): Fit | null {
 /** Put a box inside a closed space (a lift, a car boot, a bag). */
 export function insideFit(d: V3, c: V3, turn: Turn): Fit {
   const sq = squareFit(d, c, turn);
-  if (sq && sq.margin >= 0) return sq;
+  if (sq && sq.margin >= COMFORT) return sq;
   let best = sq;
   const t = tiltFit(d, c, turn, [0, 1, 2], 'lean');
-  if (t && (!best || t.margin > best.margin)) best = t;
+  if (t && (!best || worthIt(t, best))) best = t;
   // A box inside a box never has the larger sum of sides, nor the larger smallest side.
   const sum = (v: V3) => v[0] + v[1] + v[2];
   if (best && best.margin < 0 && turn === 'any' && sum(d) <= sum(c) && Math.min(...d) <= Math.min(...c)) {
@@ -244,11 +248,8 @@ export function enterFit(d: V3, w: number, h: number, c: V3, turn: Turn, diag?: 
   }
   if (diag !== undefined && turn === 'any') pass[0] = Math.max(pass[0], Math.min(w - Math.max(diag, leastDiag(d[2], d[1])), h - d[0]));
   const plain = Math.max(...pass);
-  let best: Fit | null = null;
-  // As it stands first, then on end or on its side. Comfortable is good enough, as everywhere here.
-  for (const up of [1, 0, 2] as const) {
-    const q = stay[up];
-    if (!q || (best && best.margin >= COMFORT)) continue;
+  /** Room for getting it to stand with this side up: straight in, or swung over from another side. */
+  const swing = (up: 0 | 1 | 2) => {
     let way = pass[up];
     let stand: number | undefined;
     for (const v of [0, 1, 2] as const) {
@@ -261,14 +262,35 @@ export function enterFit(d: V3, w: number, h: number, c: V3, turn: Turn, diag?: 
         stand = need;
       }
     }
+    return { way, stand };
+  };
+  let best: Fit | null = null;
+  // As it stands first, then on end or on its side. Comfortable is good enough, as everywhere here.
+  for (const up of [1, 0, 2] as const) {
+    const q = stay[up];
+    if (!q || (best && best.margin >= COMFORT)) continue;
+    const s = swing(up);
+    const way = s.way;
+    let stand = s.stand;
     // Not worth mentioning when it can simply go in the way it will stand.
     if (pass[up] >= Math.min(q.margin, COMFORT)) stand = undefined;
     const margin = Math.min(q.margin, way);
     if (!best || margin > best.margin + 1) best = { margin, pose: pose(squareMove(q.perm, d, false), permMatrix(q.perm), 0, d), ...(stand && { stand }) };
   }
-  // Leaning in a corner is past the high point of the swing already.
-  const free = inside.pose.move === 'lean' || inside.pose.move === 'cross';
-  if (free && inside.margin > best!.margin) best = inside;
+  if (best!.margin < COMFORT) {
+    // Leaning against a wall, or standing across the corners of the floor. Turned past its highest point it counts
+    // as the side it came in on. Short of that it still has to be swung over, like any standing thing.
+    for (const f of [tiltFit(d, c, turn, [0, 2], 'lean'), tiltFit(d, c, turn, [1], 'lean'), inside.pose.move === 'cross' ? inside : null]) {
+      if (!f) continue;
+      const steep = (k: 0 | 1 | 2) => Math.abs(f.pose.R[3 + k]!) / d[k];
+      const up = ([0, 1, 2] as const).reduce((x, y) => (steep(y) > steep(x) ? y : x));
+      // Only something that ends up standing square to the floor has room below it to be swung over first.
+      const { way, stand } = f.pose.move !== 'cross' && steep(up) * d[up] > 0.999 ? swing(up) : { way: Math.max(pass[up], through.margin > plain + 1 ? through.margin : -Infinity), stand: undefined };
+      const margin = Math.min(f.margin, way);
+      const got: Fit = { ...f, margin, ...(stand && pass[up] < Math.min(f.margin, COMFORT) && { stand }) };
+      if (worthIt(got, best!)) best = got;
+    }
+  }
   return { through, inside: best! };
 }
 
@@ -299,10 +321,10 @@ export function throughFit(d: V3, w: number, h: number, turn: Turn, diag?: numbe
       best = { margin: m, pose: pose('hook', R, ang, d) };
     }
   }
-  if (best.margin < 0) {
+  if (best.margin < COMFORT) {
     // Something that may lie down gains nothing by tipping forwards; something that may not, does.
     const t = tiltFit(d, c, turn, turn === 'tilt' ? [0, 2] : [2], 'tilt');
-    if (t && t.margin > best.margin + 2) best = t;
+    if (t && worthIt(t, best)) best = t;
   }
   return best;
 }
@@ -359,7 +381,8 @@ export function cornerFit(d: V3, a: number, b: number, h: number, turn: Turn): F
     consider({ margin: m, pose: pose(sq === 'asis' && turns ? 'swing' : sq, R, 0, d) });
   }
   if (firstOk) return firstOk;
-  if (best!.margin < 0 && turn !== 'upright') {
+  if (best!.margin < COMFORT && turn !== 'upright') {
+    const flat: Fit = best!;
     // Raise one end: the footprint gets shorter while the height grows.
     for (const s of SQUARE) {
       if (!s.upright && turn !== 'any') continue;
@@ -371,7 +394,8 @@ export function cornerFit(d: V3, a: number, b: number, h: number, turn: Turn): F
         return Math.min(cornerSlack(a, b, k[0], k[2]), h - k[1]);
       };
       const [ang, m] = search(f, 2, turn === 'tilt' ? MAX_TILT : 80, 13);
-      if (m > best!.margin + 2) best = { margin: m, pose: pose('raise', mul(rot(axis, ang), P), ang, d) };
+      const f2: Fit = { margin: m, pose: pose('raise', mul(rot(axis, ang), P), ang, d) };
+      if (worthIt(f2, flat) && f2.margin > best!.margin) best = f2;
     }
   }
   return best!;

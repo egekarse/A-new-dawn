@@ -4,7 +4,7 @@ import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { CARD_LONG, CARD_SHORT } from '../engine/hand';
 import { update, useStore } from '../store';
 import { useEnv, useLayout } from '../ui/env';
-import { Button, IconButton, T, web } from '../ui/kit';
+import { Button, IconButton, Notice, T, web } from '../ui/kit';
 import { FONT, RADIUS, useTheme } from '../ui/theme';
 
 /** A foldable has two screens, and each needs its own match. */
@@ -136,6 +136,7 @@ export function Ruler({ mm, onChange, height, body, children }: { mm: number; on
       <T color={c.soft}>{body ?? t.ruler.body}</T>
       <T kind="title" accessibilityLiveRegion="polite">{f.measure(fine)}</T>
       <Slide px={mm * scale} onPx={(px) => onChange(px / scale)} max={max} height={height} tick={scale} step={scale * (f.unit === 'cm' ? 0.5 : 25.4 / 16)} label={t.ruler.line} text={f.measure(fine)} />
+      {mm * scale >= max - 1 && <Notice kind="small" color={c.warn}>{t.ruler.end}</Notice>}
       <Button kind="plain" title={t.ruler.redo} onPress={() => { setGuessed(scale); setMatching(true); }} />
       {children}
     </View>

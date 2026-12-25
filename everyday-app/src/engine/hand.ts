@@ -66,7 +66,8 @@ function start(key: UnitKey, mm: number, se: number, from: Unit['from'], tries: 
 }
 
 export function handFromHeight(heightMm: number, from: 'height' | 'average' = 'height'): Hand {
-  const make = (k: UnitKey) => start(k, heightMm * FROM_HEIGHT[k].share, FROM_HEIGHT[k].se, from);
+  // Without a height, the height is a guess as well.
+  const make = (k: UnitKey) => start(k, heightMm * FROM_HEIGHT[k].share, FROM_HEIGHT[k].se * (from === 'average' ? 1.25 : 1), from);
   return { span: make('span'), thumb: make('thumb'), pace: make('pace') };
 }
 
@@ -107,7 +108,7 @@ function habitOf(key: UnitKey, u: Unit): number {
   if (u.checks.length < 2) return SETTING;
   const more = sound(key, u).map((c) => (c.mm / (c.count * u.mm) - 1) ** 2 - (Math.max(1, c.count) * u.wander ** 2) / c.count ** 2);
   const sum = more.reduce((a, b) => a + b, 0);
-  return Math.sqrt(Math.max(0.01 ** 2, (5 * SETTING ** 2 + Math.max(0, sum)) / (5 + u.checks.length - 1)));
+  return Math.sqrt(Math.max(0.01 ** 2, (5 * SETTING ** 2 + Math.max(0, sum)) / (5 + more.length - 1)));
 }
 
 /** Standard deviation of a total of `count` units, split into what repeats and what does not. */
@@ -145,7 +146,7 @@ export function measureWith(key: UnitKey, u: Unit, all: number[]): Measure {
   // A leftover part is rounded to the same quarter every time, so counting again does not average that away.
   const same = n > 1 && c % 1 > 0.01 ? PART_SD * u.mm * Math.sqrt(1 - 1 / n) : 0;
   const mm = c * u.mm;
-  return { mm, err: roundUp(Z * Math.hypot(r, bias, same)), how: key, count: c };
+  return { mm, err: roundUp(Z * Math.hypot(r, bias, same)), how: key, count: c, times: n };
 }
 
 const roundUp = (x: number) => Math.max(1, Math.ceil(x));
@@ -190,7 +191,7 @@ function settle(key: UnitKey, u: Unit): Unit {
     mm = sum / w;
     se = Math.sqrt(1 / w) / mm;
     if (u.checks.length > 1) {
-      const ss = u.checks.reduce((a, c) => a + ((c.mm - c.count * mm) / mm) ** 2 / Math.max(1, c.count), 0);
+      const ss = u.checks.reduce((a, c) => a + Math.max(0, ((c.mm - c.count * mm) / mm) ** 2 / Math.max(1, c.count) - c.count * setting(key, c.count) ** 2), 0);
       wander = Math.sqrt((6 * base.wander ** 2 + ss) / (6 + u.checks.length - 1));
     }
   }
@@ -219,7 +220,7 @@ export function measureWithFixed(how: 'paper' | 'card', unitMm: number, all: num
   const part = c - whole > 0.01;
   // Each time the sheet is moved the mark is off by about 1.5 mm.
   const random = Math.sqrt(Math.max(1, whole) * 1.5 ** 2 + (part ? (0.03 * unitMm) ** 2 : 0));
-  return { mm: c * unitMm, err: roundUp(Z * (random / Math.sqrt(counts.length))), how, count: c };
+  return { mm: c * unitMm, err: roundUp(Z * (random / Math.sqrt(counts.length))), how, count: c, times: counts.length };
 }
 
 export const PAPERS = { a4: { long: 297, short: 210 }, letter: { long: 279.4, short: 215.9 } } as const;

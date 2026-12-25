@@ -35,9 +35,20 @@ export function buzz(kind: 'tap' | 'done' = 'tap') {
   void (kind === 'tap' ? Haptics.selectionAsync() : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)).catch(() => {});
 }
 
-/** Said aloud by a screen reader. A browser has live regions for this, so only the phone needs it. */
-export function say(text: string) {
-  if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: false });
+/**
+ * Said aloud by a screen reader. A browser has live regions for this, so only the phone needs it. Things said at the
+ * same moment are said together, because a second message would cut the first one off.
+ */
+let words: string[] = [];
+let speak: ReturnType<typeof setTimeout> | undefined;
+export function say(text: string, wait = 60) {
+  if (Platform.OS === 'web') return;
+  words.push(text);
+  clearTimeout(speak);
+  speak = setTimeout(() => {
+    AccessibilityInfo.announceForAccessibilityWithOptions(words.join('. '), { queue: false });
+    words = [];
+  }, wait);
 }
 
 type Node = ComponentRef<typeof View>;

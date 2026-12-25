@@ -4,12 +4,11 @@ import { tape } from '../engine/hand';
 import type { Field, Place, PlaceKind } from '../engine/types';
 import { PLACE_FIELDS } from '../engine/types';
 import { newId } from '../store/model';
-import { update } from '../store';
+import { getState, update } from '../store';
 import { buzz, useEnv } from '../ui/env';
 import { Button, Choice, IconButton, LengthField, T, TextField, Toggle, Unreadable } from '../ui/kit';
 import { Ask, Page, useGuard, useNav } from '../ui/panels';
 import { useTheme } from '../ui/theme';
-import { getState } from '../store';
 import { MeasureField, PLACE_ICON } from './parts';
 
 const ON_WAY: Record<PlaceKind, boolean> = { opening: true, lift: true, corner: true, stairs: true, spot: false, boot: false, bag: false };
@@ -23,6 +22,8 @@ export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { ki
   const [kind, setKind] = useState<PlaceKind>(place?.kind ?? seed?.kind ?? 'opening');
   const [name, setName] = useState(place?.name ?? '');
   const [m, setM] = useState<Place['m']>(place?.m ?? seed?.m ?? {});
+  // The inside of a lift or boot, kept in case the kind is only looked at as a door for a moment.
+  const inside = useRef<Place['m']>({ w: undefined, h: undefined });
   const [way, setWay] = useState(place ? getState().way.includes(place.id) : ON_WAY[kind]);
   const [air, setAir] = useState(place?.air ?? 0);
   const [free, setFree] = useState(!!place?.free);
@@ -62,7 +63,8 @@ export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { ki
     setKind(k);
     // A door's width is a door's width, whether it opens on a room, a lift or a car.
     const mouth = (x: PlaceKind) => x === 'lift' || x === 'boot';
-    if (kind === 'opening' && mouth(k)) setM((o) => ({ ...o, dw: o.dw ?? o.w, dh: o.dh ?? o.h, w: undefined, h: undefined }));
+    if (kind === 'opening' && mouth(k)) setM((o) => ({ ...o, dw: o.dw ?? o.w, dh: o.dh ?? o.h, ...inside.current }));
+    if (mouth(kind) && k === 'opening') inside.current = { w: m.w, h: m.h };
     if (mouth(kind) && k === 'opening') setM((o) => ({ ...o, w: o.dw, h: o.dh, dw: undefined, dh: undefined }));
     if (!place) setWay(ON_WAY[k]);
   };

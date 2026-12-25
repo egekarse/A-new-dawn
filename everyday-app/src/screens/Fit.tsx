@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { bottleneck, stepFor, isComplete, largest, straightRun, stripped } from '../engine/check';
+import { bottleneck, stepFor, isComplete, largest, leansOn, straightRun, stripped } from '../engine/check';
 import { listed } from '../engine/hand';
 import type { Item, ItemKind, Place, Status, StepResult } from '../engine/types';
 import { EXAMPLE_WAY, exampleHome, isExample, newId, TYPICAL, typicalItem } from '../store/model';
@@ -61,7 +61,8 @@ export function FitView() {
     const own = (['w', 'd', 'h'] as const).some((k) => plain[k].mm !== draft[k].mm);
     // Sizes somebody typed stay. Only our example sizes make way for the next example.
     const next = typicalItem(kind);
-    put(own ? { ...next, w: draft.w, d: draft.d, h: draft.h } : next);
+    const turn = draft.turn === plain.turn ? next.turn : draft.turn;
+    put(own ? { ...next, w: draft.w, d: draft.d, h: draft.h, turn, diag: draft.diag, strip: draft.strip } : next);
     if (!own) setTyped({ w: true, d: true, h: true });
   };
 
@@ -77,9 +78,18 @@ export function FitView() {
   const wayResults = onWay.flatMap((p) => results.get(p.id) ?? []);
   const worst = bottleneck(wayResults);
   const bare = worst?.status === 'no' ? stripped(settled) : null;
-  const bareOk = !!bare && onWay.filter(isComplete).every((p) => stepFor(bare, p).status !== 'no');
+  const bareOk = !!bare && onWay.every((p) => isComplete(p) && ['fits', 'snug'].includes(stepFor(bare, p).status));
   // A door with a wall close behind it stops long things, and only a corner on the way tells us about the wall.
   const run = onWay.some((p) => p.kind === 'corner') ? 0 : Math.max(0, ...onWay.map((p) => { const r = results.get(p.id); return (r && straightRun(p, r)) || 0; }));
+  // Said once, for the first place whose "yes" rests on a single count or a guessed hand.
+  const lean = useMemo(() => {
+    if (worst?.status !== 'fits' && worst?.status !== 'snug') return null;
+    for (const p of onWay) {
+      const l = isComplete(p) && leansOn(settled, p, stepFor(settled, p));
+      if (l) return { text: l.why === 'rough' ? t.detail.guessed : t.detail.once(l.on === 'item' ? t.fit.size[l.field as 'w'] : `${p.name}, ${(t.place.fields[p.kind] as Record<string, string>)[l.field]}`) };
+    }
+    return null;
+  }, [onWay, settled, worst?.status, t]);
   // One unmeasured door is enough to not know, unless something else already stops it.
   const gap = onWay.find((p) => !isComplete(p));
 
@@ -111,7 +121,8 @@ export function FitView() {
           <LengthField key={k} big testID={`dim-${k}`} label={t.fit.size[k]} mm={typed[k] ? draft[k].mm : null}
             onChange={(mm) => {
               setTyped((o) => ({ ...o, [k]: !!mm }));
-              if (mm) set({ [k]: listed(mm) });
+              // Emptied: go back to an ordinary size, not to the last digit that was left.
+              set({ [k]: mm ? listed(mm) : typicalItem(draft.kind)[k] });
             }} />
         ))}
       </View>
@@ -156,6 +167,7 @@ export function FitView() {
         <View style={{ gap: 8 }}>
           {gap && worst?.status !== 'no' ? <Verdict status="unsure" title={t.fit.missing} sub={t.fit.first(gap.name)} /> : worst && <Verdict status={worst.status} title={verdict[worst.status]} sub={bareOk ? `${spareText(env, worst)}. ${t.detail.strippedOk}` : spareText(env, worst)} />}
           {!!run && worst?.status !== 'no' && <T kind="small" color={c.soft}>{t.detail.run(env.f.len(run))}</T>}
+          {lean && !gap && <T kind="small" color={c.soft}>{lean.text}</T>}
           <T kind="small" color={c.soft} style={{ marginTop: 6 }}>{t.fit.way}</T>
           {onWay.map(line)}
           {!gap && <Button kind="plain" title={t.fit.limits} onPress={() => nav.open(<LimitsPage />)} />}

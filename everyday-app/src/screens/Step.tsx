@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { checkStep, isComplete, nearestFix, statusOf, straightRun, stripped, tightFor } from '../engine/check';
+import { checkStep, isComplete, leansOn, nearestFix, statusOf, straightRun, stripped, tightFor } from '../engine/check';
+import { COMFORT } from '../engine/solve';
 import type { Field, Measure, PartResult, Place } from '../engine/types';
 import { update, useStore } from '../store';
 import { MoveArt } from '../draw/MoveArt';
@@ -9,6 +10,7 @@ import { Appear, Button, Choice, Icon, IconButton, T } from '../ui/kit';
 import { Page, useNav } from '../ui/panels';
 import { RADIUS, useTheme } from '../ui/theme';
 import { spareText } from './Fit';
+import { HandPage } from './Hand';
 import { MeasurePage } from './Measure';
 import { PlacePage } from './PlaceEditor';
 import { STATUS_ICON, useStatusLook } from './parts';
@@ -22,6 +24,7 @@ export function StepPage({ placeId }: { placeId: string }) {
   const { width, wide, height } = useLayout();
   const place = useStore((s) => s.places.find((p) => p.id === placeId));
   const item = useStore((s) => s.draft);
+  const guessed = useStore((s) => !s.hand || (s.hand.span.from !== 'tries' && s.hand.span.from !== 'typed' && !s.hand.span.checks.length));
   const cornered = useStore((s) => s.places.some((p) => p.kind === 'corner' && s.way.includes(p.id)));
   const [picked, setPicked] = useState<number | null>(null);
   const [replay, setReplay] = useState(0);
@@ -49,9 +52,10 @@ export function StepPage({ placeId }: { placeId: string }) {
   const fields = t.place.fields[place.kind] as Record<string, string>;
   const how = part.margin < 0 && part.high < 0 ? (part.part === 'inside' ? t.detail.noRoom : t.detail.noWay) : moveText(env, part);
   const blur = r.status === 'unsure' ? r.blur : undefined;
-  const again = () => {
-    if (!blur) return;
-    const label = blur.on === 'place' ? fields[blur.field]! : blur.field === 'diag' ? t.fit.diag : t.fit.size[blur.field as 'w'];
+  const lean = leansOn(item, place, r);
+  const nameOf = (on: 'item' | 'place', field: string) => (on === 'place' ? fields[field]! : field === 'diag' ? t.fit.diag : t.fit.size[field as 'w']);
+  const again = (blur: { on: 'item' | 'place'; field: string }) => {
+    const label = nameOf(blur.on, blur.field);
     nav.open(<MeasurePage target={t.measure.forTarget(label, blur.on === 'place' ? place.name : t.fit.kinds[item.kind])} onUse={(m: Measure) =>
       update((s) => blur.on === 'place'
         ? { places: s.places.map((p): Place => (p.id === place.id ? { ...p, own: true, m: { ...p.m, [blur.field as Field]: m } } : p)) }
@@ -80,22 +84,31 @@ export function StepPage({ placeId }: { placeId: string }) {
       </Appear>
       {blur && (
         <View style={{ gap: 12 }}>
-          <T>{blur.on === 'place' ? t.detail.blurPlace(fields[blur.field]!) : t.detail.blurItem(blur.field === 'diag' ? t.fit.diag : t.fit.size[blur.field as 'w'])}</T>
-          <Button title={t.detail.remeasure} icon="hand" onPress={again} testID="remeasure" />
+          <T>{(blur.on === 'place' ? t.detail.blurPlace : t.detail.blurItem)(nameOf(blur.on, blur.field))}</T>
+          <Button title={t.detail.remeasure} icon="hand" onPress={() => again(blur)} testID="remeasure" />
+        </View>
+      )}
+      {lean && (
+        <View style={{ gap: 12 }}>
+          <T>{lean.why === 'once' ? t.detail.once(nameOf(lean.on, lean.field)) : t.detail.guessed}</T>
+          {lean.why === 'rough' && guessed ? (
+            <Button kind="quiet" title={t.hand.set} icon="hand" onPress={() => nav.open(<HandPage />)} />
+          ) : (
+            <Button kind="quiet" title={t.detail.remeasure} icon="hand" onPress={() => again(lean)} testID="remeasure" />
+          )}
         </View>
       )}
       {run && <T>{t.detail.run(f.len(run))}</T>}
       {fix && <T>{t.detail.fix[fix.side](f.len(fix.max))}</T>}
-      {part.stand && part.margin < 50 && <T>{(UPRIGHT.includes(part.pose.move) ? t.detail.standUp : t.detail.turnOver)(f.len(part.stand))}</T>}
+      {part.stand && part.margin < COMFORT && <T>{(UPRIGHT.includes(part.pose.move) ? t.detail.standUp : t.detail.turnOver)(f.len(part.stand))}</T>}
       {place.kind === 'spot' && !place.free && item.turn === 'any' && item.h.mm > Math.max(item.w.mm, item.d.mm) && tall >= 2300 && <T>{t.detail.raiseRoom(f.len(tall))}</T>}
       {item.kind === 'mattress' && r.status !== 'fits' && <T>{t.detail.stiff}</T>}
-      {light && <T>{checkStep(light, place).margin >= 0 ? t.detail.strippedOk : t.detail.strippedNo}</T>}
+      {light && <T>{['fits', 'snug'].includes(checkStep(light, place).status) ? t.detail.strippedOk : t.detail.strippedNo}</T>}
       {r.margin >= 0 && r.status !== 'unsure' && <T kind="small" color={c.soft}>{t.detail.allow}</T>}
       {place.kind === 'spot' && !!place.air && <T kind="small" color={c.soft}>{t.detail.air(f.len(place.air))}</T>}
       {place.kind === 'stairs' && <T kind="small" color={c.soft}>{t.detail.stairsNote}</T>}
     </Page>
   );
-
 }
 
 /** What to do here, in one line. */

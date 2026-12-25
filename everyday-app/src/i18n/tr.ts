@@ -46,6 +46,7 @@ export const tr: Strings = {
     yours: { span: 'Senin karışın', thumb: 'Senin parmağın', pace: 'Senin adımın' },
     ways: 'Ölçme yolu',
     leftOut: (n, all) => `${all} sayımın ${n} tanesi birbirini tutuyor, gerisi hesaba katılmadı`,
+    nth: (n, count) => `${n}. sayım: ${count}`,
     apart: 'Sayımların arasında bir fark var, birinde şaşırmış olabilirsin. Hangisi doğru görmek için bir daha say.',
     byTape: 'Metreyle ölçüldü',
     minusOne: 'Sonuncuyu geri al',
@@ -59,6 +60,7 @@ export const tr: Strings = {
     maybe: { shorter: 'Büyük ihtimalle daha kısa', longer: 'Büyük ihtimalle daha uzun' }, same: 'Aşağı yukarı aynı',
   },
   ruler: {
+    end: 'Bu ekran buraya kadar ölçebiliyor. Daha uzunu için cetvel ya da metre gerekir.',
     title: 'Ekran cetveli',
     body: 'Bir ucunu başlangıç çizgisine koy, mavi çizgiyi öbür ucuna kaydır.',
     calibrate: 'Önce bir banka kartıyla eşleştir',
@@ -161,6 +163,8 @@ export const tr: Strings = {
     strippedNo: 'Parçalarını söksen de geçmez.',
     stairsNote: 'Her merdiven farklıdır. Burada sıradan bir eğim varsaydık, korkuluğu hesaba katmadık.',
     editPlace: 'Bu yeri düzenle',
+    once: (field) => `Tek bir ölçü yalnızca bir kez sayıldı: ${field}. Sayarken bir şaştıysan sonuç değişir, bir kez daha say.`,
+    guessed: 'Bu sonuç, boyundan tahmin edilen bir el ölçüsüne dayanıyor. Emin olmak için elini kâğıtla ayarla, sonra yeniden ölç.',
     run: (x) => `Boylamasına geçiyor, bu yüzden kapının iki yanında da yaklaşık ${x} düz boşluk ister. Duvar daha yakınsa giriş yoluna bir koridor köşesi ekle.`,
     allow: 'Parmaklar, kulplar ve ambalaj için biraz daha pay bırak.',
   },
@@ -229,6 +233,7 @@ export const tr: Strings = {
     look: 'Önce bir göz atayım',
   },
   settings: {
+    lost: 'Okunamayan kopyayı kaydet',
     title: 'Ayarlar', language: 'Dil', auto: 'Telefondaki gibi', theme: 'Görünüm', themes: { auto: 'Telefondaki gibi', light: 'Açık', dim: 'Loş', dark: 'Koyu' },
     unit: 'Ölçü birimi', units: { cm: 'Santimetre', in: 'İnç' }, paper: 'Kullandığın kâğıt', haptics: 'Her dokunuşta titreşim',
     data: 'Verilerin', dataBody: 'Her şey bu telefonda durur. Karış hesap istemez, internete hiç bağlanmaz.',

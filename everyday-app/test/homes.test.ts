@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { checkStep, straightRun } from '../src/engine/check';
+import { checkStep, leansOn, straightRun } from '../src/engine/check';
 import { handFromHeight, listed, measureWith, unitFromTries } from '../src/engine/hand';
 import type { Item, Measure, Place, PlaceKind } from '../src/engine/types';
 
@@ -27,6 +27,8 @@ it.each(['height', 'paper'] as const)('almost never says yes to a thing that doe
   let yes = 0;
   let wrong = 0;
   let unsure = 0;
+  let warned = 0;
+  let caught = 0;
   const N = 1500;
   for (let k = 0; k < N; k++) {
     const tall = 1690 + 95 * r.n();
@@ -52,13 +54,19 @@ it.each(['height', 'paper'] as const)('almost never says yes to a thing that doe
     const size = [r.between(t[0], t[1]), r.between(t[2], t[3]), r.between(t[4], t[5])] as const;
     const thing = (f: (mm: number) => Measure): Item => ({ id: 'i', name: '', kind: 'box', turn: 'any', createdAt: 0, w: f(size[0]), d: f(size[1]), h: f(size[2]) });
     const place = (f: (mm: number) => Measure): Place => ({ id: 'p', name: '', kind, createdAt: 0, m: Object.fromEntries(m.map(([a, v]) => [a, f(v)])) });
-    const said = checkStep(thing(listed), place((mm) => measureWith('span', unit, [count(mm)]))).status;
+    const [it, at] = [thing(listed), place((mm) => measureWith('span', unit, [count(mm)]))];
+    const step = checkStep(it, at);
+    const said = step.status;
     if (said === 'unsure') unsure++;
     if (said !== 'fits' && said !== 'snug') continue;
     yes++;
-    if (checkStep(thing(exact), place(exact)).margin < 0) wrong++;
+    const warn = leansOn(it, at, step);
+    if (warn) warned++;
+    if (checkStep(thing(exact), place(exact)).margin >= 0) continue;
+    wrong++;
+    if (warn) caught++;
   }
-  console.log(how, { yes: yes / N, wrong: wrong / yes, unsure: unsure / N });
+  console.log(how, { yes: yes / N, wrong: wrong / yes, unsure: unsure / N, warned: warned / yes, caught: caught / wrong });
   expect(wrong / yes).toBeLessThan(0.015);
   expect(unsure / N).toBeLessThan(0.4);
 });
@@ -70,4 +78,27 @@ it('says how much straight room a door needs when a long thing goes through leng
   expect(run(thing(2200, 950, 850))).toBe(2200);
   expect(run(thing(600, 600, 850))).toBeNull();
   expect(run(thing(2200, 1500, 1200))).toBeNull();
+});
+
+it('never gives a worse answer when the place gets bigger', () => {
+  const r = rng(11);
+  const rank = { no: 0, unsure: 1, snug: 2, fits: 3 };
+  for (let k = 0; k < 400; k++) {
+    const kind = Object.keys(SIZES)[k % 5] as PlaceKind;
+    const m = Object.entries(SIZES[kind]!).map(([f, [a, b]]) => [f, r.between(a, b)] as const);
+    const t = THINGS[k % THINGS.length]!;
+    const i: Item = { id: 'i', name: '', kind: 'box', turn: 'any', createdAt: 0, w: listed(r.between(t[0], t[1])), d: listed(r.between(t[2], t[3])), h: listed(r.between(t[4], t[5])) };
+    const at = (by: number) => checkStep(i, { id: 'p', name: '', kind, createdAt: 0, m: Object.fromEntries(m.map(([f, v]) => [f, exact(v + by)])) });
+    for (const [a, b] of [[0, 15], [15, 40], [40, 100]] as const) expect(rank[at(b).status], `${kind} ${m} ${i.w.mm} ${i.d.mm} ${i.h.mm} ${a} ${b}`).toBeGreaterThanOrEqual(rank[at(a).status]);
+  }
+});
+
+it('says when a yes leans on a single count, and is quiet once there are two', () => {
+  const i: Item = { id: 'i', name: '', kind: 'box', turn: 'any', createdAt: 0, w: exact(1800), d: exact(700), h: exact(800) };
+  const hand = unitFromTries('span', [200, 200, 200]);
+  const door = (counts: number[]): Place => ({ id: 'p', name: '', kind: 'opening', createdAt: 0, m: { w: measureWith('span', hand, counts), h: exact(2000) } });
+  const lean = (p: Place) => leansOn(i, p, checkStep(i, p));
+  expect(lean(door([4.25]))).toEqual({ why: 'once', on: 'place', field: 'w' });
+  expect(lean(door([4.25, 4.25]))).toBeNull();
+  expect(lean(door([7]))).toBeNull();
 });

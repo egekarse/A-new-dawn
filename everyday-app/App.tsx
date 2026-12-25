@@ -36,12 +36,17 @@ const TABS: { key: Tab; icon: IconName }[] = [
 export default function App() {
   const [fonts, fontError] = useFonts({ Figtree_400Regular, Figtree_500Medium, Figtree_600SemiBold, Gabarito_600SemiBold, Gabarito_700Bold });
   const [ready, setReady] = useState<{ unreadable: boolean } | null>(null);
+  const [failed, setFailed] = useState(false);
   const settings = useStore((s) => s.settings);
   const scheme = useColorScheme();
   const calm = useCalm();
 
+  const start = () => {
+    setFailed(false);
+    load().then(setReady, () => setFailed(true));
+  };
   useEffect(() => {
-    void load().then(setReady);
+    start();
     const sub = AppState.addEventListener('change', (s) => s !== 'active' && flush());
     if (Platform.OS === 'web') return browserSetup();
     return () => sub.remove();
@@ -61,9 +66,10 @@ export default function App() {
     }
   }, [theme, lang]);
   useEffect(() => {
-    if (up) void SplashScreen.hideAsync().catch(() => {});
-  }, [up]);
+    if (up || failed) void SplashScreen.hideAsync().catch(() => {});
+  }, [up, failed]);
 
+  if (failed) return <SafeAreaProvider><ThemeContext.Provider value={theme}><EnvContext.Provider value={env}><View style={{ flex: 1, backgroundColor: theme.ground }}><Broken onRetry={start} /></View></EnvContext.Provider></ThemeContext.Provider></SafeAreaProvider>;
   if (!up) return <View style={{ flex: 1, backgroundColor: theme.ground }} />;
   return (
     <SafeAreaProvider>
@@ -123,9 +129,13 @@ function Shell({ unreadable }: { unreadable: boolean }) {
   }, []);
 
   useEffect(() => {
-    if (unreadable) nav.toast(t.error.load);
     setSaveErrorHandler(() => nav.toast(t.error.save));
     return () => setSaveErrorHandler(null);
+  }, [nav, t]);
+  const told = useRef(false);
+  useEffect(() => {
+    if (unreadable && !told.current) nav.toast(t.error.load);
+    told.current = true;
   }, [unreadable, nav, t]);
 
   if (!started) return <View style={{ flex: 1, paddingTop: inset.top, paddingBottom: inset.bottom }}><StartView /></View>;

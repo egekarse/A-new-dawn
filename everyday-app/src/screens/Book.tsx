@@ -169,8 +169,9 @@ function NoteSheet({ note }: { note: Note }) {
   const [lo, hi] = f.ends(note.m);
   useGuard(name.trim() !== note.name && !!name.trim(), () => nav.open(
     <Ask title={t.common.leaveTitle} actions={[{ title: t.common.keep, kind: 'main', onPress: save }, { title: t.common.discard, onPress: nav.close }]} />, { small: true }));
+  const rename = () => update((s) => ({ notes: s.notes.map((n) => (n.id === note.id ? { ...n, name: name.trim() || n.name } : n)) }));
   const save = () => {
-    update((s) => ({ notes: s.notes.map((n) => (n.id === note.id ? { ...n, name: name.trim() || n.name } : n)) }));
+    rename();
     nav.close();
   };
   return (
@@ -180,7 +181,7 @@ function NoteSheet({ note }: { note: Note }) {
       <T kind="small" color={c.soft}>{t.place.how[note.m.how]}, {new Date(note.createdAt).toLocaleDateString(lang)}</T>
       <TextField label={t.common.name} value={name} onChange={setName} maxLength={60} onSubmitEditing={save} returnKeyType="done" />
       <Button title={t.common.save} icon="check" onPress={save} />
-      <Button kind="quiet" title={t.save.assign} onPress={() => { nav.close(); nav.open(<SavePage measure={note.m} onSaved={() => {}} assign />); }} />
+      <Button kind="quiet" title={t.save.assign} onPress={() => { rename(); nav.close(); nav.open(<SavePage measure={note.m} onSaved={() => {}} assign />); }} />
       <Button kind="danger" icon="trash" title={t.common.remove} onPress={() => nav.open(
         <Ask title={`${t.common.remove}: ${note.name}?`} actions={[{ title: t.common.remove, kind: 'danger', onPress: () => { update((s) => ({ notes: s.notes.filter((n) => n.id !== note.id) })); nav.close(); } }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />
     </ScrollView>

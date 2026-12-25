@@ -43,7 +43,17 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   const [box, setBox] = useState({ w: 320, h: 200 });
 
   const now = whole + part;
-  const counts = now > 0 ? [...done, now] : done;
+  // One short of the last count may be a slip, or just the tap before the last. A pause tells them apart.
+  const [rested, setRested] = useState(false);
+  useEffect(() => {
+    setRested(false);
+    const id = setTimeout(() => setRested(true), 1300);
+    return () => clearTimeout(id);
+  }, [now]);
+  // Partway through a second count, the first one still stands: half a count is not a shorter length.
+  const least = Math.min(...done);
+  const partway = done.length > 0 && now > 0 && (now < least - 1.1 || (now < least - 0.75 && !rested));
+  const counts = now > 0 && !partway ? [...done, now] : done;
   /** Every change to the count goes through here, so every one can be taken back. */
   const put = (next: Partial<Tally>) =>
     setTallies((all) => {
@@ -60,7 +70,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   }
   const agree = agreeing(counts);
   const shown = taped ?? result;
-  const tellCounts = agree.counts.length < counts.length ? t.measure.leftOut(agree.counts.length, counts.length) : t.measure.goes(counts.length);
+  const tellCounts = partway ? t.measure.nth(done.length + 1, t.units.count[mode as HopKind](countText(now, f.comma), now <= 1)) : agree.counts.length < counts.length ? t.measure.leftOut(agree.counts.length, counts.length) : t.measure.goes(counts.length);
   const unit = isBody(mode) && hand ? hand[mode] : null;
   const rough = (unit?.from === 'height' || unit?.from === 'average') && unit.checks.length === 0;
   const needsHand = isBody(mode) && !hand;
@@ -87,10 +97,10 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   const ends = shown && f.ends(shown);
   // The big number shrinks to fit narrow phones; a browser will not do that by itself.
   const big = shown ? Math.floor(Math.min(short ? 46 : 64, (box.w - 48) / (f.measure(shown).length * 0.56))) : 64;
-  const per = shown && mode !== 'ruler' ? shown.err / (result!.mm / (result!.count || 1)) : 0;
+  const per = shown && result?.count ? shown.err / (result.mm / result.count) : 0;
 
   // Said after each tap: the count first, because that is what someone who cannot see the screen has to keep track of.
-  const spoken = mode !== 'ruler' && shown && ends && counts.length ? t.a11y.counted(taped ? t.measure.byTape : `${t.units.count[mode](countText(counts[counts.length - 1]!, f.comma), counts[counts.length - 1]! <= 1)}${counts.length > 1 ? `. ${tellCounts}` : ''}`, f.measure(shown), ends[0], ends[1]) : '';
+  const spoken = mode !== 'ruler' && shown && ends && counts.length ? t.a11y.counted(partway ? tellCounts : taped ? t.measure.byTape : `${t.units.count[mode](countText(counts[counts.length - 1]!, f.comma), counts[counts.length - 1]! <= 1)}${counts.length > 1 ? `. ${tellCounts}` : ''}`, f.measure(shown), ends[0], ends[1]) : '';
   const heard = useRef(spoken);
   useEffect(() => {
     if (spoken && spoken !== heard.current) say(spoken);
@@ -143,7 +153,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
               <T kind="huge" color={c.onTape} numberOfLines={1} adjustsFontSizeToFit testID="reading" style={{ fontSize: big, lineHeight: Math.ceil(big * 1.2) }}>{f.measure(shown)}</T>
               <T kind="strong" color={c.onTape} aria-live={NATIVE ? undefined : 'polite'}>{t.measure.between(ends[0], ends[1])}</T>
               <T kind="small" color={c.onTapeSoft}>
-                {taped ? t.measure.byTape : counts.length > 1 ? tellCounts : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
+                {taped ? t.measure.byTape : partway || counts.length > 1 ? tellCounts : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
               </T>
             </>
           ) : (
@@ -203,7 +213,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
         <Button kind="quiet" title={t.measure.again} disabled={!now || !!taped} onPress={again} />
         {isBody(mode) && (
           <Button kind="quiet" title={t.measure.checkTape} disabled={!counts.length || !!taped}
-            onPress={() => nav.open(<TapePage unit={mode} count={result!.count!} expect={result!.mm} onTape={(m) => put({ taped: m })} />, { small: true })} />
+            onPress={() => nav.open(<TapePage unit={mode} counts={agree.counts} onTape={(m) => put({ taped: m })} />, { small: true })} />
         )}
       </Pair>
       {!beside && saveBtn}
@@ -248,8 +258,10 @@ export function MeasurePage({ target, onUse }: { target: string; onUse: (m: Meas
   const { t } = useEnv();
   const back = useBack();
   const { close } = useNav();
+  const { wide } = useLayout();
+  const inset = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1, backgroundColor: c.ground }}>
+    <View style={{ flex: 1, backgroundColor: c.ground, paddingBottom: wide ? 0 : inset.bottom }}>
       <PageBar title={target} onBack={back} label={t.common.back} />
       <MeasureView onUse={(m) => { onUse(m); close(); }} />
     </View>
@@ -269,7 +281,7 @@ function PageBar({ title, onBack, label }: { title: string; onBack: () => void; 
 }
 
 /** Compare a count with a real tape, and learn from it. */
-function TapePage({ unit, count, expect, onTape }: { unit: UnitKey; count: number; expect: number; onTape: (m: Measure) => void }) {
+function TapePage({ unit, counts, onTape }: { unit: UnitKey; counts: number[]; onTape: (m: Measure) => void }) {
   const c = useTheme();
   const { t, f } = useEnv();
   const { close, toast } = useNav();
@@ -278,6 +290,10 @@ function TapePage({ unit, count, expect, onTape }: { unit: UnitKey; count: numbe
   const save = () => {
     const hand = getState().hand;
     if (!mm || !hand) return;
+    // When the counts disagree, the tape tells which one was right. Their average would be no count at all.
+    const right = mm / hand[unit].mm;
+    const near = [...counts].sort((a, b) => Math.abs(a - right) - Math.abs(b - right))[0]!;
+    const count = agreeing(counts).apart ? near : counts.reduce((a, b) => a + b, 0) / counts.length;
     const check = { count, mm, at: Date.now() };
     if (!odd && (looksWrong(unit, hand[unit], check) || !possible(unit, check))) return setOdd(true);
     if (!possible(unit, check)) {

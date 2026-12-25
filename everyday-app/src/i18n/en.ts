@@ -44,6 +44,7 @@ export const en = {
     yours: { span: 'Your span', thumb: 'Your thumb', pace: 'Your step' },
     ways: 'Way of measuring',
     leftOut: (n: number, all: number) => `${n} of ${all} counts agree, so the rest are left out`,
+    nth: (n: number, count: string) => `Count ${n}: ${count}`,
     apart: 'Your counts are about one apart, so one of them slipped. Count again to see which is right.',
     byTape: 'Measured with a tape',
     minusOne: 'Take one back',
@@ -57,6 +58,7 @@ export const en = {
     maybe: { shorter: 'Probably shorter', longer: 'Probably longer' }, same: 'About the same',
   },
   ruler: {
+    end: 'This is as far as this screen goes. Anything longer needs a ruler or a tape.',
     title: 'Screen ruler',
     body: 'Put one end on the start line, then slide the blue line to the other end.',
     calibrate: 'Match a bank card first',
@@ -159,6 +161,8 @@ export const en = {
     strippedNo: 'Even with the loose parts off, it does not pass.',
     stairsNote: 'Stairs vary. This assumes an ordinary pitch and no handrail in the way.',
     editPlace: 'Change this place',
+    once: (field: string) => `One measurement was counted only once: ${field}. If that count was one off, the answer changes, so count it a second time.`,
+    guessed: 'This rests on a hand size guessed from your height. To be sure, set your hand on paper and then measure again.',
     run: (x: string) => `It goes through lengthways, so it needs about ${x} clear on both sides of the door. If a wall is closer, add a hallway corner to your way in.`,
     allow: 'Leave a little extra for fingers, handles and the packaging.',
   },
@@ -227,6 +231,7 @@ export const en = {
     look: 'Look around first',
   },
   settings: {
+    lost: 'Save the copy that could not be read',
     title: 'Settings', language: 'Language', auto: 'Same as phone', theme: 'Look', themes: { auto: 'Same as phone', light: 'Light', dim: 'Dim', dark: 'Dark' },
     unit: 'Units', units: { cm: 'Centimetres', in: 'Inches' }, paper: 'Paper you use', haptics: 'Buzz on each tap',
     data: 'Your data', dataBody: 'Everything stays on this phone. Karış has no account and never goes online.',
