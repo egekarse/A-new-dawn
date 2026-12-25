@@ -1,0 +1,69 @@
+name: Karış on an iPhone simulator
+
+# Standard macOS runners are free for public repositories. If this repository ever becomes private, remove this file.
+on:
+  push:
+    paths: ['everyday-app/src/**', 'everyday-app/assets/**', 'everyday-app/App.tsx', 'everyday-app/app*', 'everyday-app/package*.json', 'everyday-app/e2e/iphone.py', '.github/workflows/everyday-app-iphone.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: karis-iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-26 # macos-26-intel is free too and easier to get, but several times slower.
+    timeout-minutes: 90
+    defaults: { run: { working-directory: everyday-app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: everyday-app/package-lock.json }
+      - run: npm ci
+      # The built app is kept, so a change to the script alone does not build it again.
+      - uses: actions/cache/restore@v4
+        id: built
+        with:
+          path: everyday-app/built
+          key: karis-ios-${{ runner.arch }}-${{ hashFiles('everyday-app/src/**', 'everyday-app/assets/**', 'everyday-app/*.json', 'everyday-app/*.js', 'everyday-app/*.ts*') }}
+      - name: Build for the simulator, unsigned
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          npx expo prebuild -p ios
+          scheme=$(basename ios/*.xcworkspace .xcworkspace)
+          xcodebuild -workspace "ios/$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            > build.log 2>&1 || { grep -E 'error:|BUILD FAILED' build.log | head -40; tail -40 build.log; exit 1; }
+          mkdir built && cp -R ios/build/Build/Products/Release-iphonesimulator/*.app built/
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with: { path: everyday-app/built, key: '${{ steps.built.outputs.cache-primary-key }}' }
+      # The open test driver that gives the script real touches.
+      - name: Build the test driver
+        run: |
+          mkdir ../driver && cd ../driver && npm pack appium-webdriveragent@17.5.1 >/dev/null && tar xzf *.tgz
+          xcodebuild build-for-testing -project package/WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath out ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > driver.log 2>&1 || { grep -E 'error:' driver.log | head; tail -20 driver.log; exit 1; }
+      - run: python3 e2e/iphone.py built/*.app ../driver/out iPhone iPad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: karis-iphone, path: everyday-app/shots/iphone, retention-days: 14 }
+      # Small copies in the log, so the pictures can be checked without downloading anything.
+      - if: always()
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pillow
+          /tmp/v/bin/python - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('shots/iphone/*.png')):
+              i = Image.open(f).convert('RGB')
+              i.thumbnail((560, 700))
+              b = io.BytesIO()
+              i.save(b, 'WEBP', quality=60)
+              print('PICTURE', f, base64.b64encode(b.getvalue()).decode())
+          PY
