@@ -43,6 +43,14 @@ export const en = {
     yours: { span: 'Your span', thumb: 'Your thumb', pace: 'Your step' },
     minusOne: 'Take one back',
   },
+  against: {
+    pick: 'Compare with a size you kept', title: 'Compare with', none: 'Stop comparing',
+    body: 'Measure something and see how much shorter or longer it is.',
+    shorter: (by: string) => `Shorter by ${by}`,
+    longer: (by: string) => `Longer by ${by}`,
+    range: (a: string, b: string) => `${a} to ${b}`,
+    maybe: { shorter: 'Probably shorter', longer: 'Probably longer' }, same: 'About the same',
+  },
   ruler: {
     title: 'Screen ruler',
     body: 'Put one end on the start line, then slide the blue line to the other end.',

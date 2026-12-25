@@ -12,6 +12,7 @@ import { useBack, useNav } from '../ui/panels';
 import { RADIUS, useTheme } from '../ui/theme';
 import { Ruler } from './Ruler';
 import { SavePage } from './Save';
+import { AgainstRow } from './Against';
 import { HandPage } from './Hand';
 
 type Mode = HopKind | 'ruler';
@@ -107,6 +108,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
         {modes}
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
           <Ruler mm={rulerMm} onChange={setRulerMm} height={wide ? 460 : short ? 340 : 440} />
+          {!onUse && <AgainstRow shown={shown} />}
           <Button title={onUse ? t.measure.use : t.common.save} icon="check" onPress={finish} />
         </ScrollView>
       </View>
@@ -169,6 +171,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
           })}
         </View>
       </View>
+      {!onUse && <AgainstRow shown={shown} />}
       {rough && shown && !taped && (
         <Tap onPress={() => nav.open(<HandPage />)} style={[st.hint, { backgroundColor: c.wash }]}>
           <Icon name="hand" size={20} color={c.link} />

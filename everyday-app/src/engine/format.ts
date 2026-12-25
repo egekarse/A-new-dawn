@@ -54,9 +54,13 @@ export function parseLength(text: string, u: LengthUnit, comma = false): number 
   if (comma && /^\d{1,3}(\.\d{3})+(,|\D|$)/.test(s)) s = s.replace(/\./g, '');
   s = s.replace(',', '.');
   if (!s) return null;
-  const feet = s.match(/^(\d+(?:\.\d+)?)\s*(?:'|ft)\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/);
+  // Fractions, the way tapes in inches are read: 32 1/2, 32½, 5' 3 1/4".
+  const eighths = { '¼': '1/4', '½': '1/2', '¾': '3/4', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8' };
+  s = s.replace(/[¼½¾⅛⅜⅝⅞]/g, (x) => ` ${eighths[x as keyof typeof eighths]}`);
+  s = s.replace(/(?:(\d+)[\s-]+)?(\d{1,2})\/(\d{1,2})(?!\d)/, (all, w, a, b) => (Number(b) > Number(a) ? String(Number(w ?? 0) + Number(a) / Number(b)) : all));
+  const feet = s.trim().match(/^(\d+(?:\.\d+)?)\s*(?:'|ft)\s*(?:(\d+(?:\.\d+)?)\s*(?:"|in)?)?$/);
   if (feet) return sane((Number(feet[1]) * 12 + Number(feet[2] ?? 0)) * IN);
-  const m = s.match(/^(\d*\.?\d+|\d+\.)\s*(mm|cm|m|in|")?$/);
+  const m = s.trim().match(/^(\d*\.?\d+|\d+\.)\s*(mm|cm|m|in|")?$/);
   if (!m) return null;
   const v = Number(m[1]);
   const k = m[2] === 'mm' ? 1 : m[2] === 'cm' ? 10 : m[2] === 'm' ? 1000 : m[2] ? IN : perUnit(u);

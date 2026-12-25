@@ -45,6 +45,14 @@ export const tr: Strings = {
     yours: { span: 'Senin karışın', thumb: 'Senin parmağın', pace: 'Senin adımın' },
     minusOne: 'Birini geri al',
   },
+  against: {
+    pick: 'Kayıtlı bir ölçüyle karşılaştır', title: 'Neyle karşılaştıralım?', none: 'Karşılaştırmayı bırak',
+    body: 'Bir şeyi ölç, ne kadar kısa ya da uzun olduğunu gör.',
+    shorter: (by) => `${by} daha kısa`,
+    longer: (by) => `${by} daha uzun`,
+    range: (a, b) => `${a} ile ${b} arası`,
+    maybe: { shorter: 'Büyük ihtimalle daha kısa', longer: 'Büyük ihtimalle daha uzun' }, same: 'Aşağı yukarı aynı',
+  },
   ruler: {
     title: 'Ekran cetveli',
     body: 'Bir ucunu başlangıç çizgisine koy, mavi çizgiyi öbür ucuna kaydır.',

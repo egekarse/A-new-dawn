@@ -13,7 +13,7 @@ You are in a shop, at a friend's, in front of a van. You need a length and you h
 
 Karış learns how long your hand span is, then turns your count into a length. Tap once for each span. Add the bit that is left over. Done.
 
-It is honest about it. You do not get a falsely exact number. You get "96 cm, between 92 and 100", a range built to hold the true length about nine times out of ten. Count again and the range narrows. Check it once against a real tape and Karış learns your hand better.
+It is honest about it. You do not get a falsely exact number. You get "96 cm, between 92 and 99", a range built to hold the true length about nine times out of ten. Count again and the range narrows. Check it once against a real tape and Karış learns your hand better.
 
 Then ask the question that matters: will it fit?
 
@@ -21,6 +21,7 @@ Then ask the question that matters: will it fit?
 • Type the size of the sofa, fridge or parcel.
 • See whether it gets in, where it gets stuck, and how to turn it. Each move is drawn for you.
 • If it is too close to call, Karış says so, and tells you which one measurement to do again.
+• In the shop, count a length and see how much shorter or longer it is than your kitchen gap, your old table or anything else you kept.
 • Take a list to the shop: the biggest sofa, wardrobe or table that gets into your home.
 
 No tape? Use your span, thumb, step, a sheet of paper, a bank card, or the ruler on the screen.
@@ -42,7 +43,7 @@ Mağazadasın, arkadaşındasın ya da bir kamyonetin önündesin. Ölçü lazı
 
 Karış, elinin ölçüsünü öğrenir ve sayımını uzunluğa çevirir. Her karış için bir kez dokun, artan kısmı ekle, bitti.
 
-Üstelik dürüsttür. Sana sahte bir kesinlik satmaz. "96 cm, 92 ile 100 arası" der. Bu aralık, gerçek uzunluk on seferin yaklaşık dokuzunda içinde kalacak şekilde hesaplanır. Bir daha sayarsan aralık daralır. Bir kez metreyle karşılaştırırsan Karış elini daha iyi tanır.
+Üstelik dürüsttür. Sana sahte bir kesinlik satmaz. "96 cm, 92 ile 99 arası" der. Bu aralık, gerçek uzunluk on seferin yaklaşık dokuzunda içinde kalacak şekilde hesaplanır. Bir daha sayarsan aralık daralır. Bir kez metreyle karşılaştırırsan Karış elini daha iyi tanır.
 
 Sonra asıl soruyu sor: sığar mı?
 
@@ -50,6 +51,7 @@ Sonra asıl soruyu sor: sığar mı?
 • Koltuğun, buzdolabının ya da kolinin ölçülerini yaz.
 • İçeri girip girmediğini, nerede takıldığını ve nasıl çevireceğini gör. Her hareket çizimle gösterilir.
 • Kesin değilse Karış bunu söyler ve hangi ölçüyü yeniden alman gerektiğini gösterir.
+• Mağazada bir ölçü al, evdeki mutfak boşluğundan, eski masandan ya da kaydettiğin başka bir ölçüden ne kadar kısa ya da uzun olduğunu gör.
 • Mağazaya listeyle git: evine girebilen en büyük koltuk, dolap ya da masa.
 
 Metre yok mu? Karışını, parmağını, adımını, bir kâğıdı, banka kartını ya da ekrandaki cetveli kullan.

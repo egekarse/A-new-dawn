@@ -1,7 +1,7 @@
 import type { Hand } from '../engine/hand';
 import { listed, tape } from '../engine/hand';
 import type { LengthUnit } from '../engine/format';
-import type { Item, ItemKind, Measure, Note, Place } from '../engine/types';
+import type { Field, Item, ItemKind, Measure, Note, Place } from '../engine/types';
 import { PLACE_FIELDS } from '../engine/types';
 
 export type Settings = {
@@ -24,6 +24,8 @@ export type State = {
   way: string[];
   items: Item[];
   notes: Note[];
+  /** The kept size that new measurements are compared with, or ''. See `keptSize`. */
+  against: string;
   /** What is typed into the fit screen right now. */
   draft: Item;
 };
@@ -63,8 +65,22 @@ export const initialState = (unit: LengthUnit = 'cm', paper: 'a4' | 'letter' = '
   way: [],
   items: [],
   notes: [],
+  against: '',
   draft: typicalItem('sofa'),
 });
+
+/** Every size that was kept, with a key that survives renaming. */
+export type Kept = { key: string; m: Measure } & ({ place: Place; side: Field } | { item: Item; side: 'w' | 'd' | 'h' } | { note: Note });
+export function keptSizes(s: Pick<State, 'places' | 'items' | 'notes'>): Kept[] {
+  return [
+    ...s.notes.map((note) => ({ key: `n:${note.id}`, note, m: note.m })),
+    ...s.places.flatMap((place) => (PLACE_FIELDS[place.kind] as readonly Field[]).flatMap((side) => {
+      const m = place.m[side];
+      return m ? [{ key: `p:${place.id}:${side}`, place, side, m }] : [];
+    })),
+    ...s.items.flatMap((item) => (['w', 'd', 'h'] as const).map((side) => ({ key: `i:${item.id}:${side}`, item, side, m: item[side] }))),
+  ];
+}
 
 /** An ordinary flat, to try the app with. Ids start with "ex-" so it can be cleared in one go. */
 export function exampleHome(names: { door: string; lift: string; corner: string; niche: string; boot: string }): Place[] {
@@ -198,6 +214,7 @@ export function readState(x: unknown): State | null {
       const m = k && readMeasure(k.m);
       return k && m && str(k.id) ? { id: str(k.id), name: str(k.name), m, createdAt: num(k.createdAt, 0, 1e15) ?? 0 } : null;
     }),
+    against: str(o.against),
     draft: readItem(o.draft) ?? base.draft,
   };
 }

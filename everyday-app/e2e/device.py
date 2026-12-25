@@ -6,6 +6,7 @@
 Checks that it starts, counts, saves, draws, survives a restart and copes with a foldable being opened.
 Screenshots go to shots/device/.
 """
+# The emulator is an American phone, so lengths here are in inches.
 import pathlib, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
@@ -122,7 +123,7 @@ launch()
 tidy('01-start')
 tap('start-go')
 tap('height')
-adb('shell', 'input', 'text', '178')
+adb('shell', 'input', 'text', '70')
 tidy('02-height')
 tap('height-next')
 tidy('03-guess')
@@ -160,8 +161,8 @@ print('ok    kept after a restart')
 tap('add-place')
 time.sleep(1)
 tidy('08-add-place')
-tap('Opening height, cm')
-adb('shell', 'input', 'text', '203')
+tap('Opening height, in')
+adb('shell', 'input', 'text', '80')
 time.sleep(1)
 tidy('08-keyboard')
 adb('shell', 'input', 'keyevent', 'BACK')
@@ -191,14 +192,14 @@ adb('shell', 'wm', 'size', 'reset')
 density = re.findall(r'Physical density: (\d+)', adb('shell', 'wm', 'density'))[0]
 tap('tab-fit')
 tap('add-place')
-tap('Opening height, cm')
-adb('shell', 'input', 'text', '197')
+tap('Opening height, in')
+adb('shell', 'input', 'text', '79.5')
 adb('shell', 'input', 'keyevent', 'BACK')
 adb('shell', 'wm', 'size', '1768x2208')
 adb('shell', 'wm', 'density', '380' if density != '380' else '400')
 time.sleep(4)
 tidy('09-unfolded-form')
-if not any('197' in (n.get('text') or '') for n in nodes()):
+if not any('79.5' in (n.get('text') or '') for n in nodes()):
     problems.append('unfolding lost a half-filled form')
 adb('shell', 'wm', 'size', 'reset')
 adb('shell', 'wm', 'density', 'reset')

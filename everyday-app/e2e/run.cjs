@@ -180,6 +180,19 @@ test('typed sizes, browser back, one step back while saving, and deleting from t
   eq((await saved()).places.length, 4, 'deleted'); eq(await p.getByRole('dialog').count(), 0, 'and no empty page left');
 });
 
+test('comparing a new length with one kept at home', {}, async (p) => {
+  const { id, btn, start, settle, saved } = tools(p);
+  await start(); eq(await btn('Compare with a size you kept').count(), 0, 'not offered with nothing kept');
+  await id('tab-fit').click(); await id('example').click(); await id('tab-measure').click();
+  await btn('Compare with a size you kept').click(); await settle(); await btn('Kitchen gap, Width, 72 cm').click(); await settle();
+  await btn('Compare with: Kitchen gap, width, 72 cm').waitFor();
+  await id('hop-field').click(); await btn(/^Kitchen gap, width, 72 cm: Shorter by \d+ cm to \d+ cm$/).waitFor();
+  for (let i = 0; i < 5; i++) await id('hop-field').click();
+  await btn(/: Longer by/).waitFor(); eq((await saved()).against, 'p:ex-niche:w', 'remembered');
+  await btn(/^Kitchen gap, width/).click(); await settle(); await btn('Stop comparing').click(); await settle();
+  await btn('Compare with a size you kept').waitFor();
+});
+
 test('height in metres, and focus that goes in and comes back', {}, async (p) => {
   const { id, btn, settle, saved } = tools(p);
   await id('start-go').click(); await id('height').fill('1,75'); await id('height-next').click(); await id('start-skip').click();
