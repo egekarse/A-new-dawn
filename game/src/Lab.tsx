@@ -8,19 +8,18 @@ import { scheduleOnRN } from 'react-native-worklets';
 const say = (id: string, what: string) => console.log(`LAB ${id} ${what}`);
 const S = 46;
 
-function usePan(id: string, js = false) {
+function usePan(id: string) {
   return usePanGesture({
     minDistance: 5,
     maxPointers: 1,
-    ...(js
-      ? { runOnJS: true, onBegin: () => say(id, 'begin'), onActivate: () => say(id, 'activate'), onUpdate: () => {}, onDeactivate: () => say(id, 'end') }
-      : {
-          onBegin: () => { 'worklet'; scheduleOnRN(say, id, 'begin'); },
-          onActivate: () => { 'worklet'; scheduleOnRN(say, id, 'activate'); },
-          onUpdate: () => { 'worklet'; },
-          onDeactivate: () => { 'worklet'; scheduleOnRN(say, id, 'end'); },
-        }),
+    onBegin: () => { 'worklet'; scheduleOnRN(say, id, 'begin'); },
+    onActivate: () => { 'worklet'; scheduleOnRN(say, id, 'activate'); },
+    onUpdate: () => { 'worklet'; },
+    onDeactivate: () => { 'worklet'; scheduleOnRN(say, id, 'end'); },
   });
+}
+function usePanJs(id: string) {
+  return usePanGesture({ minDistance: 5, runOnJS: true, onBegin: () => say(id, 'begin'), onActivate: () => say(id, 'activate'), onDeactivate: () => say(id, 'end') });
 }
 const at = (i: number, y: number) => ({ position: 'absolute' as const, left: 8 + i * (S + 4), top: y, width: S, height: S });
 
@@ -33,7 +32,7 @@ function B({ id, i, y, bare }: { id: string; i: number; y: number; bare?: boolea
   return <GestureDetector gesture={g}><View collapsable={false} accessible={bare} style={[at(i, y), !bare && { backgroundColor: '#933' }]} /></GestureDetector>;
 }
 function C({ id, i, y }: { id: string; i: number; y: number }) {
-  return <GestureDetector gesture={usePan(id, true)}><View collapsable={false} style={[at(i, y), { backgroundColor: '#339' }]} /></GestureDetector>;
+  return <GestureDetector gesture={usePanJs(id)}><View collapsable={false} style={[at(i, y), { backgroundColor: '#339' }]} /></GestureDetector>;
 }
 function D({ id, i, y }: { id: string; i: number; y: number }) {
   const g = Gesture.Pan().minDistance(5).onBegin(() => { 'worklet'; scheduleOnRN(say, id, 'begin'); }).onStart(() => { 'worklet'; scheduleOnRN(say, id, 'activate'); }).onEnd(() => { 'worklet'; scheduleOnRN(say, id, 'end'); });
