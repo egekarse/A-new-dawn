@@ -71,6 +71,8 @@ def check(name, f):
         failed.append(name)
         print('FAIL', name, e, flush=True)
         shot('fail-' + re.sub(r'\W+', '-', name))
+        # Start afresh, so that one failure does not drag the next checks down.
+        sh('wm size reset'); sh('wm density reset'); sh(f'am force-stop {PKG}'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3)
 
 
 # Fingers. "input tap" has only one, so these write to the touch screen itself.
@@ -137,11 +139,12 @@ def tile_places(r, den, b):
 
 
 def play_round(hand, r, name, den, rest, area):
+    """`rest` is how far down a resting thumb lies, or None."""
     at = tile_places(r, den, area)
     shot(name)
     if rest:
         # A thumb resting on the red edge must not get in the way of anything.
-        hand.press((5, hand.w * 0.2, hand.h * 0.97))
+        hand.press((5, hand.w * 0.2, rest))
     if r['kind'] == 'match':
         # The board closes after ten seconds. Any touch opens it.
         time.sleep(10); shot(name + '-closed')
@@ -228,7 +231,7 @@ def daily():
     tap_text('^Today|Today’s weave')
     for i, r in enumerate(rounds):
         area = sit(hand)
-        play_round(hand, r, f'daily-{i + 1}-{r["kind"]}', den, i > 0, area)
+        play_round(hand, r, f'daily-{i + 1}-{r["kind"]}', den, area[3] + 30 * den if i else None, area)
         print('    round', i + 1, r['kind'], flush=True)
         if i == 1:
             print('    brightness:', re.findall(r'(?:mScreenBrightnessOverride\w*|screenBrightness)\s*=\s*[\w.\-]+', sh('dumpsys display') + sh('dumpsys window'))[:4])
@@ -238,6 +241,20 @@ def daily():
 
 
 check('daily weave, five rounds without a snag', daily)
+
+
+def low_thumb():
+    """The same with a thumb in the strip where Android waits for its own swipe up."""
+    sh(f'am force-stop {PKG}'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3)
+    rounds = ANSWERS[sh('date +%Y-%m-%d').strip()]
+    tap_text('^Today|Today’s weave')
+    for i, r in enumerate(rounds[:2]):
+        area = sit(hand)
+        play_round(hand, r, f'low-{i + 1}-{r["kind"]}', den, hand.h * 0.985, area)
+    find('seat-red', by=1)
+    sh(f'am force-stop {PKG}'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3)
+
+
 g = sh(f'dumpsys gfxinfo {PKG}')
 print('\n'.join(re.findall(r'(?:Total frames|Janky frames|\d+th percentile).*', g)[:7]))
 
@@ -327,6 +344,7 @@ def fold():
 
 
 check('unfold during a game', fold)
+check('a thumb at the very bottom', low_thumb)
 
 mem = re.search(r'TOTAL PSS:\s+(\d+)', sh(f'dumpsys meminfo {PKG}'))
 print('memory MB:', int(mem[1]) // 1024 if mem else '?')
