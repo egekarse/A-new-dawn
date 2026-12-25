@@ -23,7 +23,7 @@ const HEAD = 46;
  * Places everything on the game screen by hand, so the tray knows where the board is without measuring.
  * Tall screens stack; wide and nearly square ones (tablets, unfolded phones) put the tray beside the board.
  */
-export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number, rows: number, slots: number, infoHeight: number): GameLayout {
+export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number, rows: number, slots: number, infoMin: number, infoMax = infoMin): GameLayout {
   const side = Math.max(16, Math.min(28, W * 0.045));
   const left = inset.left + side;
   const right = W - inset.right - side;
@@ -33,17 +33,20 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
 
   if (!wide) {
     const w = right - left;
-    const free = bottom - top - HEAD - infoHeight - GAP * 3;
+    const free = bottom - top - HEAD - infoMin - GAP * 3;
     // The tray is 3 cells high at rest scale, plus air.
     const u = Math.floor(Math.min(w / cols, 76, free / (rows + 2.1)));
     const bw = u * cols;
     const bh = u * rows;
     const trayH = Math.min(free - bh, u * 2.9);
-    const spare = Math.max(0, free - bh - trayH);
-    const boardY = top + HEAD + GAP + infoHeight + GAP + spare * 0.35;
+    // Room that is left on tall phones goes to the info first, then evenly around the board and the tray.
+    const spare0 = Math.max(0, free - bh - trayH);
+    const infoHeight = infoMin + Math.min(infoMax - infoMin, spare0);
+    const spare = spare0 - (infoHeight - infoMin);
+    const boardY = top + HEAD + GAP + infoHeight + GAP + spare * 0.3;
     const colW = Math.min(w, Math.max(bw, 420));
     const colX = left + (w - colW) / 2;
-    const tray = { x: colX, y: boardY + bh + GAP + spare * 0.3, w: colW, h: trayH };
+    const tray = { x: colX, y: boardY + bh + GAP + spare * 0.4, w: colW, h: trayH };
     return {
       wide,
       u,
@@ -68,7 +71,7 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
   const y0 = top + (h - bh) / 2;
   const ph = Math.max(bh, Math.min(h, 420));
   const py = top + (h - ph) / 2;
-  const trayH = Math.min(ph - HEAD - infoHeight - GAP * 2, u * 2.9, 230);
+  const trayH = Math.min(ph - HEAD - infoMin - GAP * 2, u * 2.9, 230);
   const tray = { x: px, y: py + ph - trayH, w: panelW, h: trayH };
   return {
     wide,
@@ -81,7 +84,7 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
   };
 }
 
-const restScale = (slotW: number, slotH: number, u: number) => Math.min(0.72, (slotW * 0.84) / (3 * u), (slotH * 0.86) / (3 * u));
+const restScale = (slotW: number, slotH: number, u: number) => Math.min(0.84, (slotW * 0.84) / (3 * u), (slotH * 0.86) / (3 * u));
 
 /** Shares the tray between the pieces: one row, or two when that lets them be drawn larger. */
 function deal(r: Rect, n: number, u: number): { slots: Rect[]; rest: number } {

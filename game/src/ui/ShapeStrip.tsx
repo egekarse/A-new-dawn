@@ -22,26 +22,30 @@ const Item = memo(function Item({ shape, size, used }: { shape: string; size: nu
   const style = useAnimatedStyle(() => ({ transform: [{ scale: v.value }] }));
   return (
     <Animated.View style={[{ width: size, alignItems: 'center' }, style]}>
-      <Glyph shape={shape} size={size - 4} cell={9} look={used ? 'used' : 'paper'} />
+      <Glyph shape={shape} size={size - 4} cell={15} look={used ? 'used' : 'paper'} />
     </Animated.View>
   );
 });
 
 /** The shapes to go for now: small ones first, then all fives, then all sixes. Used ones lose their colour, as on the board. */
-export function ShapeStrip({ used, width, onPress }: { used: readonly string[]; width: number; onPress: () => void }) {
+export function ShapeStrip({ used, width, height, onPress }: { used: readonly string[]; width: number; height: number; onPress: () => void }) {
   const s = useStrings();
   const tier = TIERS.find((f) => f.some((k) => !used.includes(k))) ?? TIERS[2]!;
   const done = tier.filter((k) => used.includes(k)).length;
+  const room = width - 48;
+  const rows = height >= 84 ? 2 : 1;
   // Sixes do not fit at a readable size, so show the ones still open.
-  const max = Math.floor((width - 56) / 24);
+  const max = rows * Math.floor(room / 30);
   const list = tier.length > max ? tier.filter((k) => !used.includes(k)).slice(0, max) : tier;
-  const size = Math.min(34, Math.floor((width - 56) / list.length));
+  const size = Math.floor(Math.min(56, room / Math.ceil(list.length / rows), height / rows));
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${s.used}, ${fill(s.found, { n: done, total: tier.length })}`} hitSlop={6}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', height: 36 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', height }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: size * Math.ceil(list.length / rows) }}>
         {list.map((k) => (
           <Item key={k} shape={k} size={size} used={used.includes(k)} />
         ))}
+        </View>
         <Txt kind="small" style={{ marginLeft: 'auto', fontVariant: ['tabular-nums'] }}>
           {done}/{tier.length}
         </Txt>

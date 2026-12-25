@@ -298,8 +298,11 @@ export function levelGame(l: LevelData): Game {
   return g;
 }
 
-/** What a drop would do, shown while the finger is still down. */
-export type Preview = { cells: number[]; blob: number[]; twin: number[] | null; key: string; used: boolean };
+/**
+ * What a drop would do, shown while the finger is still down.
+ * tooLate: the same shape is on the board, but it was used before, so nothing will happen.
+ */
+export type Preview = { cells: number[]; blob: number[]; twin: number[] | null; key: string; used: boolean; tooLate: boolean };
 
 export function preview(g: Game, cells: readonly number[]): Preview {
   const g2 = copy(g);
@@ -307,11 +310,7 @@ export function preview(g: Game, cells: readonly number[]): Preview {
   const blob = flood(g2, cells[0]!);
   const key = shapeKey(points(g, blob));
   const used = g.used.includes(key);
-  let twin: number[] | null = null;
-  if (!used) {
-    const mine = new Set(blob);
-    for (const other of blobsOf(g).values())
-      if (other.length === blob.length && !mine.has(other[0]!) && shapeKey(points(g, other)) === key) twin = other;
-  }
-  return { cells: [...cells], blob, twin, key, used };
+  const mine = new Set(blob);
+  const same = [...blobsOf(g).values()].find((o) => o.length === blob.length && !mine.has(o[0]!) && shapeKey(points(g, o)) === key) ?? null;
+  return { cells: [...cells], blob, twin: used ? null : same, key, used, tooLate: used && same !== null };
 }

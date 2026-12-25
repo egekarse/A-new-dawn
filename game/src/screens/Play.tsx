@@ -22,10 +22,10 @@ import type { Go } from './nav';
 
 const newSeed = () => (Date.now() ^ (Math.random() * 2 ** 31)) | 0;
 
-function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number) {
+function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number, infoMax = info) {
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
-  return useMemo(() => gameLayout(width, height, inset, g.w, g.h, g.tray.length, info), [width, height, inset, g.w, g.h, g.tray.length, info]);
+  return useMemo(() => gameLayout(width, height, inset, g.w, g.h, g.tray.length, info, infoMax), [width, height, inset, g.w, g.h, g.tray.length, info, infoMax]);
 }
 
 type Controller = ReturnType<typeof useGame>;
@@ -119,7 +119,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
 
   const demo = index === 0 && c.past.length === 0 ? hintFor(level, start, [])!.step : null;
   const tip = s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
-  const note = c.cutting && !tip ? s.snipHere : tip;
+  const note = c.hover?.tooLate ? s.already : c.cutting && !tip ? s.snipHere : tip;
   const last = index === LEVELS.length - 1;
 
   return (
@@ -139,7 +139,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
             {s.chapters[ch]}
           </Txt>
         </View>
-        {level.u?.length && !tip ? (
+        {level.u?.length && !tip && !c.hover?.tooLate ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
             <Txt kind="small">{s.usedHere}</Txt>
             {level.u.map((k) => (
@@ -277,7 +277,7 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
   );
   const onChange = useCallback((g: Game) => update(daily ? { daily: { day, game: g } } : { endless: g }), [daily, day]);
   const c = useGame({ start, undoDepth: 1, label, onChange });
-  const layout = useFrame(c.game, 96);
+  const layout = useFrame(c.game, 96, 150);
   const best = useStore((d) => d.best);
   const results = useStore((d) => d.results);
   const [record] = useState({ best });
@@ -322,7 +322,14 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
       </View>
       <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', height: 52 }}>
-          {c.cutting || c.state === 'stuck' || firstTime || lesson ? (
+          {c.hover?.tooLate ? (
+            <>
+              <Glyph shape={c.hover.key} size={48} cell={16} look="used" />
+              <Txt style={{ flex: 1, marginLeft: 12 }} numberOfLines={2}>
+                {s.already}
+              </Txt>
+            </>
+          ) : c.cutting || c.state === 'stuck' || firstTime || lesson ? (
             <Txt style={{ flex: 1 }} numberOfLines={2}>
               {c.cutting ? s.snipHere : c.state === 'stuck' ? s.stuck : lesson ? s[lesson] : s.endlessTip}
             </Txt>
@@ -336,7 +343,7 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
           )}
         </View>
         <View style={{ height: 6 }} />
-        <ShapeStrip used={g.used} width={layout.info.w} onPress={() => setSheet('used')} />
+        <ShapeStrip used={g.used} width={layout.info.w} height={Math.max(36, Math.min(92, layout.info.h - 58))} onPress={() => setSheet('used')} />
       </View>
       <Table c={c} layout={layout} />
       {sheet === 'used' && (
