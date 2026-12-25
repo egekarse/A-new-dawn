@@ -22,7 +22,7 @@ export function spareText({ t, f }: Pick<Env, 't' | 'f'>, r: Pick<StepResult, 's
   return r.margin >= 0 ? t.fit.spare(f.fine(r.margin)) : t.fit.over(f.fine(r.margin));
 }
 
-export function addExample(t: Env['t']) {
+function addExample(t: Env['t']) {
   const n = t.place.names;
   update((s) => ({
     places: [...s.places.filter((p) => !isExample(p)), ...exampleHome({ door: n.opening, lift: n.lift, corner: n.corner, niche: n.spot, boot: n.boot }).filter((e) => !s.places.some((p) => p.id === e.id && !isExample(p)))],
@@ -41,16 +41,16 @@ export function FitView() {
   const way = useStore((s) => s.way);
   const [typed, setTyped] = useState<Record<'w' | 'd' | 'h', boolean>>({ w: true, d: true, h: true });
   const [more, setMore] = useState(false);
-  const mine = useRef(draft);
+  const lastWritten = useRef(draft);
   const bad = useRef(new Set<string>());
   const put = (d: Item) => {
-    mine.current = d;
+    lastWritten.current = d;
     update(() => ({ draft: d }));
   };
   const set = (p: Partial<Item>) => put({ ...getState().draft, ...p });
   // When another screen puts a thing here, a field left empty before must not stay empty.
   useEffect(() => {
-    if (draft !== mine.current) setTyped({ w: true, d: true, h: true });
+    if (draft !== lastWritten.current) setTyped({ w: true, d: true, h: true });
   }, [draft]);
   const opened = useStore((s) => s.items.find((i) => i.id === s.draft.id));
   const ready = typed.w && typed.d && typed.h;
@@ -101,41 +101,41 @@ export function FitView() {
   );
   const input = (
     <Unreadable.Provider value={bad.current}>
-    <View style={{ gap: 16 }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} accessibilityRole="radiogroup" accessibilityLabel={t.fit.name}>
-        {(Object.keys(TYPICAL) as ItemKind[]).map((k) => {
-          const on = draft.kind === k;
-          return (
-            <Tap key={k} role="radio" state={{ selected: on }} label={k === 'washer' ? t.a11y.washer : t.fit.kinds[k]} onPress={() => pick(k)}
-              style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: on ? c.ink : c.surface }}>
-              <Icon name={ITEM_ICON[k]} size={18} color={on ? c.ground : c.soft} />
-              <T kind="small" color={on ? c.ground : c.ink}>{t.fit.kinds[k]}</T>
-            </Tap>
-          );
-        })}
-      </ScrollView>
-      {art}
-      {opened && <T kind="head" center>{opened.name}</T>}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {(['w', 'd', 'h'] as const).map((k) => (
-          <LengthField key={k} big testID={`dim-${k}`} label={t.fit.size[k]} mm={typed[k] ? draft[k].mm : null}
-            onChange={(mm) => {
-              setTyped((o) => ({ ...o, [k]: !!mm }));
-              // Emptied: go back to an ordinary size, not to the last digit that was left.
-              set({ [k]: mm ? listed(mm) : typicalItem(draft.kind)[k] });
-            }} />
-        ))}
+      <View style={{ gap: 16 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} accessibilityRole="radiogroup" accessibilityLabel={t.fit.name}>
+          {(Object.keys(TYPICAL) as ItemKind[]).map((k) => {
+            const on = draft.kind === k;
+            return (
+              <Tap key={k} role="radio" state={{ selected: on }} label={k === 'washer' ? t.a11y.washer : t.fit.kinds[k]} onPress={() => pick(k)}
+                style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: on ? c.ink : c.surface }}>
+                <Icon name={ITEM_ICON[k]} size={18} color={on ? c.ground : c.soft} />
+                <T kind="small" color={on ? c.ground : c.ink}>{t.fit.kinds[k]}</T>
+              </Tap>
+            );
+          })}
+        </ScrollView>
+        {art}
+        {opened && <T kind="head" center>{opened.name}</T>}
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {(['w', 'd', 'h'] as const).map((k) => (
+            <LengthField key={k} big testID={`dim-${k}`} label={t.fit.size[k]} mm={typed[k] ? draft[k].mm : null}
+              onChange={(mm) => {
+                setTyped((o) => ({ ...o, [k]: !!mm }));
+                // Emptied: go back to an ordinary size, not to the last digit that was left.
+                set({ [k]: mm ? listed(mm) : typicalItem(draft.kind)[k] });
+              }} />
+          ))}
+        </View>
+        {more && (
+          <Appear>
+            <CarryFields kind={draft.kind} turn={draft.turn} onTurn={(turn) => set({ turn })} diag={draft.diag} sides={draft} onDiag={(diag) => set({ diag })} strip={draft.strip ?? {}} onStrip={(strip) => set({ strip })} />
+          </Appear>
+        )}
+        <Pair>
+          <Button kind="quiet" title={more ? t.fit.less : t.fit.more} onPress={() => setMore(!more)} />
+          <Button kind="quiet" icon="bookmark" title={t.common.save} label={t.fit.keep} disabled={!ready} onPress={() => (bad.current.size ? nav.toast(t.common.fixFirst) : nav.open(<KeepPage draft={draft} opened={opened} />, { small: true }))} />
+        </Pair>
       </View>
-      {more && (
-        <Appear>
-          <CarryFields kind={draft.kind} turn={draft.turn} onTurn={(turn) => set({ turn })} diag={draft.diag} sides={draft} onDiag={(diag) => set({ diag })} strip={draft.strip ?? {}} onStrip={(strip) => set({ strip })} />
-        </Appear>
-      )}
-      <Pair>
-        <Button kind="quiet" title={more ? t.fit.less : t.fit.more} onPress={() => setMore(!more)} />
-        <Button kind="quiet" icon="bookmark" title={t.common.save} label={t.fit.keep} disabled={!ready} onPress={() => (bad.current.size ? nav.toast(t.common.fixFirst) : nav.open(<KeepPage draft={draft} opened={opened} />, { small: true }))} />
-      </Pair>
-    </View>
     </Unreadable.Provider>
   );
 
@@ -168,14 +168,14 @@ export function FitView() {
           {gap && worst?.status !== 'no' ? <Verdict status="unsure" title={t.fit.missing} sub={t.fit.first(gap.name)} /> : worst && <Verdict status={worst.status} title={verdict[worst.status]} sub={bareOk ? `${spareText(env, worst)}. ${t.detail.strippedOk}` : spareText(env, worst)} />}
           {!!run && worst?.status !== 'no' && <T kind="small" color={c.soft}>{t.detail.run(env.f.len(run))}</T>}
           {lean && !gap && <T kind="small" color={c.soft}>{lean.text}</T>}
-          <T kind="small" color={c.soft} style={{ marginTop: 6 }}>{t.fit.way}</T>
+          <T kind="small" color={c.soft} style={{ marginTop: 6 }}>{t.book.way}</T>
           {onWay.map(line)}
           {!gap && <Button kind="plain" title={t.fit.limits} onPress={() => nav.open(<LimitsPage />)} />}
         </View>
       )}
       {others.length > 0 && (
         <View style={{ gap: 8 }}>
-          <T kind="small" color={c.soft}>{onWay.length ? t.fit.others : t.book.places}</T>
+          <T kind="small" color={c.soft}>{onWay.length ? t.book.places : t.book.allPlaces}</T>
           {others.map(line)}
         </View>
       )}
@@ -260,7 +260,7 @@ const LIMIT_KINDS = ['sofa', 'wardrobe', 'table', 'mattress', 'fridge', 'box'] a
 const LEAST: Record<(typeof LIMIT_KINDS)[number], number> = { sofa: 1200, wardrobe: 500, table: 800, mattress: 800, fridge: 500, box: 200 };
 
 /** The largest of each kind that gets in: a list to take to the shop. */
-export function LimitsPage() {
+function LimitsPage() {
   const c = useTheme();
   const { t, f } = useEnv();
   const { toast } = useNav();

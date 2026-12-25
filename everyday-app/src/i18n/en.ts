@@ -1,8 +1,8 @@
 export const en = {
   tabs: { measure: 'Measure', fit: 'Will it fit?', book: 'Notebook' },
   common: {
-    save: 'Save', cancel: 'Cancel', done: 'Done', next: 'Next', back: 'Back', close: 'Close', remove: 'Delete',
-    undo: 'Undo', edit: 'Edit', later: 'Later', add: 'Add', share: 'Share', copy: 'Copy', copied: 'Copied', yes: 'Yes', no: 'No',
+    save: 'Save', cancel: 'Cancel', next: 'Next', back: 'Back', close: 'Close', remove: 'Delete',
+    edit: 'Edit', share: 'Share', copied: 'Copied',
     settings: 'Settings', up: 'Move up', down: 'Move down', replay: 'Show it again', name: 'Name', menu: 'Sections',
     leaveTitle: 'Save your changes?', leaveBare: 'Leave without saving?', keep: 'Save', discard: "Don't save", leave: 'Leave',
     cantRead: { cm: 'Type a length like 92.5', in: 'Type a length like 32.5 or 32 1/2' }, fixFirst: 'One of the lengths cannot be read. Fix it first.',
@@ -32,9 +32,7 @@ export const en = {
     leftoverHint: { span: 'How much of a span is left over', thumb: 'How much of a thumb is left over', pace: 'How much of a step is left over', paper: 'How much of a sheet is left over', card: 'How much of a card is left over' },
     parts: { 0: 'None', 0.25: 'Quarter', 0.5: 'Half', 0.75: 'Three quarters' },
     again: 'Count again',
-    againHint: 'A second count shows up a slip.',
     goes: (n: number) => (n === 1 ? '1 count so far' : `Average of ${n} counts`),
-    reset: 'Start over',
     checkTape: 'Use a tape',
     rough: 'Rough for now. Check it once against paper or a tape and it gets much closer.',
     setUp: 'Set up your hand',
@@ -59,7 +57,6 @@ export const en = {
   },
   ruler: {
     end: 'This is as far as this screen goes. Anything longer needs a ruler or a tape.',
-    title: 'Screen ruler',
     body: 'Put one end on the start line, then slide the blue line to the other end.',
     calibrate: 'Match a bank card first',
     calibrateBody: 'Lay any bank card across the screen, its top edge on the start line. Slide the blue line to its bottom edge.',
@@ -105,7 +102,6 @@ export const en = {
     diagOdd: 'Too small for this depth and height, so it is left out. Check the listing.',
     strip: 'Comes off',
     stripHint: 'Legs, doors or handles you can take off, and how much smaller that makes it.',
-    way: 'The way in', others: 'Other places',
     getsIn: 'It gets in', getsInSnug: 'It gets in, just', getsInUnsure: 'Too close to call', staysOut: 'It does not get in', stuck: (at: string) => `Stuck here: ${at}`,
     status: { fits: 'Fits', snug: 'Tight', unsure: 'Too close to call', no: "Doesn't fit" },
     spare: (x: string) => `${x} to spare`,
@@ -124,7 +120,6 @@ export const en = {
     limitDeep: (kind: string, d: string, w: string, h: string) => `${kind}: up to ${d} deep, if ${w} wide and ${h} high`,
     limitNone: (kind: string, d: string, h: string) => `${kind}: not if ${d} deep and ${h} high`,
     limitAny: (kind: string, d: string, h: string) => `${kind}: any width, if ${d} deep and ${h} high`,
-    example_tag: 'Example',
     shareTitle: 'Biggest that will go into my home',
   },
   detail: {
@@ -161,7 +156,7 @@ export const en = {
     strippedNo: 'Even with the loose parts off, it does not pass.',
     stairsNote: 'Stairs vary. This assumes an ordinary pitch and no handrail in the way.',
     editPlace: 'Change this place',
-    once: (field: string) => `One measurement was counted only once: ${field}. If that count was one off, the answer changes, so count it a second time.`,
+    once: (field: string) => `One measurement was counted only once: ${field}. If that count was one off, the answer changes, so measure it again and count twice.`,
     guessed: 'This rests on a hand size guessed from your height. To be sure, set your hand on paper and then measure again.',
     run: (x: string) => `It goes through lengthways, so it needs about ${x} clear on both sides of the door. If a wall is closer, add a hallway corner to your way in.`,
     allow: 'Leave a little extra for fingers, handles and the packaging.',
@@ -190,7 +185,7 @@ export const en = {
   },
   thing: { new: 'New thing', edit: 'Change thing', check: 'See if it fits' },
   book: {
-    title: 'Notebook', way: 'The way in', wayBody: 'In the order you pass them', places: 'Other places', things: 'Things', notes: 'Lengths',
+    title: 'Notebook', way: 'The way in', wayBody: 'In the order you pass them', allPlaces: 'Places', places: 'Other places', things: 'Things', notes: 'Lengths',
     doorInside: (door: string, inside: string) => `Door ${door}\nInside ${inside}`,
     mouthInside: (mouth: string, inside: string) => `Opening ${mouth}\nInside ${inside}`,
     empty: 'Nothing here yet', emptyBody: 'Whatever you measure and save shows up here, with its range.',
@@ -216,7 +211,6 @@ export const en = {
     paperStep1: (paper: string) => `Fold one ${paper} sheet in half, short edges together, and open it again. Put your thumb on one short edge and spread your hand along the sheet, past the fold. Mark where your little finger lands.`,
     paperStep2: 'Lay the phone beside the sheet with the start line at the fold. Slide the blue line to your mark.',
     another: 'One more try', enough: 'Use these',
-    tries: (n: number) => (n === 1 ? '1 try' : `${n} tries`),
     tryMore: 'Two or three tries show how steady your hand is.',
   },
   start: {
@@ -238,7 +232,7 @@ export const en = {
     export: 'Save a copy', import: 'Bring back a copy', importBody: 'This replaces what is in the app now.',
     importPaste: 'Paste a copy here', importBad: 'That does not look like a Karış copy. Nothing was changed.', imported: 'Your copy is back.',
     exported: 'Copy saved', wipe: 'Delete everything', wipeBody: 'Your hand, places, things and lengths will be gone for good.', wipeYes: 'Delete everything',
-    about: 'About', privacy: 'Privacy', version: (v: string) => `Karış ${v}`,
+    privacy: 'Privacy', version: (v: string) => `Karış ${v}`,
     aboutBody: 'Karış is the Turkish word for a hand span. Say it "kah-rush".',
     chooseFile: 'Choose a file', replace: 'Replace what is here',
     privacyText: [
@@ -249,9 +243,8 @@ export const en = {
       "If your phone's own backup is on, it may include Karış data. That is between you and your phone.",
     ],
   },
-  error: { title: 'Something went wrong', body: 'Your measurements are safe. Try opening the app again.', retry: 'Try again', load: 'Your saved data could not be read. A copy was put aside and the app started fresh.', save: 'Could not save. Your phone may be out of space.' },
+  error: { title: 'Something went wrong', body: 'Your measurements are safe. Try opening the app again.', retry: 'Try again', load: 'Your saved data could not be read. The app started fresh. You can save the old data from Settings.', save: 'Could not save. Your phone may be out of space.' },
   a11y: {
-    reading: (x: string, lo: string, hi: string) => `${x}, between ${lo} and ${hi}`,
     counted: (n: string, x: string, lo: string, hi: string) => `${n}. ${x}, between ${lo} and ${hi}`, washer: 'Washing machine',
     drawing: 'Drawing of the move', result: (n: string, s: string, x: string) => `${n}: ${s}, ${x}`,
   },

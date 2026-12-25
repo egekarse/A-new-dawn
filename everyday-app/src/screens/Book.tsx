@@ -74,7 +74,7 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
   const a = (
     <View style={{ gap: 24 }}>
       {onWay.length > 0 && <Section title={t.book.way} sub={t.book.wayBody}>{onWay.map((p, i) => placeRow(p, i))}</Section>}
-      {rest.length > 0 && <Section title={onWay.length ? t.book.places : t.fit.others}>{rest.map((p) => placeRow(p))}</Section>}
+      {rest.length > 0 && <Section title={onWay.length ? t.book.places : t.book.allPlaces}>{rest.map((p) => placeRow(p))}</Section>}
       {places.some(isExample) && !q && (
         <Button kind="quiet" title={t.book.clearExample} onPress={() => update((s) => ({ places: s.places.filter((p) => !isExample(p)), way: s.way.filter((i) => !s.places.some((p) => p.id === i && isExample(p))) }))} />
       )}

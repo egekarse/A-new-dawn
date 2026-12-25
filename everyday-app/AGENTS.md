@@ -14,4 +14,13 @@ Expo SDK 58, React Native, TypeScript. No server, no accounts, no network. Read 
   the app runs from any address on the web, and nothing depends on links.
 - Animations use React Native's own `Animated`. No animation library, so upgrades stay simple.
 
-Before you finish: `npm run typecheck && npm test && npm run page && npm run e2e`.
+- `assets/icon.svg` is the drawing the icon pictures were made from. The app does not load it.
+
+How one answer is made, in the order to read it: a count becomes a length with a range in `hand.ts` (`measureWith`),
+`solve.ts` finds the best way through with plain numbers, and `check.ts` (`checkStep`) moves every number within its
+range to see whether the answer holds. `leansOn` then says if a yes rests on a single count or a guessed hand.
+The guesses about people are `SETTING`, `TIRING` and `WANDER` in `hand.ts` and `SHARED` in `check.ts`. Real
+measurements should replace them.
+
+Before you finish: `npm run typecheck && npm test && npm run page && npm run e2e`. The last one tests what
+`npm run page` built, so never skip that step.

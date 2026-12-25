@@ -10,7 +10,7 @@ import { FONT, RADIUS, useTheme } from '../ui/theme';
 /** A foldable has two screens, and each needs its own match. */
 const screenKey = (w: number, h: number) => `${Math.round(Math.min(w, h))}x${Math.round(Math.max(w, h))}`;
 
-export function useScreenScale(): [number | null, (pxPerMm: number) => void] {
+function useScreenScale(): [number | null, (pxPerMm: number) => void] {
   const { width, height } = useWindowDimensions();
   const key = screenKey(width, height);
   const v = useStore((s) => s.screens[key]) ?? null;

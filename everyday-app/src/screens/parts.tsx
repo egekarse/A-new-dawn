@@ -23,8 +23,8 @@ export function useStatusLook(st: Status) {
 }
 
 /** A row that opens something. */
-export function Row({ icon, title, sub, subColor, right, onPress, label, tone }: {
-  icon?: IconName; title: string; sub?: string; subColor?: string; right?: React.ReactNode; onPress?: () => void; label?: string; tone?: 'plain' | 'surface';
+export function Row({ icon, title, sub, subColor, right, onPress, label }: {
+  icon?: IconName; title: string; sub?: string; subColor?: string; right?: React.ReactNode; onPress?: () => void; label?: string;
 }) {
   const c = useTheme();
   const inner = (
@@ -41,7 +41,7 @@ export function Row({ icon, title, sub, subColor, right, onPress, label, tone }:
       {right ?? (onPress && <Icon name="chevron-right" size={20} color={c.soft} />)}
     </>
   );
-  const style = [st.row, tone === 'plain' ? { paddingHorizontal: 0 } : { backgroundColor: c.surface }];
+  const style = [st.row, { backgroundColor: c.surface }];
   return onPress ? <Tap onPress={onPress} label={label ?? (sub ? `${title}, ${sub}` : title)} style={style}>{inner}</Tap> : <View style={style}>{inner}</View>;
 }
 

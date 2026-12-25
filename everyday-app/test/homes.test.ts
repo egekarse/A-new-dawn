@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { checkStep, leansOn, straightRun } from '../src/engine/check';
-import { handFromHeight, listed, measureWith, unitFromTries } from '../src/engine/hand';
+import { handFromHeight, learn, listed, measureWith, unitFromTries } from '../src/engine/hand';
 import type { Item, Measure, Place, PlaceKind } from '../src/engine/types';
 
 /**
@@ -101,4 +101,23 @@ it('says when a yes leans on a single count, and is quiet once there are two', (
   expect(lean(door([4.25]))).toEqual({ why: 'once', on: 'place', field: 'w' });
   expect(lean(door([4.25, 4.25]))).toBeNull();
   expect(lean(door([7]))).toBeNull();
+});
+
+it('keeps its promise after learning from tapes', () => {
+  const r = rng(21);
+  let inside = 0;
+  const N = 3000;
+  for (let k = 0; k < N; k++) {
+    const real = 205 * (1 + 0.07 * r.n());
+    const wander = r.between(0.025, 0.045);
+    // One count: this job's own stretch, then every placement a little different.
+    const measure = (n: number) => n * real * (1 + 0.025 * r.n()) + Math.sqrt(n) * real * wander * r.n();
+    let unit = handFromHeight(205 / 0.12).span;
+    for (let i = 0; i < 5; i++) unit = learn('span', unit, { count: 4 + (i % 4), mm: measure(4 + (i % 4)), at: i });
+    const m = measureWith('span', unit, [6]);
+    if (Math.abs(m.mm - measure(6)) <= m.err) inside++;
+  }
+  console.log('after five tape checks, inside the range:', inside / N);
+  expect(inside / N).toBeGreaterThan(0.88);
+  expect(inside / N).toBeLessThan(0.985);
 });

@@ -39,7 +39,10 @@ test('first run, counting, undo, averaging and learning from a tape', {}, async 
   eq(await id('reading').innerText(), '84 cm', 'undo');
   await id('part-0.5').click();
   await btn('Count again').click();
-  for (let i = 0; i < 4; i++) await id('hop-field').click();
+  await id('hop-field').click();
+  eq(await id('reading').innerText(), '95 cm', 'a second count that has only begun changes nothing');
+  ok(await p.getByText('Count 2: 1 span').isVisible(), 'but shows how far it is');
+  for (let i = 0; i < 3; i++) await id('hop-field').click();
   ok(await p.getByText('Average of 2 counts').isVisible(), 'shows the average');
   await btn('Use a tape').click(); await settle();
   await id('tape-input').fill('30'); await id('tape-save').click();

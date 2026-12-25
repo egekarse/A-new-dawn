@@ -72,30 +72,30 @@ export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { ki
   const shown = name.trim() || t.place.names[kind];
   return (
     <Unreadable.Provider value={bad.current}>
-    <Page title={place ? t.place.edit : t.place.new}
-      right={place && <IconButton icon="trash" label={t.common.remove} color={c.bad} onPress={() => nav.open(
-        <Ask title={`${t.common.remove}: ${place.name}?`} actions={[{ title: t.common.remove, kind: 'danger', onPress: remove }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />}
-      footer={<Button title={t.common.save} icon="check" onPress={save} testID="place-save" />}>
-      <Choice label={t.place.kind} value={kind} onChange={touch(pickKind)}
-        options={(Object.keys(PLACE_FIELDS) as PlaceKind[]).map((k) => ({ key: k, title: t.place.kinds[k], icon: PLACE_ICON[k] }))} />
-      <TextField label={t.common.name} value={name} onChange={touch(setName)} placeholder={t.place.names[kind]} maxLength={40} />
-      <View style={{ gap: 16 }}>
-        {kind === 'opening' && <T kind="small" color={c.soft}>{t.place.clear}</T>}
-        {PLACE_FIELDS[kind].map((k) => (
-          <MeasureField key={k} label={labels[k]!} target={shown} value={m[k as Field]} onChange={touch((v) => setM((old) => ({ ...old, [k]: v })))} />
-        ))}
-      </View>
-      {kind === 'spot' && (
+      <Page title={place ? t.place.edit : t.place.new}
+        right={place && <IconButton icon="trash" label={t.common.remove} color={c.bad} onPress={() => nav.open(
+          <Ask title={`${t.common.remove}: ${place.name}?`} actions={[{ title: t.common.remove, kind: 'danger', onPress: remove }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />}
+        footer={<Button title={t.common.save} icon="check" onPress={save} testID="place-save" />}>
+        <Choice label={t.place.kind} value={kind} onChange={touch(pickKind)}
+          options={(Object.keys(PLACE_FIELDS) as PlaceKind[]).map((k) => ({ key: k, title: t.place.kinds[k], icon: PLACE_ICON[k] }))} />
+        <TextField label={t.common.name} value={name} onChange={touch(setName)} placeholder={t.place.names[kind]} maxLength={40} />
         <View style={{ gap: 16 }}>
-          <View style={{ gap: 6 }}>
-            <LengthField label={t.place.air} mm={air || null} onChange={touch((v) => setAir(v ? tape(v).mm : 0))} />
-            <T kind="small" color={c.soft}>{t.place.airHint}</T>
-          </View>
-          <Toggle title={t.place.free} value={free} onChange={touch(setFree)} />
+          {kind === 'opening' && <T kind="small" color={c.soft}>{t.place.clear}</T>}
+          {PLACE_FIELDS[kind].map((k) => (
+            <MeasureField key={k} label={labels[k]!} target={shown} value={m[k as Field]} onChange={touch((v) => setM((old) => ({ ...old, [k]: v })))} />
+          ))}
         </View>
-      )}
-      <Toggle title={t.place.onWay} hint={t.place.onWayHint} value={way} onChange={touch(setWay)} />
-    </Page>
+        {kind === 'spot' && (
+          <View style={{ gap: 16 }}>
+            <View style={{ gap: 6 }}>
+              <LengthField label={t.place.air} mm={air || null} onChange={touch((v) => setAir(v ? tape(v).mm : 0))} />
+              <T kind="small" color={c.soft}>{t.place.airHint}</T>
+            </View>
+            <Toggle title={t.place.free} value={free} onChange={touch(setFree)} />
+          </View>
+        )}
+        <Toggle title={t.place.onWay} hint={t.place.onWayHint} value={way} onChange={touch(setWay)} />
+      </Page>
     </Unreadable.Provider>
   );
 }

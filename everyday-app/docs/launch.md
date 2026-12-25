@@ -10,6 +10,13 @@ Only the owner can do these:
 4. **Publish the privacy text** at a web address and add a contact address.
 5. **Sign and submit** with your own Google Play and Apple accounts.
 
+## Each later update
+
+Raise `version` in `app.json`, and raise `ios.buildNumber` and `android.versionCode` by one. Both stores refuse an
+upload whose number they have seen before. Then build, sign and submit as in step 5. Expo moves to a new SDK about
+three times a year: `npx expo install expo@latest --fix`, then every check in the README. One such update a year is
+usually enough, because the stores ask for newer Android and iOS versions about once a year.
+
 ## Money
 
 Running costs are zero, so any income is income. My suggestion: launch free with everything in it, then add

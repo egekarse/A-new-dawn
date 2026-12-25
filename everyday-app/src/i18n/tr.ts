@@ -3,8 +3,8 @@ import type { Strings } from './en';
 export const tr: Strings = {
   tabs: { measure: 'Ölç', fit: 'Sığar mı?', book: 'Defter' },
   common: {
-    save: 'Kaydet', cancel: 'Vazgeç', done: 'Tamam', next: 'İleri', back: 'Geri', close: 'Kapat', remove: 'Sil',
-    undo: 'Geri al', edit: 'Düzenle', later: 'Sonra', add: 'Ekle', share: 'Paylaş', copy: 'Kopyala', copied: 'Kopyalandı', yes: 'Evet', no: 'Hayır',
+    save: 'Kaydet', cancel: 'Vazgeç', next: 'İleri', back: 'Geri', close: 'Kapat', remove: 'Sil',
+    edit: 'Düzenle', share: 'Paylaş', copied: 'Kopyalandı',
     settings: 'Ayarlar', up: 'Yukarı taşı', down: 'Aşağı taşı', replay: 'Yeniden göster', name: 'Ad', menu: 'Bölümler',
     leaveTitle: 'Değişiklikler kaydedilsin mi?', leaveBare: 'Kaydetmeden çıkılsın mı?', keep: 'Kaydet', discard: 'Kaydetmeden çık', leave: 'Çık',
     cantRead: { cm: '92,5 gibi bir uzunluk yaz', in: '32,5 ya da 32 1/2 gibi bir uzunluk yaz' }, fixFirst: 'Uzunluklardan biri okunamıyor. Önce onu düzelt.',
@@ -34,9 +34,7 @@ export const tr: Strings = {
     leftoverHint: { span: 'Kalan kısım karışın ne kadarı?', thumb: 'Kalan kısım parmağın ne kadarı?', pace: 'Kalan kısım adımın ne kadarı?', paper: 'Kalan kısım kâğıdın ne kadarı?', card: 'Kalan kısım kartın ne kadarı?' },
     parts: { 0: 'Yok', 0.25: 'Çeyrek', 0.5: 'Yarım', 0.75: 'Üç çeyrek' },
     again: 'Bir daha say',
-    againHint: 'Bir daha sayarsan yanlış saydığın ortaya çıkar.',
     goes: (n) => (n === 1 ? '1 sayım yapıldı' : `${n} sayımın ortalaması`),
-    reset: 'Baştan başla',
     checkTape: 'Metreyle doğrula',
     rough: 'Şimdilik kaba bir ölçü. Bir kez kâğıtla ya da metreyle ayarla, çok daha isabetli olsun.',
     setUp: 'Elini tanıt',
@@ -61,7 +59,6 @@ export const tr: Strings = {
   },
   ruler: {
     end: 'Bu ekran buraya kadar ölçebiliyor. Daha uzunu için cetvel ya da metre gerekir.',
-    title: 'Ekran cetveli',
     body: 'Bir ucunu başlangıç çizgisine koy, mavi çizgiyi öbür ucuna kaydır.',
     calibrate: 'Önce bir banka kartıyla eşleştir',
     calibrateBody: 'Bir banka kartını ekrana yatay koy, üst kenarı başlangıç çizgisinde olsun. Mavi çizgiyi alt kenarına kaydır.',
@@ -107,7 +104,6 @@ export const tr: Strings = {
     diagOdd: 'Bu derinlik ve yükseklik için fazla küçük, o yüzden hesaba katılmadı. İlana bir daha bak.',
     strip: 'Sökülen parçalar',
     stripHint: 'Ayak, kapak, kulp gibi parçalar sökülünce eşya ne kadar küçülür?',
-    way: 'Eve giriş yolu', others: 'Diğer yerler',
     getsIn: 'İçeri girer', getsInSnug: 'Ucu ucuna girer', getsInUnsure: 'Kesin değil', staysOut: 'İçeri girmez', stuck: (at) => `Takıldığı yer: ${at}`,
     status: { fits: 'Sığar', snug: 'Ucu ucuna', unsure: 'Kesin değil', no: 'Sığmaz' },
     spare: (x) => `${x} pay kalır`,
@@ -126,7 +122,6 @@ export const tr: Strings = {
     limitDeep: (kind, d, w, h) => `${kind}: derinliği en çok ${d} (genişlik ${w}, yükseklik ${h} ise)`,
     limitNone: (kind, d, h) => `${kind}: derinlik ${d}, yükseklik ${h} ise girmez`,
     limitAny: (kind, d, h) => `${kind}: genişliği ne olursa olsun girer (derinlik ${d}, yükseklik ${h} ise)`,
-    example_tag: 'Örnek',
     shareTitle: 'Evime girebilecek en büyük eşyalar',
   },
   detail: {
@@ -163,7 +158,7 @@ export const tr: Strings = {
     strippedNo: 'Parçalarını söksen de geçmez.',
     stairsNote: 'Her merdiven farklıdır. Burada sıradan bir eğim varsaydık, korkuluğu hesaba katmadık.',
     editPlace: 'Bu yeri düzenle',
-    once: (field) => `Tek bir ölçü yalnızca bir kez sayıldı: ${field}. Sayarken bir şaştıysan sonuç değişir, bir kez daha say.`,
+    once: (field) => `Tek bir ölçü yalnızca bir kez sayıldı: ${field}. Sayarken bir şaştıysan sonuç değişir. Yeniden ölç ve iki kez say.`,
     guessed: 'Bu sonuç, boyundan tahmin edilen bir el ölçüsüne dayanıyor. Emin olmak için elini kâğıtla ayarla, sonra yeniden ölç.',
     run: (x) => `Boylamasına geçiyor, bu yüzden kapının iki yanında da yaklaşık ${x} düz boşluk ister. Duvar daha yakınsa giriş yoluna bir koridor köşesi ekle.`,
     allow: 'Parmaklar, kulplar ve ambalaj için biraz daha pay bırak.',
@@ -192,7 +187,7 @@ export const tr: Strings = {
   },
   thing: { new: 'Yeni eşya', edit: 'Eşyayı düzenle', check: 'Sığar mı diye bak' },
   book: {
-    title: 'Defter', way: 'Eve giriş yolu', wayBody: 'Geçiş sırasına göre', places: 'Diğer yerler', things: 'Eşyalar', notes: 'Ölçüler',
+    title: 'Defter', way: 'Eve giriş yolu', wayBody: 'Geçiş sırasına göre', allPlaces: 'Yerler', places: 'Diğer yerler', things: 'Eşyalar', notes: 'Ölçüler',
     doorInside: (door, inside) => `Kapı ${door}\nİçi ${inside}`,
     mouthInside: (mouth, inside) => `Ağzı ${mouth}\nİçi ${inside}`,
     empty: 'Burası henüz boş', emptyBody: 'Ölçüp kaydettiğin her şey, aralığıyla birlikte burada durur.',
@@ -218,7 +213,6 @@ export const tr: Strings = {
     paperStep1: (paper) => `Bir ${paper} kâğıdı kısa kenarları üst üste gelecek şekilde ikiye katla, sonra aç. Başparmağını kısa kenara koy, elini kâğıt boyunca kat yerini geçecek şekilde aç. Serçe parmağının geldiği yeri işaretle.`,
     paperStep2: 'Telefonu kâğıdın yanına, başlangıç çizgisi kat yerine gelecek şekilde koy. Mavi çizgiyi işaretine kaydır.',
     another: 'Bir kez daha', enough: 'Bunları kullan',
-    tries: (n) => `${n} deneme`,
     tryMore: 'İki üç deneme, elinin ne kadar tutarlı olduğunu gösterir.',
   },
   start: {
@@ -240,7 +234,7 @@ export const tr: Strings = {
     export: 'Yedek al', import: 'Yedeği geri yükle', importBody: 'Şu an uygulamada olanların yerine geçer.',
     importPaste: 'Yedeği buraya yapıştır', importBad: 'Bu bir Karış yedeğine benzemiyor. Hiçbir şey değişmedi.', imported: 'Yedeğin geri yüklendi.',
     exported: 'Yedek alındı', wipe: 'Her şeyi sil', wipeBody: 'Elinin ölçüsü, yerler, eşyalar ve kayıtlı ölçüler kalıcı olarak silinir.', wipeYes: 'Her şeyi sil',
-    about: 'Hakkında', privacy: 'Gizlilik', version: (v) => `Karış ${v}`,
+    privacy: 'Gizlilik', version: (v) => `Karış ${v}`,
     aboutBody: 'Karış, açılmış bir elin başparmağından serçe parmağına kadar olan uzunluktur.',
     chooseFile: 'Dosya seç', replace: 'Yedeği yükle',
     privacyText: [
@@ -251,9 +245,8 @@ export const tr: Strings = {
       'Telefonunun kendi yedeklemesi açıksa Karış verilerini de içerebilir. Bu, telefonunla senin aranda.',
     ],
   },
-  error: { title: 'Bir şeyler ters gitti', body: 'Ölçülerin güvende. Uygulamayı yeniden açmayı dene.', retry: 'Yeniden dene', load: 'Kayıtlı verilerin okunamadı. Bir kopyası kenara ayrıldı, uygulama sıfırdan başladı.', save: 'Kaydedilemedi. Telefonunda yer kalmamış olabilir.' },
+  error: { title: 'Bir şeyler ters gitti', body: 'Ölçülerin güvende. Uygulamayı yeniden açmayı dene.', retry: 'Yeniden dene', load: 'Kayıtlı verilerin okunamadı. Uygulama sıfırdan başladı. Eski verileri Ayarlar’dan kaydedebilirsin.', save: 'Kaydedilemedi. Telefonunda yer kalmamış olabilir.' },
   a11y: {
-    reading: (x, lo, hi) => `${x}, ${lo} ile ${hi} arası`,
     counted: (n, x, lo, hi) => `${n}. ${x}, ${lo} ile ${hi} arası`, washer: 'Çamaşır makinesi',
     drawing: 'Hareketin çizimi', result: (n, s, x) => `${n}: ${s}, ${x}`,
   },

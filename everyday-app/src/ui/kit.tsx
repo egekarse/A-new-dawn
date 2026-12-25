@@ -23,7 +23,7 @@ const TEXT = {
   small: { fontFamily: FONT.mid, fontSize: 14, lineHeight: 19 },
 } as const satisfies Record<string, TextStyle>;
 
-export type TextKind = keyof typeof TEXT;
+type TextKind = keyof typeof TEXT;
 
 /** A long word breaks rather than pushing its neighbours off the screen. */
 const LONG_WORDS = Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as object) : null;
@@ -52,11 +52,11 @@ export function Notice({ children, urgent, ...rest }: Omit<Parameters<typeof T>[
 
 // ---- Icons ----
 
-export function Icon({ name, size = 22, color, width = 2 }: { name: IconName; size?: number; color?: string; width?: number }) {
+export function Icon({ name, size = 22, color }: { name: IconName; size?: number; color?: string }) {
   const c = useTheme();
   const stroke = color ?? c.ink;
   return (
-    <Svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">
+    <Svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       {(ICONS[name] as IconNode).map(([tag, a], i) => {
         if (tag === 'path') return <Path key={i} d={a.d!} />;
         if (tag === 'circle') return <Circle key={i} cx={a.cx!} cy={a.cy!} r={a.r!} fill={a.fill ? stroke : 'none'} />;
@@ -195,8 +195,8 @@ export function IconButton({ icon, label, onPress, color, bg, size = 44, disable
 }
 
 /** One choice out of a few. Wraps on narrow screens instead of clipping. */
-export function Choice<K extends string>({ options, value, onChange, label, tone = 'ground' }: {
-  options: readonly { key: K; title: string; icon?: IconName }[]; value: K; onChange: (k: K) => void; label: string; tone?: 'ground' | 'surface';
+export function Choice<K extends string>({ options, value, onChange, label }: {
+  options: readonly { key: K; title: string; icon?: IconName }[]; value: K; onChange: (k: K) => void; label: string;
 }) {
   const c = useTheme();
   return (
@@ -205,7 +205,7 @@ export function Choice<K extends string>({ options, value, onChange, label, tone
         const on = o.key === value;
         return (
           <Tap key={o.key} role="radio" state={{ selected: on, checked: on }} label={o.title} onPress={() => onChange(o.key)}
-            style={[s.chip, { backgroundColor: on ? c.ink : tone === 'surface' ? c.sunk : c.surface }]}>
+            style={[s.chip, { backgroundColor: on ? c.ink : c.surface }]}>
             {o.icon && <Icon name={o.icon} size={18} color={on ? c.ground : c.soft} />}
             <T kind="small" color={on ? c.ground : c.ink}>{o.title}</T>
           </Tap>
@@ -237,8 +237,8 @@ export function Toggle({ title, hint, value, onChange }: { title: string; hint?:
 
 // ---- Fields ----
 
-export function TextField({ label, value, onChange, hint, ...rest }: Omit<TextInputProps, 'onChange'> & {
-  label: string; value: string; onChange: (s: string) => void; hint?: string;
+export function TextField({ label, value, onChange, ...rest }: Omit<TextInputProps, 'onChange'> & {
+  label: string; value: string; onChange: (s: string) => void;
 }) {
   const c = useTheme();
   const [focus, setFocus] = useState(false);
@@ -256,7 +256,6 @@ export function TextField({ label, value, onChange, hint, ...rest }: Omit<TextIn
         onBlur={() => setFocus(false)}
         style={[s.input, { backgroundColor: c.sunk, color: c.ink, borderColor: focus ? c.link : 'transparent' }, web({ outlineStyle: 'none' }), rest.style]}
       />
-      {hint && <T kind="small" color={c.soft}>{hint}</T>}
     </View>
   );
 }
@@ -287,12 +286,12 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID, autoFo
   }, [mm, f]);
   const bad = text.trim() !== '' && f.parse(text) === null;
   // Halfway through typing "32 1/2" is not a mistake yet, so the words wait a moment.
-  const [say, setSay] = useState(false);
+  const [sayBad, setSayBad] = useState(false);
   useEffect(() => {
     if (bad) unreadable.add(id);
     else unreadable.delete(id);
-    const timer = bad ? setTimeout(() => setSay(true), 700) : undefined;
-    if (!bad) setSay(false);
+    const timer = bad ? setTimeout(() => setSayBad(true), 700) : undefined;
+    if (!bad) setSayBad(false);
     return () => clearTimeout(timer);
   }, [bad, text, id, unreadable]);
   useEffect(() => () => void unreadable.delete(id), [id, unreadable]);
@@ -300,43 +299,41 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID, autoFo
     <View style={{ gap: 6, flex: big ? 1 : undefined }}>
       <T kind="small" color={c.soft} numberOfLines={big ? 1 : undefined} adjustsFontSizeToFit={big} minimumFontScale={0.7}>{label}</T>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-      <View onLayout={(e) => big && setTight(e.nativeEvent.layout.width < 100)} style={[s.lenBox, { flex: 1 }, big && { minHeight: 56 }, { backgroundColor: c.sunk, borderColor: bad ? c.bad : focus ? c.link : 'transparent' }]}>
-        <TextInput
-          testID={testID}
-          accessibilityLabel={`${group ? `${group}: ` : ''}${label}, ${f.sym}`}
-          aria-invalid={bad}
-          value={text}
-          selectTextOnFocus
-          // Feet and inches need ' and ", which number pads do not have.
-          inputMode={f.unit === 'cm' ? 'decimal' : 'text'}
-          keyboardType={f.unit === 'cm' ? 'decimal-pad' : Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
-          returnKeyType="done"
-          maxFontSizeMultiplier={1.3}
-          maxLength={14}
-          autoFocus={autoFocus}
-          onSubmitEditing={onSubmit}
-          onFocus={() => setFocus(true)}
-          onBlur={() => setFocus(false)}
-          onChangeText={(x) => {
-            setText(x);
-            const v = f.parse(x);
-            seen.current = v;
-            onChange(v);
-          }}
-          style={[big ? TEXT.head : TEXT.num, { color: c.ink, flex: 1, minWidth: 0, paddingVertical: 0, paddingHorizontal: 0, lineHeight: undefined, alignSelf: 'stretch', minHeight: 44 }, web({ outlineStyle: 'none', width: '100%' })]}
-        />
-        {!tight && <T kind="small" color={c.soft}>{f.sym}</T>}
+        <View onLayout={(e) => big && setTight(e.nativeEvent.layout.width < 100)} style={[s.lenBox, { flex: 1 }, big && { minHeight: 56 }, { backgroundColor: c.sunk, borderColor: bad ? c.bad : focus ? c.link : 'transparent' }]}>
+          <TextInput
+            testID={testID}
+            accessibilityLabel={`${group ? `${group}: ` : ''}${label}, ${f.sym}`}
+            aria-invalid={bad}
+            value={text}
+            selectTextOnFocus
+            // Feet and inches need ' and ", which number pads do not have.
+            inputMode={f.unit === 'cm' ? 'decimal' : 'text'}
+            keyboardType={f.unit === 'cm' ? 'decimal-pad' : Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
+            returnKeyType="done"
+            maxFontSizeMultiplier={1.3}
+            maxLength={14}
+            autoFocus={autoFocus}
+            onSubmitEditing={onSubmit}
+            onFocus={() => setFocus(true)}
+            onBlur={() => setFocus(false)}
+            onChangeText={(x) => {
+              setText(x);
+              const v = f.parse(x);
+              seen.current = v;
+              onChange(v);
+            }}
+            style={[big ? TEXT.head : TEXT.num, { color: c.ink, flex: 1, minWidth: 0, paddingVertical: 0, paddingHorizontal: 0, lineHeight: undefined, alignSelf: 'stretch', minHeight: 44 }, web({ outlineStyle: 'none', width: '100%' })]}
+          />
+          {!tight && <T kind="small" color={c.soft}>{f.sym}</T>}
+        </View>
+        {right}
       </View>
-      {right}
-      </View>
-      {bad && say && !big && <Notice kind="small" color={c.bad}>{t.common.cantRead[f.unit]}</Notice>}
+      {bad && sayBad && !big && <Notice kind="small" color={c.bad}>{t.common.cantRead[f.unit]}</Notice>}
     </View>
   );
 }
 
 // ---- Bits ----
-
-export const Gap = ({ h = 16 }: { h?: number }) => <View style={{ height: h }} />;
 
 /** Fades and lifts its children in once. Used only when an answer changes. */
 export function Appear({ children, style, k }: { children: ReactNode; style?: StyleProp<ViewStyle>; k?: string | number }) {
@@ -355,9 +352,8 @@ export function Appear({ children, style, k }: { children: ReactNode; style?: St
 }
 
 /** Drives a number from 0 to 1 on the screen's clock, for drawings made of paths. */
-export function useProgress(ms: number, key: unknown, calm: boolean, rest = 1): [number, () => void] {
+export function useProgress(ms: number, key: unknown, calm: boolean, rest = 1): number {
   const [p, setP] = useState(calm ? rest : 0);
-  const [run, setRun] = useState(0);
   useEffect(() => {
     if (calm) return setP(rest);
     let id = 0;
@@ -371,11 +367,11 @@ export function useProgress(ms: number, key: unknown, calm: boolean, rest = 1): 
     setP(0);
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [ms, key, calm, run, rest]);
-  return [p, () => setRun((r) => r + 1)];
+  }, [ms, key, calm, rest]);
+  return p;
 }
 
-export const s = StyleSheet.create({
+const s = StyleSheet.create({
   button: { minHeight: 52, borderRadius: RADIUS.m, paddingHorizontal: 20, paddingVertical: 12, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center' },
   chip: { minHeight: 44, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', gap: 7, alignItems: 'center', justifyContent: 'center' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

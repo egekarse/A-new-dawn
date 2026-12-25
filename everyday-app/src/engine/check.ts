@@ -3,7 +3,7 @@ import { PLACE_FIELDS } from './types';
 import { cornerFit, diagBelongs, enterFit, flightFit, insideFit, squareFit, throughFit, type Fit, type V3 } from './solve';
 
 /** Spare room under which a pass counts as tight. Fingers need some too. */
-export const TIGHT = 20;
+const TIGHT = 20;
 
 const HAND = new Set<Measure['how']>(['span', 'thumb', 'pace']);
 /** How much of a hand's doubt is the hand itself, and so the same for every side it measured. Our own estimate. */
@@ -23,8 +23,7 @@ function solve(place: Place, p: PlainPlace, i: Plain, turn: Turn): PartFit[] {
     case 'opening':
       return [{ part: 'through', ...throughFit(d, v('w'), v('h'), turn, i.diag) }];
     case 'lift':
-    case 'boot':
-    {
+    case 'boot': {
       const r = enterFit(d, v('dw'), v('dh'), [v('w'), v('h'), v('d')], turn, i.diag);
       return [{ part: 'through', ...r.through }, { part: 'inside', ...r.inside }];
     }
@@ -73,7 +72,14 @@ export function statusOf(margin: number, low: number, high: number, tight: numbe
   return 'unsure';
 }
 
-/** Check one item against one place. Every measurement's range is carried into the answer. */
+/**
+ * Check one item against one place. Every measurement's range is carried into the answer, in four passes:
+ * 1. `nominal`: the numbers as measured.
+ * 2. Each measurement alone at both ends of its range. Also says which one to measure again (`blur`).
+ * 3. Pairs of sides moved together.
+ * 4. All sides measured by hand moved together, because one hand made them all.
+ * Passes 3 and 4 can only widen the range.
+ */
 export function checkStep(item: Item, place: Place): StepResult {
   const i0 = plainItem(item);
   const p0 = plainPlace(place);

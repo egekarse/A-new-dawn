@@ -129,8 +129,8 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
           <Ruler mm={rulerMm} onChange={setRulerMm} height={Math.max(260, Math.min(460, height - 420))}>
             <View style={{ gap: 14 }}>
-          {!onUse && <AgainstRow shown={shown} />}
-          <Button title={onUse ? t.measure.use : t.common.save} icon="check" onPress={finish} />
+              {!onUse && <AgainstRow shown={shown} />}
+              <Button title={onUse ? t.measure.use : t.common.save} icon="check" onPress={finish} />
             </View>
           </Ruler>
         </ScrollView>
@@ -228,16 +228,16 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
           <View style={{ flex: 1.4 }}>{field}</View>
           {controls && (
             <View style={{ flex: 1, gap: 14 }}>
-            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: 14 }}>
-              {unit && isBody(mode) && height >= 480 ? (
-                <Tap onPress={() => nav.open(<HandPage />)} label={`${t.measure.yours[mode]}: ${f.len(unit.mm)}`} style={{ backgroundColor: c.surface, borderRadius: RADIUS.m, padding: 16, gap: 2 }}>
-                  <T kind="small" color={c.soft}>{t.measure.yours[mode]}</T>
-                  <T kind="title" accessibilityRole="text">{f.len(unit.mm)}</T>
-                </Tap>
-              ) : <View />}
-              {controls}
-            </ScrollView>
-            {saveBtn}
+              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: 14 }}>
+                {unit && isBody(mode) && height >= 480 ? (
+                  <Tap onPress={() => nav.open(<HandPage />)} label={`${t.measure.yours[mode]}: ${f.len(unit.mm)}`} style={{ backgroundColor: c.surface, borderRadius: RADIUS.m, padding: 16, gap: 2 }}>
+                    <T kind="small" color={c.soft}>{t.measure.yours[mode]}</T>
+                    <T kind="title" accessibilityRole="text">{f.len(unit.mm)}</T>
+                  </Tap>
+                ) : <View />}
+                {controls}
+              </ScrollView>
+              {saveBtn}
             </View>
           )}
         </View>

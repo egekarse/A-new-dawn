@@ -50,18 +50,18 @@ export function ThingPage({ item, seed, onSaved }: { item?: Item; seed?: Sides; 
     <Ask title={ready ? t.common.leaveTitle : t.common.leaveBare} actions={[...(ready ? [{ title: t.common.keep, kind: 'main' as const, onPress: save }] : []), { title: ready ? t.common.discard : t.common.leave, onPress: nav.close }, ...(ready ? [] : [{ title: t.common.cancel, onPress: () => {} }])]} />, { small: true }));
   return (
     <Unreadable.Provider value={bad.current}>
-    <Page title={item ? t.thing.edit : t.thing.new}
-      right={item && <IconButton icon="trash" label={t.common.remove} color={c.bad} onPress={() => nav.open(
-        <Ask title={`${t.common.remove}: ${item.name}?`} actions={[{ title: t.common.remove, kind: 'danger', onPress: () => { update((s) => ({ items: s.items.filter((x) => x.id !== item.id) })); nav.close(); } }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />}
-      footer={<Button title={t.common.save} icon="check" disabled={!ready} onPress={save} />}>
-      <Choice label={t.fit.name} value={kind} onChange={touch((k: ItemKind) => { setKind(k); setTurn(TYPICAL[k].turn); })}
-        options={(Object.keys(ITEM_ICON) as ItemKind[]).map((k) => ({ key: k, title: t.fit.kinds[k], icon: ITEM_ICON[k] }))} />
-      <TextField label={t.common.name} value={name} onChange={touch(setName)} placeholder={t.fit.kinds[kind]} maxLength={40} />
-      {(['w', 'd', 'h'] as const).map((k) => (
-        <MeasureField key={k} preset="listed" label={t.fit.size[k]} target={name.trim() || t.fit.kinds[kind]} value={m[k]} onChange={touch((v) => setM((o) => ({ ...o, [k]: v })))} />
-      ))}
-      <CarryFields kind={kind} turn={turn} onTurn={touch(setTurn)} diag={diag} sides={m} onDiag={touch(setDiag)} strip={strip} onStrip={touch(setStrip)} />
-    </Page>
+      <Page title={item ? t.thing.edit : t.thing.new}
+        right={item && <IconButton icon="trash" label={t.common.remove} color={c.bad} onPress={() => nav.open(
+          <Ask title={`${t.common.remove}: ${item.name}?`} actions={[{ title: t.common.remove, kind: 'danger', onPress: () => { update((s) => ({ items: s.items.filter((x) => x.id !== item.id) })); nav.close(); } }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />}
+        footer={<Button title={t.common.save} icon="check" disabled={!ready} onPress={save} />}>
+        <Choice label={t.fit.name} value={kind} onChange={touch((k: ItemKind) => { setKind(k); setTurn(TYPICAL[k].turn); })}
+          options={(Object.keys(ITEM_ICON) as ItemKind[]).map((k) => ({ key: k, title: t.fit.kinds[k], icon: ITEM_ICON[k] }))} />
+        <TextField label={t.common.name} value={name} onChange={touch(setName)} placeholder={t.fit.kinds[kind]} maxLength={40} />
+        {(['w', 'd', 'h'] as const).map((k) => (
+          <MeasureField key={k} preset="listed" label={t.fit.size[k]} target={name.trim() || t.fit.kinds[kind]} value={m[k]} onChange={touch((v) => setM((o) => ({ ...o, [k]: v })))} />
+        ))}
+        <CarryFields kind={kind} turn={turn} onTurn={touch(setTurn)} diag={diag} sides={m} onDiag={touch(setDiag)} strip={strip} onStrip={touch(setStrip)} />
+      </Page>
     </Unreadable.Provider>
   );
 }

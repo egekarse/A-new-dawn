@@ -17,7 +17,7 @@ export type Measure = {
 
 export type Turn = 'any' | 'tilt' | 'upright';
 
-export type Dims = { w: Measure; d: Measure; h: Measure };
+type Dims = { w: Measure; d: Measure; h: Measure };
 
 export type ItemKind = 'sofa' | 'fridge' | 'wardrobe' | 'table' | 'mattress' | 'washer' | 'tv' | 'bag' | 'box';
 

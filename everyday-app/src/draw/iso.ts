@@ -63,7 +63,7 @@ export function turnTo(R: Mat3, t: number): Mat3 {
   return toMat([Math.cos(a * t), q[1] * k, q[2] * k, q[3] * k]);
 }
 
-export type Face = { pts: P3[]; n: P3; axis: 0 | 1 | 2; side: 1 | -1 };
+type Face = { pts: P3[]; axis: 0 | 1 | 2 };
 
 /** The faces of a turned box that the viewer can see. dims are (w, h, d). */
 export function boxFaces(dims: P3, R: Mat3, at: P3): Face[] {
@@ -84,7 +84,7 @@ export function boxFaces(dims: P3, R: Mat3, at: P3): Face[] {
         const w = apply(R, p);
         return [w[0] + at[0], w[1] + at[1], w[2] + at[2]] as P3;
       });
-      out.push({ pts, n, axis, side });
+      out.push({ pts, axis });
     }
   return out;
 }

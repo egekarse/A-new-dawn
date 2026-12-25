@@ -46,7 +46,7 @@ export function Hops({ kind, count, err, width, height }: { kind: HopKind; count
   const { calm } = useEnv();
   // Two of these can be on the page at once, and a pattern is found by its name.
   const hatch = `unsure${useId().replace(/\W/g, '')}`;
-  const [p] = useProgress(200, `${kind}${count}`, calm);
+  const p = useProgress(200, `${kind}${count}`, calm);
   const shown = Math.max(count + err, kind === 'thumb' ? 8 : 4.5);
   const bar = 22;
   const room = height - bar - 10;

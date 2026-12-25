@@ -98,7 +98,7 @@ function wobble(u: Unit, count: number) {
   return Math.sqrt(Math.max(1, whole) * u.wander ** 2 + (part ? PART_SD ** 2 : 0)) * u.mm;
 }
 
-const setting = (key: UnitKey, count: number, habit = SETTING) => Math.hypot(habit, key === 'span' ? TIRING * Math.max(0, count - 2) : 0);
+const jobSd = (key: UnitKey, count: number, habit = SETTING) => Math.hypot(habit, key === 'span' ? TIRING * Math.max(0, count - 2) : 0);
 
 /**
  * Tape checks that keep agreeing show that this person is steadier from job to job than most, and ones that
@@ -106,7 +106,7 @@ const setting = (key: UnitKey, count: number, habit = SETTING) => Math.hypot(hab
  */
 function habitOf(key: UnitKey, u: Unit): number {
   if (u.checks.length < 2) return SETTING;
-  const more = sound(key, u).map((c) => (c.mm / (c.count * u.mm) - 1) ** 2 - (Math.max(1, c.count) * u.wander ** 2) / c.count ** 2);
+  const more = soundChecks(key, u).map((c) => (c.mm / (c.count * u.mm) - 1) ** 2 - (Math.max(1, c.count) * u.wander ** 2) / c.count ** 2);
   const sum = more.reduce((a, b) => a + b, 0);
   return Math.sqrt(Math.max(0.01 ** 2, (5 * SETTING ** 2 + Math.max(0, sum)) / (5 + more.length - 1)));
 }
@@ -114,7 +114,7 @@ function habitOf(key: UnitKey, u: Unit): number {
 /** Standard deviation of a total of `count` units, split into what repeats and what does not. */
 function spread(key: UnitKey, u: Unit, count: number) {
   const random = wobble(u, count);
-  const bias = count * Math.hypot(u.se, setting(key, count, habitOf(key, u))) * u.mm;
+  const bias = count * Math.hypot(u.se, jobSd(key, count, habitOf(key, u))) * u.mm;
   return { random, bias };
 }
 
@@ -160,15 +160,15 @@ export function learn(key: UnitKey, u: Unit, check: Check): Unit {
 }
 
 export function rebuild(key: UnitKey, u: Unit): Unit {
-  return { ...settle(key, { ...u, checks: sound(key, u) }), checks: u.checks };
+  return { ...settle(key, { ...u, checks: soundChecks(key, u) }), checks: u.checks };
 }
 
 /** With three checks or more, one that sits far from the rest is a miscount. Leave it out. */
-function sound(key: UnitKey, u: Unit): Check[] {
+function soundChecks(key: UnitKey, u: Unit): Check[] {
   if (u.checks.length < 3) return u.checks;
   const each = u.checks.map((c) => c.mm / c.count).sort((a, b) => a - b);
   const mid = each[each.length >> 1]!;
-  const sd = (count: number) => Math.hypot(wobble({ ...u, mm: mid, wander: u.base.wander }, count) / count, setting(key, count) * mid);
+  const sd = (count: number) => Math.hypot(wobble({ ...u, mm: mid, wander: u.base.wander }, count) / count, jobSd(key, count) * mid);
   return u.checks.filter((c) => Math.abs(c.mm / c.count - mid) <= 3.5 * sd(c.count));
 }
 
@@ -183,7 +183,7 @@ function settle(key: UnitKey, u: Unit): Unit {
     let sum = w * base.mm;
     for (const c of u.checks) {
       const random = wobble({ ...u, mm: base.mm, wander }, c.count);
-      const sd = Math.hypot(random / c.count, setting(key, c.count) * base.mm);
+      const sd = Math.hypot(random / c.count, jobSd(key, c.count) * base.mm);
       const wi = 1 / sd ** 2;
       w += wi;
       sum += wi * (c.mm / c.count);
@@ -191,7 +191,7 @@ function settle(key: UnitKey, u: Unit): Unit {
     mm = sum / w;
     se = Math.sqrt(1 / w) / mm;
     if (u.checks.length > 1) {
-      const ss = u.checks.reduce((a, c) => a + Math.max(0, ((c.mm - c.count * mm) / mm) ** 2 / Math.max(1, c.count) - c.count * setting(key, c.count) ** 2), 0);
+      const ss = u.checks.reduce((a, c) => a + Math.max(0, ((c.mm - c.count * mm) / mm) ** 2 / Math.max(1, c.count) - c.count * jobSd(key, c.count) ** 2), 0);
       wander = Math.sqrt((6 * base.wander ** 2 + ss) / (6 + u.checks.length - 1));
     }
   }
@@ -228,7 +228,7 @@ export const CARD_LONG = 85.6;
 export const CARD_SHORT = 53.98;
 
 /** The range we give a number that did not come from a hand. */
-export const TYPED_ERR = { tape: 3, listed: 5, ruler: 1, guess: 0 } as const;
+const TYPED_ERR = { tape: 3, listed: 5 } as const;
 
 export const tape = (mm: number): Measure => ({ mm, err: TYPED_ERR.tape, how: 'tape' });
 export const listed = (mm: number): Measure => ({ mm, err: TYPED_ERR.listed, how: 'listed' });

@@ -269,7 +269,7 @@ function useFocus(ref: RefObject<ComponentRef<typeof View> | null>, closing: boo
 }
 
 /** The usual inside of a panel: a title with a way back, a scrolling body, and actions that stay in reach. */
-export function Page({ title, children, footer, right, pad = true }: { title: string; children: ReactNode; footer?: ReactNode; right?: ReactNode; pad?: boolean }) {
+export function Page({ title, children, footer, right }: { title: string; children: ReactNode; footer?: ReactNode; right?: ReactNode }) {
   const c = useTheme();
   const { t } = useEnv();
   const { wide } = useLayout();
@@ -284,7 +284,7 @@ export function Page({ title, children, footer, right, pad = true }: { title: st
       </View>
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: pad ? 20 : 0, paddingTop: 8, paddingBottom: 28 + (footer || wide ? 0 : inset.bottom), gap: 20 }}
+        contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 28 + (footer || wide ? 0 : inset.bottom), gap: 20 }}
         keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>

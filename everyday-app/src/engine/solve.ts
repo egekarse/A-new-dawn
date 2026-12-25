@@ -11,7 +11,7 @@ export type V3 = [number, number, number];
 const RAD = Math.PI / 180;
 
 /** How far each fitting pose may lean when an item must not lie down. */
-export const MAX_TILT = 45;
+const MAX_TILT = 45;
 
 /** World axis of each item axis, for the six ways a box can sit square. */
 const SQUARE: { perm: V3; upright: boolean }[] = [
@@ -57,9 +57,9 @@ const slack = (e: V3, c: V3) => Math.min(c[0] - e[0], c[1] - e[1], c[2] - e[2]);
 export type Fit = { margin: number; pose: Pose; stand?: number };
 
 /** Which way a square pose is described: standing, quarter turn, on its side, on its end. */
-function squareMove(perm: V3, d: V3, travel: boolean): Move {
+function squareMove(perm: V3, d: V3): Move {
   const up = perm.indexOf(1); // item axis that points up
-  if (up === 1) return perm[0] === 0 ? 'asis' : travel ? 'quarter' : 'quarter';
+  if (up === 1) return perm[0] === 0 ? 'asis' : 'quarter';
   const longest = d.indexOf(Math.max(...d));
   return up === longest ? 'end' : 'side';
 }
@@ -67,15 +67,14 @@ function squareMove(perm: V3, d: V3, travel: boolean): Move {
 const pose = (move: Move, R: Mat3, angle: number, d: V3): Pose => ({ move, R, angle, ext: extents(R, d) });
 
 /** Best square pose. Prefers poses in the order people would try them: a later pose must win by 1 mm. */
-export function squareFit(d: V3, c: V3, turn: Turn, opts: { yaw?: boolean } = {}): Fit | null {
+export function squareFit(d: V3, c: V3, turn: Turn): Fit | null {
   let best: Fit | null = null;
   let firstOk: Fit | null = null;
   for (const s of SQUARE) {
     if (!s.upright && turn !== 'any') continue;
-    if (opts.yaw === false && s.perm[0] !== 0) continue;
     const R = permMatrix(s.perm);
     const m = slack(extents(R, d), c);
-    const fit = { margin: m, pose: pose(squareMove(s.perm, d, c[2] === Infinity), R, 0, d) };
+    const fit = { margin: m, pose: pose(squareMove(s.perm, d), R, 0, d) };
     if (!best || m > best.margin + 1) best = fit;
     if (!firstOk && m >= COMFORT) firstOk = fit;
   }
@@ -134,7 +133,7 @@ function search(f: (x: number) => number, lo: number, hi: number, cells: number)
 }
 
 /** Lean about one world axis, starting from every square pose. */
-export function tiltFit(d: V3, c: V3, turn: Turn, axes: (0 | 1 | 2)[], move: Move): Fit | null {
+function tiltFit(d: V3, c: V3, turn: Turn, axes: (0 | 1 | 2)[], move: Move): Fit | null {
   let best: Fit | null = null;
   const worth = (f: Fit) => Math.min(f.margin, COMFORT);
   for (const s of SQUARE) {
@@ -275,7 +274,7 @@ export function enterFit(d: V3, w: number, h: number, c: V3, turn: Turn, diag?: 
     // Not worth mentioning when it can simply go in the way it will stand.
     if (pass[up] >= Math.min(q.margin, COMFORT)) stand = undefined;
     const margin = Math.min(q.margin, way);
-    if (!best || margin > best.margin + 1) best = { margin, pose: pose(squareMove(q.perm, d, false), permMatrix(q.perm), 0, d), ...(stand && { stand }) };
+    if (!best || margin > best.margin + 1) best = { margin, pose: pose(squareMove(q.perm, d), permMatrix(q.perm), 0, d), ...(stand && { stand }) };
   }
   if (best!.margin < COMFORT) {
     // Leaning against a wall, or standing across the corners of the floor. Turned past its highest point it counts
@@ -349,7 +348,7 @@ export function cornerPasses(a: number, b: number, L: number, t: number): { ok: 
 }
 
 /** Spare room round a corner: how much bigger both sides of the footprint could be. */
-export function cornerSlack(a: number, b: number, L: number, t: number): number {
+function cornerSlack(a: number, b: number, L: number, t: number): number {
   const long = Math.max(L, t);
   const thin = Math.min(L, t);
   const slide = Math.min(Math.min(a, b) - thin, Math.max(a, b) - long);
@@ -376,7 +375,7 @@ export function cornerFit(d: V3, a: number, b: number, h: number, turn: Turn): F
     const R = permMatrix(s.perm);
     const e = extents(R, d);
     const m = Math.min(cornerSlack(a, b, e[0], e[2]), h - e[1]);
-    const sq = squareMove(s.perm, d, true);
+    const sq = squareMove(s.perm, d);
     const turns = cornerPasses(a, b, e[0], e[2]).turns;
     consider({ margin: m, pose: pose(sq === 'asis' && turns ? 'swing' : sq, R, 0, d) });
   }
@@ -402,7 +401,7 @@ export function cornerFit(d: V3, a: number, b: number, h: number, turn: Turn): F
 }
 
 /** Usual pitch of a house stair, as rise over run, and its cosine. */
-const PITCH = 0.75;
+export const PITCH = 0.75;
 const PITCH_COS = 0.8;
 const PITCH_DEG = Math.atan(PITCH) / RAD;
 
@@ -423,7 +422,7 @@ export function flightFit(d: V3, w: number, h: number, turn: Turn): Fit {
     const room = Math.max(level, sloped, leaned);
     const m = Math.min(w - e[0], room);
     const ang = level >= 0 || level === room ? 0 : sloped === room ? -Math.round(PITCH_DEG) : MAX_TILT;
-    const fit: Fit = { margin: m, pose: ang ? pose('tilt', mul(rot(0, ang), R), Math.abs(ang), d) : pose(squareMove(s.perm, d, true), R, 0, d) };
+    const fit: Fit = { margin: m, pose: ang ? pose('tilt', mul(rot(0, ang), R), Math.abs(ang), d) : pose(squareMove(s.perm, d), R, 0, d) };
     if (m >= COMFORT && !ang) return fit;
     // When it has to follow the slope anyway, long side first is how people carry it.
     const [now, then] = [Math.min(m, COMFORT), best ? Math.min(best.margin, COMFORT) : -Infinity];

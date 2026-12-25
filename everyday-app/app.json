@@ -10,6 +10,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.egekarse.karis",
+      "buildNumber": "1",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "CFBundleLocalizations": ["en", "tr"]
@@ -25,6 +26,7 @@
     },
     "android": {
       "package": "com.egekarse.karis",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#2A5BD7",
         "foregroundImage": "./assets/android-icon-foreground.png",

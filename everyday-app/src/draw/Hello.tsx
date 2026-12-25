@@ -12,7 +12,7 @@ export function Hello({ step }: { step: string }) {
   const { calm } = useEnv();
   const { height, short } = useLayout();
   const [w, setW] = useState(0);
-  const [p] = useProgress(1700, step === 'hello' ? 'hello' : 'rest', calm || step !== 'hello');
+  const p = useProgress(1700, step === 'hello' ? 'hello' : 'rest', calm || step !== 'hello');
   const h = step === 'hello' ? Math.max(150, Math.min(300, height * 0.34)) : short ? 90 : 150;
   const n = 3;
   const box = Math.min(w * 0.3, h * 0.55);

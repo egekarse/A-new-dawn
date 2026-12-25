@@ -23,7 +23,7 @@ export function useCalm(): boolean {
 }
 
 /** From this width on, screens sit side by side: an unfolded phone, a tablet, a phone on its side. */
-export const WIDE = 640;
+const WIDE = 640;
 export function useLayout() {
   const { width, height, fontScale } = useWindowDimensions();
   // `large`: with the phone's text turned up on a narrow screen, two things side by side are too tight.

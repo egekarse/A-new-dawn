@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
+import { PITCH } from '../engine/solve';
 import type { Item, Mat3, PartResult, Place } from '../engine/types';
 import { useProgress } from '../ui/kit';
 import { useEnv } from '../ui/env';
@@ -21,7 +22,7 @@ export function MoveArt(props: Props) {
   const flat = props.part.part === 'turn';
   // Seen from the side, unless it is the width that stops it.
   const climb = props.place.kind === 'stairs' && !flat && (props.place.m.w?.mm ?? 0) >= props.part.pose.ext[0];
-  const [p] = useProgress(flat ? 2600 : 2200, `${props.place.id}${props.part.part}${props.replayKey}`, calm, flat ? 0.55 : 0.72);
+  const p = useProgress(flat ? 2600 : 2200, `${props.place.id}${props.part.part}${props.replayKey}`, calm, flat ? 0.55 : 0.72);
   return (
     <View accessible role="img" accessibilityLabel={props.label} style={{ width: props.width, height: props.height }}>
       {flat ? <CornerPlan {...props} p={p} /> : climb ? <Climb {...props} p={p} /> : <Passage {...props} p={p} />}
@@ -138,7 +139,7 @@ function Climb({ item, place, part, width, height, p }: Props & { p: number }) {
   const h = place.m.h?.mm ?? 2000;
   const passes = part.margin >= 0;
   const dims: P3 = [item.w.mm, item.h.mm, item.d.mm];
-  const slope = 0.75;
+  const slope = PITCH;
   const floor = (z: number) => Math.max(0, z * slope);
   /** Corners of the side view, around the middle, as [along, up]. */
   const outline = (R: Mat3): P2[] =>

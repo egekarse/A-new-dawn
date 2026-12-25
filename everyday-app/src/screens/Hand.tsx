@@ -61,7 +61,7 @@ export function HandPage() {
 }
 
 /** Set one unit: type it, or for the span use a sheet of paper and the screen ruler. */
-export function SetPage({ unit, onDone }: { unit: UnitKey; onDone?: () => void }) {
+function SetPage({ unit, onDone }: { unit: UnitKey; onDone?: () => void }) {
   const c = useTheme();
   const { t, f } = useEnv();
   const nav = useNav();
@@ -105,20 +105,20 @@ export function SetPage({ unit, onDone }: { unit: UnitKey; onDone?: () => void }
           <Numbered n={1} text={t.hand.paperStep1(paper === 'a4' ? 'A4' : t.units.letter)} />
           <Numbered n={2} text={t.hand.paperStep2} />
           <Ruler mm={past} onChange={setPast} height={Math.max(340, Math.min(tall - 150, 780))} body="">
-          {tries.length > 0 && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {tries.map((x, i) => (
-                <Tap key={i} label={`${t.common.remove}: ${f.len(x)}`} onPress={() => setTries(tries.filter((_, j) => j !== i))}
-                  style={{ flexDirection: 'row', gap: 6, alignItems: 'center', minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: c.wash }}>
-                  <T kind="strong">{f.len(x)}</T>
-                  <Icon name="x" size={16} color={c.soft} />
-                </Tap>
-              ))}
-            </View>
-          )}
-          <T kind="small" color={spanOk ? c.soft : c.bad}>{spanOk ? t.hand.tryMore : t.hand.limits(f.len(lo), f.len(hi))}</T>
-          <Button kind="quiet" title={`${t.hand.another} (${f.len(span)})`} disabled={!spanOk || tries.length >= 5} onPress={() => { setTries([...tries, span]); buzz(); }} />
-          <Button title={t.hand.enough} icon="check" disabled={!spanOk && !tries.length} onPress={() => finish(unitFromTries('span', tries.length ? tries : [span]))} />
+            {tries.length > 0 && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {tries.map((x, i) => (
+                  <Tap key={i} label={`${t.common.remove}: ${f.len(x)}`} onPress={() => setTries(tries.filter((_, j) => j !== i))}
+                    style={{ flexDirection: 'row', gap: 6, alignItems: 'center', minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: c.wash }}>
+                    <T kind="strong">{f.len(x)}</T>
+                    <Icon name="x" size={16} color={c.soft} />
+                  </Tap>
+                ))}
+              </View>
+            )}
+            <T kind="small" color={spanOk ? c.soft : c.bad}>{spanOk ? t.hand.tryMore : t.hand.limits(f.len(lo), f.len(hi))}</T>
+            <Button kind="quiet" title={`${t.hand.another} (${f.len(span)})`} disabled={!spanOk || tries.length >= 5} onPress={() => { setTries([...tries, span]); buzz(); }} />
+            <Button title={t.hand.enough} icon="check" disabled={!spanOk && !tries.length} onPress={() => finish(unitFromTries('span', tries.length ? tries : [span]))} />
           </Ruler>
         </Appear>
       )}
