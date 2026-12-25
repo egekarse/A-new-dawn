@@ -12,6 +12,8 @@ import { paperFor, T, useTheme } from './theme';
 
 /** A finger hides the piece, so it floats above; a mouse pointer does not. */
 const LIFT = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches ? 0 : 1;
+/** Between the touch point and the lower edge of the piece: it rests on the fingertip, close but in sight. */
+const GAP = 20;
 const SNAP_MS = 90;
 
 export type Landing = { x: number; y: number };
@@ -25,10 +27,13 @@ export const newMotion = () => ({
   held: makeMutable(0),
   /** 0 on the finger, 1 fully above it. */
   raise: makeMutable(0),
+  /** From the middle of the slot to the touch. The piece makes up for it while it rises, so it is always held at the same place. */
+  offX: makeMutable(0),
+  offY: makeMutable(0),
 });
 export type Motion = ReturnType<typeof newMotion>;
 
-const liftOf = (ph: number) => LIFT * (ph / 2 + 46);
+const liftOf = (ph: number) => LIFT * (ph / 2 + GAP);
 
 /** The visible piece. A held one comes to the front, so its neighbours must be faces only: changing the order of
     touch areas in the middle of a drag makes the phone cancel that drag. */
@@ -37,10 +42,10 @@ export const PieceFace = memo(function PieceFace({ piece, rect, u, fits, ring, m
   const cells = pieceCells(piece);
   const b = bounds(cells);
   const lift = liftOf(b.h * u);
-  const { tx, ty, scale, spin, held, raise } = motion;
+  const { tx, ty, scale, spin, held, raise, offX, offY } = motion;
   const move = useAnimatedStyle(() => ({
     zIndex: held.value > 0 ? 30 : 10,
-    transform: [{ translateX: tx.value }, { translateY: ty.value - lift * raise.value }, { rotate: `${spin.value}deg` }, { scale: scale.value }],
+    transform: [{ translateX: tx.value + offX.value * raise.value }, { translateY: ty.value + (offY.value - lift) * raise.value }, { rotate: `${spin.value}deg` }, { scale: scale.value }],
   }));
   return (
     <Animated.View
@@ -103,7 +108,7 @@ export const TrayPiece = memo(function TrayPiece({
   const pw = b.w * u;
   const ph = b.h * u;
 
-  const { tx, ty, scale, spin, held, raise } = motion;
+  const { tx, ty, scale, spin, held, raise, offX, offY } = motion;
   const last = useSharedValue(-1);
   const downX = useSharedValue(0);
   const downY = useSharedValue(0);
@@ -153,6 +158,8 @@ export const TrayPiece = memo(function TrayPiece({
       'worklet';
       downX.value = e.absoluteX;
       downY.value = e.absoluteY;
+      offX.value = LIFT * (e.x - rect.w / 2);
+      offY.value = LIFT * (e.y - rect.h / 2);
     },
     onActivate: () => {
       'worklet';
@@ -168,8 +175,8 @@ export const TrayPiece = memo(function TrayPiece({
       // Measured from the touch itself: e.translation only starts once the drag is recognised, so a fast one would lag.
       tx.value = e.absoluteX - downX.value;
       ty.value = e.absoluteY - downY.value;
-      const x = (cx + tx.value - pw / 2 - board.x) / u;
-      const y = (cy + ty.value - lift - ph / 2 - board.y) / u;
+      const x = (cx + tx.value + offX.value - pw / 2 - board.x) / u;
+      const y = (cy + ty.value + offY.value - lift - ph / 2 - board.y) / u;
       const step = Math.round(x * 4) * 1000 + Math.round(y * 4);
       if (step !== last.value) {
         last.value = step;
@@ -181,9 +188,10 @@ export const TrayPiece = memo(function TrayPiece({
       if (held.value !== 1) return;
       held.value = 0.5;
       // Lands where the preview was, also when a quick flick ends before the piece has fully risen.
-      const x = (cx + e.absoluteX - downX.value - pw / 2 - board.x) / u;
-      const y = (cy + e.absoluteY - downY.value - lift - ph / 2 - board.y) / u;
-      ty.value -= lift * raise.value;
+      const x = (cx + e.absoluteX - downX.value + offX.value - pw / 2 - board.x) / u;
+      const y = (cy + e.absoluteY - downY.value + offY.value - lift - ph / 2 - board.y) / u;
+      tx.value += offX.value * raise.value;
+      ty.value += (offY.value - lift) * raise.value;
       raise.value = 0;
       scheduleOnRN(drop, e.canceled ? -99 : x, y);
     },

@@ -61,7 +61,7 @@ const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Klasik)\. \d+/
         const pw = Math.max(...xs) - Math.min(...xs) + 1;
         const ph = Math.max(...ys) - Math.min(...ys) + 1;
         const x = b.x + (Math.min(...xs) + pw / 2) * u;
-        const y = b.y + (Math.min(...ys) + ph / 2) * u + (ph * u) / 2 + 46;
+        const y = b.y + (Math.min(...ys) + ph / 2) * u + (ph * u) / 2 + 20;
         await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
         await p.mouse.down();
         for (let k = 1; k <= 10; k++) { await p.mouse.move(a.x + a.width / 2 + ((x - a.x - a.width / 2) * k) / 10, a.y + a.height / 2 + ((y - a.y - a.height / 2) * k) / 10); await p.waitForTimeout(16); }

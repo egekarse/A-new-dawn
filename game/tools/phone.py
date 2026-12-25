@@ -213,7 +213,7 @@ def slow_drag():
     b = next(n[2:] for n in screen if n[1].endswith('board'))
     x, y = (p[0] + p[2]) // 2, (p[1] + p[3]) // 2
     u = (b[2] - b[0]) / 5
-    tx, ty = b[0] + 4.5 * u, b[1] + 4 * u + 46 * DEN
+    tx, ty = b[0] + 4.5 * u, b[1] + 4 * u + 20 * DEN
     sh(f'input motionevent DOWN {x} {y}')
     for i in range(1, 11):
         sh(f'input motionevent MOVE {x + (tx - x) * i / 10:.0f} {y + (ty - y) * i / 10:.0f}')

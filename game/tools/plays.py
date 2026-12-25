@@ -25,7 +25,7 @@ def drop(board, w, density, kind, dealt, cells):
     x0, y0 = min(x for x, _ in at), min(y for _, y in at)
     pw, ph = (max(x for x, _ in at) - x0 + 1) * u, (max(y for _, y in at) - y0 + 1) * u
     # The piece floats above the finger, so the finger ends lower.
-    return turns, board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph + 46 * density
+    return turns, board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph + 20 * density
 
 
 def cell_at(board, w, cell):
