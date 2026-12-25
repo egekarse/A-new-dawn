@@ -22,6 +22,7 @@ import { SettingsScreen } from './src/screens/Settings';
 import { prepareSounds } from './src/sound';
 import { flush, load, useStore } from './src/store';
 import { billing } from './src/shop/billing';
+import { offer } from './src/shop/offer';
 import { AdStage } from './src/ui/Goods';
 import { CalmContext, COME, GO } from './src/ui/motion';
 import { leaveGame } from './src/useGame';
@@ -98,8 +99,13 @@ export default function App() {
     load().then(() => {
       setLoaded(true);
       billing.start();
+      offer.begun();
     });
-    const app = AppState.addEventListener('change', (s) => s !== 'active' && flush());
+    const app = AppState.addEventListener('change', (s) => {
+      if (s === 'active') return offer.open();
+      if (s === 'background') offer.leave();
+      flush();
+    });
     return () => app.remove();
   }, []);
   useEffect(() => {

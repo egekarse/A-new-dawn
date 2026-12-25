@@ -251,6 +251,25 @@ check('settings', lambda: (tap(find('^Settings$')), time.sleep(1), shot('setting
 check('shapes', lambda: (tap(find(r'^Shapes\.')), time.sleep(1), shot('shapes'), sh('input keyevent BACK'), time.sleep(0.8)))
 
 
+def ultimate():
+    """Has the limited offer come up on the home screen and sends it away."""
+    tap(find('^Shop$'))
+    time.sleep(1.5)
+    for _ in range(3):
+        sh('input swipe 540 1900 540 400 200')
+    time.sleep(1)
+    tap(find('^Show the Ultimate offer'))
+    find('^Get it')
+    time.sleep(1)
+    shot('offer')
+    tap(find('^Not now$'))
+    time.sleep(1)
+    find(r'^Endless\.')
+
+
+check('the limited offer', ultimate)
+
+
 def fold():
     """Opens the phone in the middle of a game and closes it again."""
     tap(find(r'^Endless\.'))

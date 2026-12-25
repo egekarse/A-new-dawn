@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { fill, useStrings } from '../i18n';
 import { billing } from '../shop/billing';
-import { onOffer, type Product } from '../shop/rules';
+import { offer } from '../shop/offer';
+import { offerLeft, onOffer, type Product } from '../shop/rules';
 import { useWallet, wallet } from '../shop/wallet';
 import { Btn } from '../ui/controls';
-import { Count, Lives, useBuy, usePrices, WatchBtn } from '../ui/Goods';
+import { clock, Count, Lives, useBuy, usePrices, WatchBtn } from '../ui/Goods';
 import { Icon } from '../ui/Icon';
 import { Txt } from '../ui/text';
 import { edgeOf, useTheme } from '../ui/theme';
@@ -15,7 +16,7 @@ import { Page } from './Page';
 const PAPER = { ultimate: 3, starter: 1, big_pack: 4, no_ads: 5, lives_10: 2, hints_15: 7 } as const;
 
 /** One piece of paper for each pack. The whole card is the button. */
-function Card({ p, price, owned, busy, onBuy }: { p: Product; price?: string; owned: boolean; busy: boolean; onBuy: () => void }) {
+function Card({ p, price, until, owned, busy, onBuy }: { p: Product; price?: string; /** How long it is still on sale. */ until?: string; owned: boolean; busy: boolean; onBuy: () => void }) {
   const s = useStrings();
   const t = useTheme();
   const face = t.paper[PAPER[p.id]]!;
@@ -48,6 +49,11 @@ function Card({ p, price, owned, busy, onBuy }: { p: Product; price?: string; ow
               {!!p.hours && <Count icon="infinity" n={fill(s.hours, { n: p.hours })} color={on} />}
             </View>
           )}
+          {until && (
+            <Txt color={on} style={{ fontSize: 15, lineHeight: 21, fontVariant: ['tabular-nums'] }}>
+              {until}
+            </Txt>
+          )}
         </View>
         <View style={{ backgroundColor: t.bg, borderRadius: 14, minHeight: 40, minWidth: 76, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}>
           {owned ? <Icon name="check" size={22} color={t.ink} /> : <Txt kind="button">{price ?? '–'}</Txt>}
@@ -60,7 +66,8 @@ function Card({ p, price, owned, busy, onBuy }: { p: Product; price?: string; ow
 /** Everything that costs money, in one place. Nothing in the game opens it by itself. */
 export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
   const s = useStrings();
-  const { w } = useWallet();
+  const { w, now } = useWallet();
+  const left = offerLeft(w, now);
   const { prices, asked } = usePrices();
   const { busy, last, buy } = useBuy();
   const [restored, setRestored] = useState<boolean | null>(null);
@@ -76,8 +83,8 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
         <WatchBtn label={s.watchHint} onEarned={() => wallet.addHints(1)} quiet />
       </View>
       {asked && !prices && <Txt style={{ marginBottom: 14 }}>{s.shopClosed}</Txt>}
-      {onOffer(w).map((p) => (
-        <Card key={p.id} p={p} price={prices?.[p.id]} owned={(p.id === 'ultimate' && w.ultimate) || (p.id === 'no_ads' && w.noAds)} busy={busy === p.id} onBuy={() => buy(p.id)} />
+      {onOffer(w, now).map((p) => (
+        <Card key={p.id} p={p} until={p.id === 'ultimate' && left ? fill(s.offerEnds, { t: clock(left) }) : undefined} price={prices?.[p.id]} owned={(p.id === 'ultimate' && w.ultimate) || (p.id === 'no_ads' && w.noAds)} busy={busy === p.id} onBuy={() => buy(p.id)} />
       ))}
       <Txt center accessibilityLiveRegion="polite" style={{ minHeight: 28 }}>
         {said ?? ''}
@@ -86,6 +93,18 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
       <Txt kind="small" center style={{ marginTop: 14 }}>
         {billing.test ? s.testShop : s.shopNote}
       </Txt>
+      {billing.test && !w.noAds && (
+        <View style={{ marginTop: 14 }}>
+          <Btn
+            label={s.offerTry}
+            quiet
+            onPress={() => {
+              offer.preview();
+              go({ name: 'home' });
+            }}
+          />
+        </View>
+      )}
     </Page>
   );
 }

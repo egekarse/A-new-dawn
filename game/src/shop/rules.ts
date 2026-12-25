@@ -19,6 +19,16 @@ const AD_LEVELS = 3;
 const AD_MS = 4 * 60_000;
 const ADS_A_DAY = 8;
 const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+/** The Ultimate pack is only on sale for this long at a time. After that it is really gone until its next turn. */
+export const OFFER_MS = DAY;
+/** The first offer waits until someone has had time to like the game and knows what a life is worth. */
+const OFFER_AGE = 2 * DAY;
+const OFFER_LEVELS = 20;
+/** Rest between offers. It grows, so that whoever does not want it hears of it less and less. */
+const OFFER_RESTS = [7 * DAY, 14 * DAY, 30 * DAY];
+/** Away for at least this long makes the next start a new visit. Closing and opening again does not. */
+export const AWAY_MS = 4 * HOUR;
 
 export type Wallet = {
   /** Bought lives can go above MAX_LIVES. Only the ones below it come back by themselves. */
@@ -39,8 +49,14 @@ export type Wallet = {
   ads: number;
   lastAd: number;
   sinceAd: number;
+  /** First start of the game, and the last time it was in front. */
+  born: number;
+  seen: number;
+  /** Offers so far, and when the last one began. */
+  offers: number;
+  offerAt: number;
 };
-export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, ads: 0, lastAd: 0, sinceAd: 0 };
+export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, ads: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
 
 export type ProductId = 'ultimate' | 'starter' | 'big_pack' | 'no_ads' | 'lives_10' | 'hints_15';
 export type Product = {
@@ -56,7 +72,8 @@ export type Product = {
   try: string;
 };
 export const PRODUCTS: readonly Product[] = [
-  { id: 'ultimate', once: true, lives: 100, hints: 100, hours: 72, usd: '$9.99', try: '₺299,99' },
+  // Only on sale during an offer. Costs less than Big pack and No ads together, which hold a little less.
+  { id: 'ultimate', once: true, lives: 50, hints: 50, hours: 24, usd: '$6.99', try: '₺199,99' },
   // Offered a single time, but sold as a consumable, because it holds lives and hints.
   { id: 'starter', once: false, lives: 15, hints: 15, hours: 24, usd: '$1.99', try: '₺49,99' },
   { id: 'big_pack', once: false, lives: 40, hints: 40, hours: 24, usd: '$4.99', try: '₺129,99' },
@@ -65,8 +82,17 @@ export const PRODUCTS: readonly Product[] = [
   { id: 'hints_15', once: false, hints: 15, usd: '$1.99', try: '₺49,99' },
 ];
 export const productOf = (id: string) => PRODUCTS.find((p) => p.id === id);
+/** Milliseconds until the Ultimate pack goes off sale, 0 when it is not on sale. */
+export const offerLeft = (w: Wallet, now: number) => (w.offers && !w.noAds && now >= w.offerAt ? Math.max(0, w.offerAt + OFFER_MS - now) : 0);
+/** Whether a new visit may begin with the offer. Never for someone who has paid to be rid of ads. */
+export function offerDue(w: Wallet, solved: number, now: number): boolean {
+  if (w.noAds || offerLeft(w, now)) return false;
+  if (!w.offers) return now - w.born >= OFFER_AGE && solved >= OFFER_LEVELS;
+  return now - (w.offerAt + OFFER_MS) >= OFFER_RESTS[Math.min(w.offers, OFFER_RESTS.length) - 1]!;
+}
+export const startOffer = (w: Wallet, now: number): Wallet => ({ ...w, offers: w.offers + 1, offerAt: now });
 /** What still makes sense to buy. */
-export const onOffer = (w: Wallet) => PRODUCTS.filter((p) => !(p.id === 'starter' && w.starter) && !(p.id === 'no_ads' && w.ultimate));
+export const onOffer = (w: Wallet, now: number) => PRODUCTS.filter((p) => !(p.id === 'ultimate' && !w.ultimate && !offerLeft(w, now)) && !(p.id === 'starter' && w.starter) && !(p.id === 'no_ads' && w.ultimate));
 
 export const isFree = (w: Wallet, now: number) => now < w.freeUntil;
 /** The wallet with every life that has grown back by now. */

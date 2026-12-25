@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, onOffer, spendLife, watched } from './rules';
+import { adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, spendLife, startOffer, watched } from './rules';
 
 const T0 = 1_800_000_000_000;
 const D = '2027-01-15';
@@ -34,10 +34,10 @@ it('hands every purchase out once', () => {
   expect(grant(a, 'big_pack', 'r2', T0).lives).toBe(85);
   expect(grant(a, 'something else', 'r3', T0)).toBe(a);
   const u = grant(grant(NEW_WALLET, 'no_ads', 'n1', T0), 'ultimate', 'u1', T0);
-  expect([u.lives, u.hints, u.noAds]).toEqual([105, 105, true]);
+  expect([u.lives, u.hints, u.noAds]).toEqual([55, 55, true]);
   // Restored from the store account: nothing is handed out a second time.
-  expect(grant(u, 'ultimate', 'u2', T0 + 1)).toMatchObject({ lives: 105, hints: 105, freeUntil: u.freeUntil });
-  expect(onOffer(u).map((p) => p.id)).toEqual(['ultimate', 'starter', 'big_pack', 'lives_10', 'hints_15']);
+  expect(grant(u, 'ultimate', 'u2', T0 + 1)).toMatchObject({ lives: 55, hints: 55, freeUntil: u.freeUntil });
+  expect(onOffer(u, T0).map((p) => p.id)).toEqual(['ultimate', 'starter', 'big_pack', 'lives_10', 'hints_15']);
 });
 it('spaces ads by levels, time and day, and never shows one to a buyer', () => {
   let w = finished(finished(NEW_WALLET));
@@ -51,4 +51,27 @@ it('spaces ads by levels, time and day, and never shows one to a buyer', () => {
   for (let i = 0; i < 8; i++) w = watched(w, D, T0);
   expect(canWatch(w, D)).toBe(false);
   expect(canWatch(w, '2027-01-16')).toBe(true);
+});
+it('offers Ultimate on a schedule of its own and really takes it away again', () => {
+  const H = 3_600_000;
+  const born = { ...NEW_WALLET, born: T0 };
+  const ids = (w: typeof born, now: number) => onOffer(w, now).map((p) => p.id);
+  expect(offerDue(born, 60, T0 + 47 * H)).toBe(false);
+  expect(offerDue(born, 19, T0 + 90 * H)).toBe(false);
+  expect(offerDue(born, 20, T0 + 48 * H)).toBe(true);
+  expect(ids(born, T0 + 48 * H)).not.toContain('ultimate');
+  let at = T0 + 48 * H;
+  let w = startOffer(born, at);
+  expect(ids(w, at + 23 * H)).toContain('ultimate');
+  expect(ids(w, at + 24 * H)).not.toContain('ultimate');
+  // A clock set back does not bring it back.
+  expect(offerLeft(w, at - 1)).toBe(0);
+  for (const days of [7, 14, 30, 30]) {
+    const next = at + (days + 1) * 24 * H;
+    expect(offerDue(w, 99, next - 1)).toBe(false);
+    expect(offerDue(w, 99, next)).toBe(true);
+    w = startOffer(w, (at = next));
+  }
+  const paid = grant(w, 'no_ads', 'n', at);
+  expect([offerLeft(paid, at), offerDue(paid, 99, at + 9999 * H)]).toEqual([0, false]);
 });

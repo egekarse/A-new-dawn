@@ -10,6 +10,7 @@ import { useStore } from '../store';
 import { Blob, bounds, PAD } from '../ui/Blob';
 import { IconBtn } from '../ui/controls';
 import { Logo, LOGO_H, LOGO_W } from '../ui/Logo';
+import { Offer } from '../ui/Offer';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
 import type { Go } from './nav';
@@ -117,6 +118,7 @@ export function HomeScreen({ go }: { go: Go }) {
           <Tile cells={SHAPES_AT} u={u} color={t.paper[4]!} label={s.shapes} note={fill(s.found, { n: found, total: ALBUM_TOTAL })} text={[1, 3]} onPress={() => go({ name: 'album' })} />
         </View>
       </View>
+      <Offer />
     </View>
   );
 }
