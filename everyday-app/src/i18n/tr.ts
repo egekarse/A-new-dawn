@@ -45,6 +45,8 @@ export const tr: Strings = {
     use: 'Bunu kullan',
     yours: { span: 'Senin karışın', thumb: 'Senin parmağın', pace: 'Senin adımın' },
     ways: 'Ölçme yolu',
+    leftOut: (n, all) => `${all} sayımın ${n} tanesi birbirini tutuyor, gerisi hesaba katılmadı`,
+    apart: 'Sayımların arasında bir fark var, birinde şaşırmış olabilirsin. Hangisi doğru görmek için bir daha say.',
     byTape: 'Metreyle ölçüldü',
     minusOne: 'Sonuncuyu geri al',
   },

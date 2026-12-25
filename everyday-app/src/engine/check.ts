@@ -5,6 +5,10 @@ import { cornerFit, diagBelongs, enterFit, flightFit, insideFit, squareFit, thro
 /** Spare room under which a pass counts as tight. Fingers need some too. */
 export const TIGHT = 20;
 
+const HAND = new Set<Measure['how']>(['span', 'thumb', 'pace']);
+/** How much of a hand's doubt is the hand itself, and so the same for every side it measured. */
+const SHARED = 0.85;
+
 type Plain = { w: number; d: number; h: number; diag?: number };
 type PlainPlace = Partial<Record<Field, number>>;
 type PartFit = Fit & { part: PartResult['part'] };
@@ -127,6 +131,12 @@ export function checkStep(item: Item, place: Place): StepResult {
     if (a.length !== b.length) continue; // a door side and an inside side never trade places
     if (ma?.err && mb?.err) for (const s of [1, -1]) both(solve(place, { ...p0, [a]: at(ma, s), [b]: at(mb, s) }, i0, item.turn));
   }
+
+  // One hand measured several sides, so if it runs long, it runs long on all of them.
+  const byHand = PLACE_FIELDS[place.kind].filter((x) => HAND.has(place.m[x as Field]?.how ?? 'tape')) as Field[];
+  if (byHand.length > 1)
+    for (const s of [1, -1])
+      both(solve(place, { ...p0, ...Object.fromEntries(byHand.map((x) => [x, Math.max(1, place.m[x]!.mm + s * SHARED * place.m[x]!.err)])) }, i0, item.turn));
 
   const parts: PartResult[] = nominal.map((n, k) => ({
     part: n.part,

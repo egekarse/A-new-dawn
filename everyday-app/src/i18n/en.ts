@@ -43,6 +43,8 @@ export const en = {
     use: 'Use this',
     yours: { span: 'Your span', thumb: 'Your thumb', pace: 'Your step' },
     ways: 'Way of measuring',
+    leftOut: (n: number, all: number) => `${n} of ${all} counts agree, so the rest are left out`,
+    apart: 'Your counts are about one apart, so one of them slipped. Count again to see which is right.',
     byTape: 'Measured with a tape',
     minusOne: 'Take one back',
   },

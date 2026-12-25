@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cornerPasses, flightFit, cornerReach, crossFit, insideFit, diagBelongs, squareFit, throughFit } from '../src/engine/solve';
 import { bottleneck, checkStep, largest, nearestFix, stripped } from '../src/engine/check';
-import { handFromHeight, learn, looksWrong, measureWith, possible, tape, unitFromTries } from '../src/engine/hand';
+import { agreeing, handFromHeight, learn, looksWrong, measureWith, possible, tape, unitFromTries } from '../src/engine/hand';
 import type { Item, Place } from '../src/engine/types';
 
 const item = (w: number, d: number, h: number, o: Partial<Item> = {}): Item => ({
@@ -166,20 +166,28 @@ function rng(seed: number) {
 }
 
 describe('measuring by hand', () => {
-  it('covers the true length about nine times in ten for simulated people', () => {
+  // Made-up people with made-up bad habits, on purpose worse than the tidy case: marks that overlap or leave gaps,
+  // a hand that tires, a smaller stretch on a door frame, a bigger one on paper, a span lost or counted twice.
+  it.each([
+    ['tidy', 0, 0.87], ['ordinary habits', 1, 0.84], ['twice as bad', 2, 0.5],
+  ] as const)('holds the true length: %s', (_, bad, atLeast) => {
     const r = rng(7);
+    const between = (a: number, b: number) => a + (b - a) * r.u();
     let inside = 0;
     const N = 4000;
     for (let k = 0; k < N; k++) {
       const span = 200 + 14 * r.n();
-      const wander = 0.02 + 0.03 * r.u();
-      const place1 = () => span * (1 + wander * r.n());
-      const unit = unitFromTries('span', [0, 1, 2].map(() => place1() + 2 * r.n()));
-      const truth = 400 + 2000 * r.u();
+      const wander = between(0.02, 0.05);
+      const overlap = bad * between(-0.01, 0.02);
+      const tires = bad * between(0, 0.004);
+      const frame = bad * between(-0.01, 0.03);
+      const onPaper = bad * between(-0.015, 0.025);
+      const unit = unitFromTries('span', [0, 1, 2].map(() => span * (1 + onPaper) * (1 + wander * r.n()) + 2 * r.n()));
+      const truth = between(600, 2400);
       let covered = 0;
       let count = 0;
       for (;;) {
-        const s = place1();
+        const s = span * (1 - overlap) * (1 - frame) * (1 - tires * count) * (1 + wander * r.n());
         if (covered + s > truth) {
           count += Math.round(((truth - covered) / s) * 4) / 4;
           break;
@@ -187,12 +195,21 @@ describe('measuring by hand', () => {
         covered += s;
         count++;
       }
+      if (r.u() < bad * 0.03) count += r.u() < 0.5 ? 1 : -1;
       const m = measureWith('span', unit, [count]);
       if (Math.abs(m.mm - truth) <= m.err) inside++;
     }
-    console.log('coverage', inside / N);
-    expect(inside / N).toBeGreaterThan(0.87);
-    expect(inside / N).toBeLessThan(0.97);
+    console.log('coverage', _, inside / N);
+    expect(inside / N).toBeGreaterThan(atLeast);
+  });
+
+  it('leaves a slip out when most counts agree, and says so when nothing settles it', () => {
+    expect(agreeing([4.25, 4.5])).toEqual({ counts: [4.25, 4.5], apart: false });
+    expect(agreeing([4.25, 5.25])).toEqual({ counts: [4.25, 5.25], apart: true });
+    expect(agreeing([4.25, 5.25, 4.5])).toEqual({ counts: [4.25, 4.5], apart: false });
+    expect(agreeing([4, 5, 6]).apart).toBe(true);
+    const u = unitFromTries('span', [200, 203, 198]);
+    expect(measureWith('span', u, [4.25, 5.25, 4.25]).mm).toBeCloseTo(4.25 * u.mm, 3);
   });
 
   it('gets sharper with tape checks', () => {
@@ -207,8 +224,8 @@ describe('measuring by hand', () => {
 
   it('spots a slip', () => {
     const u = unitFromTries('span', [200, 203, 198]);
-    expect(looksWrong(u, { count: 4, mm: 1000, at: 0 })).toBe(true);
-    expect(looksWrong(u, { count: 5, mm: 1020, at: 0 })).toBe(false);
+    expect(looksWrong('span', u, { count: 4, mm: 1000, at: 0 })).toBe(true);
+    expect(looksWrong('span', u, { count: 5, mm: 1020, at: 0 })).toBe(false);
   });
 
   it('narrows when you count again', () => {

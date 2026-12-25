@@ -33,6 +33,14 @@ export const Z = 1.645;
 /** People read off a leftover part to about a seventh of a unit; the usual error of that is smaller. */
 const PART_SD = 0.06;
 
+/**
+ * What repeats within one job but differs between jobs: a hand opens less on an upright door frame than on a
+ * table, fingers overlap the last mark, people stretch harder on paper. Counting again cannot average it away.
+ */
+const SETTING = 0.028;
+/** A hand tires, so later spans come out shorter. How much differs per person, so each span adds a little doubt. */
+const TIRING = 0.003;
+
 /** What a unit is assumed to wander before we have seen this person measure. */
 const WANDER: Record<UnitKey, number> = { span: 0.035, thumb: 0.06, pace: 0.045 };
 
@@ -83,22 +91,38 @@ export function unitTyped(key: UnitKey, mm: number): Unit {
   return start(key, mm, se, 'typed');
 }
 
+const setting = (key: UnitKey, count: number) => Math.hypot(SETTING, key === 'span' ? TIRING * Math.max(0, count - 2) : 0);
+
 /** Standard deviation of a total of `count` units, split into what repeats and what does not. */
-function spread(u: Unit, count: number) {
+function spread(key: UnitKey, u: Unit, count: number) {
   const whole = Math.floor(count + 1e-9);
   const part = count - whole > 0.01;
   const random = Math.sqrt(Math.max(1, whole) * u.wander ** 2 + (part ? PART_SD ** 2 : 0)) * u.mm;
-  const bias = count * u.se * u.mm;
+  const bias = count * Math.hypot(u.se, setting(key, count)) * u.mm;
   return { random, bias };
+}
+
+/**
+ * Losing count by one is the commonest slip. With three counts or more, one that is about a whole unit away from
+ * most of the others is left out. `apart` says that the counts disagree and nothing settles which is right.
+ */
+export function agreeing(all: number[]): { counts: number[]; apart: boolean } {
+  if (all.length < 2) return { counts: all, apart: false };
+  const near = (x: number, y: number) => Math.abs(x - y) < Math.max(0.75, 0.15 * Math.sqrt(Math.min(x, y)));
+  const groups = all.map((x) => all.filter((y) => near(x, y)));
+  const most = groups.reduce((a, b) => (b.length > a.length ? b : a));
+  if (most.length === all.length) return { counts: all, apart: false };
+  return most.length * 2 > all.length ? { counts: most, apart: false } : { counts: all, apart: true };
 }
 
 /**
  * Turn one or more counts of the same length into a measurement.
  * Counting again shrinks the random part, never the part caused by not knowing the unit well.
  */
-export function measureWith(key: UnitKey, u: Unit, counts: number[]): Measure {
+export function measureWith(key: UnitKey, u: Unit, all: number[]): Measure {
+  const { counts } = agreeing(all);
   const c = mean(counts);
-  const { random, bias } = spread(u, c);
+  const { random, bias } = spread(key, u, c);
   const n = counts.length;
   // If the counts disagree by more than expected, believe the counts.
   const seen = n > 1 ? Math.sqrt(counts.reduce((a, x) => a + (x - c) ** 2, 0) / (n - 1)) * u.mm : 0;
@@ -120,16 +144,16 @@ export function learn(key: UnitKey, u: Unit, check: Check): Unit {
 }
 
 export function rebuild(key: UnitKey, u: Unit): Unit {
-  return { ...settle(key, { ...u, checks: sound(u) }), checks: u.checks };
+  return { ...settle(key, { ...u, checks: sound(key, u) }), checks: u.checks };
 }
 
 /** With three checks or more, one that sits far from the rest is a miscount. Leave it out. */
-function sound(u: Unit): Check[] {
+function sound(key: UnitKey, u: Unit): Check[] {
   if (u.checks.length < 3) return u.checks;
   const each = u.checks.map((c) => c.mm / c.count).sort((a, b) => a - b);
   const mid = each[each.length >> 1]!;
-  const sd = (count: number) => spread({ ...u, mm: mid, wander: u.base.wander }, count).random / count;
-  return u.checks.filter((c) => Math.abs(c.mm / c.count - mid) <= 4 * sd(c.count));
+  const sd = (count: number) => Math.hypot(spread(key, { ...u, mm: mid, wander: u.base.wander }, count).random / count, setting(key, count) * mid);
+  return u.checks.filter((c) => Math.abs(c.mm / c.count - mid) <= 3.5 * sd(c.count));
 }
 
 function settle(key: UnitKey, u: Unit): Unit {
@@ -142,8 +166,8 @@ function settle(key: UnitKey, u: Unit): Unit {
     let w = 1 / (base.se * base.mm) ** 2;
     let sum = w * base.mm;
     for (const c of u.checks) {
-      const { random } = spread({ ...u, mm: base.mm, wander }, c.count);
-      const sd = random / c.count;
+      const { random } = spread(key, { ...u, mm: base.mm, wander }, c.count);
+      const sd = Math.hypot(random / c.count, setting(key, c.count) * base.mm);
       const wi = 1 / sd ** 2;
       w += wi;
       sum += wi * (c.mm / c.count);
@@ -167,13 +191,14 @@ export function possible(key: UnitKey, check: Check): boolean {
 }
 
 /** Is a check so far off that it was more likely a slip than a hand that changed? */
-export function looksWrong(u: Unit, check: Check): boolean {
-  const { random, bias } = spread(u, check.count);
-  return Math.abs(check.mm - check.count * u.mm) > 4 * Math.hypot(random, bias);
+export function looksWrong(key: UnitKey, u: Unit, check: Check): boolean {
+  const { random, bias } = spread(key, u, check.count);
+  return Math.abs(check.mm - check.count * u.mm) > 3 * Math.hypot(random, bias);
 }
 
 /** One fixed-size thing used as a unit: a sheet of paper or a bank card. */
-export function measureWithFixed(how: 'paper' | 'card', unitMm: number, counts: number[]): Measure {
+export function measureWithFixed(how: 'paper' | 'card', unitMm: number, all: number[]): Measure {
+  const { counts } = agreeing(all);
   const c = mean(counts);
   const whole = Math.floor(c + 1e-9);
   const part = c - whole > 0.01;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { countText } from '../engine/format';
-import { CARD_LONG, learn, looksWrong, possible, measureWith, measureWithFixed, PAPERS, tape, type UnitKey } from '../engine/hand';
+import { agreeing, CARD_LONG, learn, looksWrong, possible, measureWith, measureWithFixed, PAPERS, tape, type UnitKey } from '../engine/hand';
 import type { Measure } from '../engine/types';
 import { getState, update, useStore } from '../store';
 import { Hops, UnitMark, type HopKind } from '../draw/Hops';
@@ -58,6 +58,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
     if (!isBody(mode)) result = measureWithFixed(mode, mode === 'paper' ? PAPERS[paper].long : CARD_LONG, counts);
     else if (hand) result = measureWith(mode, hand[mode], counts);
   }
+  const agree = agreeing(counts);
   const shown = taped ?? result;
   const unit = isBody(mode) && hand ? hand[mode] : null;
   const rough = (unit?.from === 'height' || unit?.from === 'average') && unit.checks.length === 0;
@@ -133,7 +134,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
               <T kind="huge" color={c.onTape} numberOfLines={1} adjustsFontSizeToFit testID="reading" style={{ fontSize: big, lineHeight: Math.ceil(big * 1.2) }}>{f.measure(shown)}</T>
               <T kind="strong" color={c.onTape} accessibilityLiveRegion="polite">{t.measure.between(ends[0], ends[1])}</T>
               <T kind="small" color={c.onTapeSoft}>
-                {taped ? t.measure.byTape : counts.length > 1 ? t.measure.goes(counts.length) : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
+                {taped ? t.measure.byTape : counts.length > 1 ? (agree.counts.length < counts.length ? t.measure.leftOut(agree.counts.length, counts.length) : t.measure.goes(counts.length)) : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
               </T>
             </>
           ) : (
@@ -175,6 +176,12 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
           })}
         </View>
       </View>
+      {agree.apart && !taped && (
+        <View style={[st.hint, { backgroundColor: c.warnWash }]}>
+          <Icon name="circle-question-mark" size={20} color={c.warn} />
+          <T kind="small" color={c.warn} style={{ flex: 1 }} accessibilityLiveRegion="polite">{t.measure.apart}</T>
+        </View>
+      )}
       {!onUse && <AgainstRow shown={shown} />}
       {rough && shown && !taped && (
         <Tap onPress={() => nav.open(<HandPage />)} style={[st.hint, { backgroundColor: c.wash }]}>
@@ -187,7 +194,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
         <Button style={{ flex: 1 }} kind="quiet" title={t.measure.again} disabled={!now || !!taped} onPress={again} />
         {isBody(mode) && (
           <Button style={{ flex: 1 }} kind="quiet" title={t.measure.checkTape} disabled={!counts.length || !!taped}
-            onPress={() => nav.open(<TapePage unit={mode} count={counts.reduce((a, b) => a + b, 0) / counts.length} expect={result!.mm} onTape={(m) => put({ taped: m })} />, { small: true })} />
+            onPress={() => nav.open(<TapePage unit={mode} count={result!.count!} expect={result!.mm} onTape={(m) => put({ taped: m })} />, { small: true })} />
         )}
       </View>
       {!beside && saveBtn}
@@ -263,7 +270,7 @@ function TapePage({ unit, count, expect, onTape }: { unit: UnitKey; count: numbe
     const hand = getState().hand;
     if (!mm || !hand) return;
     const check = { count, mm, at: Date.now() };
-    if (!odd && (looksWrong(hand[unit], check) || !possible(unit, check))) return setOdd(true);
+    if (!odd && (looksWrong(unit, hand[unit], check) || !possible(unit, check))) return setOdd(true);
     if (!possible(unit, check)) {
       onTape(tape(mm)); // the tape may well be right, the count cannot be
       close();
