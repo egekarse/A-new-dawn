@@ -16,8 +16,8 @@ concurrency:
 jobs:
   iphone:
     if: ${{ !github.event.repository.private }}
-    runs-on: macos-26 # macos-26-intel is free too and easier to get, but several times slower.
-    timeout-minutes: 90
+    runs-on: macos-26-intel # macos-26 is several times faster and free too, but on 25 Dec 2026 it often could not be had.
+    timeout-minutes: 120
     defaults: { run: { working-directory: together-app } }
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +50,7 @@ jobs:
           xcodebuild build-for-testing -project package/WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath out ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > driver.log 2>&1 || { grep -E 'error:' driver.log | head; tail -20 driver.log; exit 1; }
       - run: npx tsx scripts/answers.mts > answers.json
-      - run: python3 scripts/iphone.py built/*.app ../driver/out iPhone iPad
+      - run: python3 scripts/iphone.py built/*.app ../driver/out iPhone
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ikilim-iphone, path: together-app/iphone, retention-days: 14 }

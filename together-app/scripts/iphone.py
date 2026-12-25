@@ -59,7 +59,7 @@ class Phone:
     def call(self, method, path, body=None):
         q = urllib.request.Request(f'http://127.0.0.1:{self.port}{path}', method=method, data=None if body is None else json.dumps(body).encode(), headers={'Content-Type': 'application/json'})
         try:
-            return json.load(urllib.request.urlopen(q, timeout=90))['value']
+            return json.load(urllib.request.urlopen(q, timeout=240))['value']
         except urllib.error.HTTPError as e:
             raise RuntimeError(e.read().decode()[:400])
 
@@ -208,9 +208,9 @@ def play(kind, port):
             thumb = lambda ms: [[(0, p.w * 0.2, b[3] + 28), (ms, p.w * 0.2, b[3] + 28)]] if i else []
             if r['kind'] == 'match':
                 time.sleep(10); p.shot(name + '-closed')
-                p.fingers([(0, *middle(b)), (60, *middle(b))]); time.sleep(0.5)
                 x, y = at[r['answer']]
-                p.fingers([(0, x - 14, y), (900, x - 14, y)], [(400, x + 16, y + 10), (900, x + 16, y + 10)], *thumb(1000))
+                # One tap opens the board again, then both press. All in one go, since the board closes by itself.
+                p.fingers([(0, *middle(b)), (60, *middle(b))], [(1500, x - 14, y), (2600, x - 14, y)], [(1900, x + 16, y + 10), (2600, x + 16, y + 10)], *thumb(2700))
                 p.shot(name + '-found'); time.sleep(1.4)
             elif r['kind'] == 'trail':
                 for t in r['order'][1:]:
