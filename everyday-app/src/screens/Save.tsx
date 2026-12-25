@@ -69,7 +69,7 @@ export function SavePage({ measure, onSaved, assign }: { measure: Measure; onSav
   const kind = step.at === 'side' ? (step.place?.kind ?? step.kind) : undefined;
   return (
     <Page title={step.at === 'side' ? t.save.pickSide : t.save.title}>
-      <T kind="title">{f.measure(measure)} <T color={c.soft}>{f.plus(measure)}</T></T>
+      <T kind="title" accessibilityRole="text">{f.measure(measure)} <T color={c.soft}>{f.plus(measure)}</T></T>
       <Appear k={step.at} style={{ gap: 10 }}>
         {step.at === 'what' && (
           <>

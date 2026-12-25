@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { countText } from '../engine/format';
@@ -6,8 +6,8 @@ import { agreeing, CARD_LONG, learn, looksWrong, possible, measureWith, measureW
 import type { Measure } from '../engine/types';
 import { getState, update, useStore } from '../store';
 import { Hops, UnitMark, type HopKind } from '../draw/Hops';
-import { buzz, useEnv, useLayout } from '../ui/env';
-import { Button, Icon, IconButton, LengthField, T, Tap } from '../ui/kit';
+import { buzz, say, useEnv, useLayout } from '../ui/env';
+import { Button, Icon, IconButton, LengthField, NATIVE, Notice, Pair, T, Tap } from '../ui/kit';
 import { useBack, useNav } from '../ui/panels';
 import { RADIUS, useTheme } from '../ui/theme';
 import { Ruler } from './Ruler';
@@ -60,6 +60,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   }
   const agree = agreeing(counts);
   const shown = taped ?? result;
+  const tellCounts = agree.counts.length < counts.length ? t.measure.leftOut(agree.counts.length, counts.length) : t.measure.goes(counts.length);
   const unit = isBody(mode) && hand ? hand[mode] : null;
   const rough = (unit?.from === 'height' || unit?.from === 'average') && unit.checks.length === 0;
   const needsHand = isBody(mode) && !hand;
@@ -87,6 +88,14 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   // The big number shrinks to fit narrow phones; a browser will not do that by itself.
   const big = shown ? Math.floor(Math.min(short ? 46 : 64, (box.w - 48) / (f.measure(shown).length * 0.56))) : 64;
   const per = shown && mode !== 'ruler' ? shown.err / (result!.mm / (result!.count || 1)) : 0;
+
+  // Said after each tap: the count first, because that is what someone who cannot see the screen has to keep track of.
+  const spoken = mode !== 'ruler' && shown && ends && counts.length ? t.a11y.counted(taped ? t.measure.byTape : `${t.units.count[mode](countText(counts[counts.length - 1]!, f.comma), counts[counts.length - 1]! <= 1)}${counts.length > 1 ? `. ${tellCounts}` : ''}`, f.measure(shown), ends[0], ends[1]) : '';
+  const heard = useRef(spoken);
+  useEffect(() => {
+    if (spoken && spoken !== heard.current) say(spoken);
+    heard.current = spoken;
+  }, [spoken]);
 
   const modes = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} accessibilityRole="radiogroup" accessibilityLabel={t.measure.ways}>
@@ -127,19 +136,19 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
     </View>
   ) : (
     <View style={{ flex: 1 }}>
-      <Tap fill testID="hop-field" onPress={hop} label={`${t.measure.tap[mode]}${shown && ends ? `. ${t.a11y.reading(f.measure(shown), ends[0], ends[1])}` : ''}`} style={[st.field, { backgroundColor: c.tape }]}>
+      <Tap fill testID="hop-field" onPress={hop} label={!spoken ? t.measure.tap[mode] : NATIVE ? spoken : `${spoken}. ${t.measure.tap[mode]}`} hint={spoken ? t.measure.tap[mode] : undefined} style={[st.field, { backgroundColor: c.tape }]}>
         <View style={{ gap: 2, paddingRight: 48 }}>
           {shown && ends ? (
             <>
               <T kind="huge" color={c.onTape} numberOfLines={1} adjustsFontSizeToFit testID="reading" style={{ fontSize: big, lineHeight: Math.ceil(big * 1.2) }}>{f.measure(shown)}</T>
-              <T kind="strong" color={c.onTape} accessibilityLiveRegion="polite">{t.measure.between(ends[0], ends[1])}</T>
+              <T kind="strong" color={c.onTape} aria-live={NATIVE ? undefined : 'polite'}>{t.measure.between(ends[0], ends[1])}</T>
               <T kind="small" color={c.onTapeSoft}>
-                {taped ? t.measure.byTape : counts.length > 1 ? (agree.counts.length < counts.length ? t.measure.leftOut(agree.counts.length, counts.length) : t.measure.goes(counts.length)) : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
+                {taped ? t.measure.byTape : counts.length > 1 ? tellCounts : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
               </T>
             </>
           ) : (
             <>
-              <T kind="title" color={c.onTape}>{t.measure.tap[mode]}</T>
+              <T kind="title" color={c.onTape} accessibilityRole="text">{t.measure.tap[mode]}</T>
               <T color={c.onTapeSoft}>{mode === 'paper' ? t.units.how.paper(paperName) : t.units.how[mode]}</T>
             </>
           )}
@@ -179,24 +188,24 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
       {agree.apart && !taped && (
         <View style={[st.hint, { backgroundColor: c.warnWash }]}>
           <Icon name="circle-question-mark" size={20} color={c.warn} />
-          <T kind="small" color={c.warn} style={{ flex: 1 }} accessibilityLiveRegion="polite">{t.measure.apart}</T>
+          <Notice kind="small" color={c.warn} style={{ flex: 1 }}>{t.measure.apart}</Notice>
         </View>
       )}
       {!onUse && <AgainstRow shown={shown} />}
-      {rough && shown && !taped && (
+      {rough && shown && !taped && !agree.apart && (
         <Tap onPress={() => nav.open(<HandPage />)} style={[st.hint, { backgroundColor: c.wash }]}>
           <Icon name="hand" size={20} color={c.link} />
           <T kind="small" style={{ flex: 1 }}>{t.measure.rough}</T>
           <Icon name="chevron-right" size={18} color={c.link} />
         </Tap>
       )}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button style={{ flex: 1 }} kind="quiet" title={t.measure.again} disabled={!now || !!taped} onPress={again} />
+      <Pair>
+        <Button kind="quiet" title={t.measure.again} disabled={!now || !!taped} onPress={again} />
         {isBody(mode) && (
-          <Button style={{ flex: 1 }} kind="quiet" title={t.measure.checkTape} disabled={!counts.length || !!taped}
+          <Button kind="quiet" title={t.measure.checkTape} disabled={!counts.length || !!taped}
             onPress={() => nav.open(<TapePage unit={mode} count={result!.count!} expect={result!.mm} onTape={(m) => put({ taped: m })} />, { small: true })} />
         )}
-      </View>
+      </Pair>
       {!beside && saveBtn}
     </View>
   );
@@ -213,7 +222,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
               {unit && isBody(mode) && height >= 480 ? (
                 <Tap onPress={() => nav.open(<HandPage />)} label={`${t.measure.yours[mode]}: ${f.len(unit.mm)}`} style={{ backgroundColor: c.surface, borderRadius: RADIUS.m, padding: 16, gap: 2 }}>
                   <T kind="small" color={c.soft}>{t.measure.yours[mode]}</T>
-                  <T kind="title">{f.len(unit.mm)}</T>
+                  <T kind="title" accessibilityRole="text">{f.len(unit.mm)}</T>
                 </Tap>
               ) : <View />}
               {controls}
@@ -289,7 +298,7 @@ function TapePage({ unit, count, expect, onTape }: { unit: UnitKey; count: numbe
       <T kind="head">{t.tape.title}</T>
       <T color={c.soft}>{t.tape.body}</T>
       <LengthField label={t.tape.field} mm={mm} onChange={(v) => { setMm(v); setOdd(false); }} onSubmit={save} testID="tape-input" />
-      {odd && <T kind="strong" color={c.warn} accessibilityLiveRegion="assertive">{t.tape.odd}</T>}
+      {odd && <Notice kind="strong" color={c.warn} urgent>{t.tape.odd}</Notice>}
       <Button title={odd ? t.tape.saveAnyway : t.common.save} onPress={save} disabled={!mm} testID="tape-save" />
       <Button kind="quiet" title={t.common.cancel} onPress={close} />
     </ScrollView>

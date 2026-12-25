@@ -4,7 +4,7 @@ Ready: the app, icon, store text, screenshots, privacy text.
 
 Only the owner can do these:
 
-1. **Try it on a real phone.** Measure a door by hand, then with a tape. Do it with a few other people.
+1. **Try it on a real phone.** Do the ten-minute `field-test.md`, then ask a few other people to.
 2. **Check the name** in both stores and at TürkPatent. A web search found no app called Karış.
 3. **Set the app id.** `com.egekarse.karis` in `app.json` is a suggestion and cannot change after release.
 4. **Publish the privacy text** at a web address and add a contact address.

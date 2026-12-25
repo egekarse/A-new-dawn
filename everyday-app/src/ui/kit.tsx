@@ -1,11 +1,11 @@
-import { type ReactNode, createContext, useContext, useEffect, useId, useRef, useState } from 'react';
+import { Children, cloneElement, isValidElement, type ComponentRef, type ReactNode, createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import {
   Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View,
   type AccessibilityRole, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
 import { ICONS, type IconName, type IconNode } from './icon-paths';
-import { useEnv } from './env';
+import { lastPressed, say, TitleContext, useEnv, useLayout } from './env';
 import { FONT, MOTION, RADIUS, useTheme, type Palette } from './theme';
 
 export const NATIVE = Platform.OS !== 'web';
@@ -30,9 +30,12 @@ const LONG_WORDS = Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as obje
 
 export function T({ kind = 'body', color, style, center, ...rest }: TextProps & { kind?: TextKind; color?: string; center?: boolean }) {
   const c = useTheme();
-  const heading = kind === 'title' || kind === 'head';
+  const heading = (kind === 'title' || kind === 'head') && !rest.accessibilityRole;
+  const first = useContext(TitleContext);
   return (
     <Text
+      ref={heading && first ? (node) => { if (node && !first.node) first.node = node; } : undefined}
+      aria-level={heading && !NATIVE ? (kind === 'title' ? 1 : 2) : undefined}
       accessibilityRole={heading ? 'header' : undefined}
       maxFontSizeMultiplier={kind === 'huge' ? 1.2 : 1.6}
       {...rest}
@@ -41,13 +44,19 @@ export function T({ kind = 'body', color, style, center, ...rest }: TextProps & 
   );
 }
 
+/** A message that appears because of something just done, so it is also spoken. */
+export function Notice({ children, urgent, ...rest }: Omit<Parameters<typeof T>[0], 'children'> & { children: string; urgent?: boolean }) {
+  useEffect(() => say(children), [children]);
+  return <T {...rest} aria-live={NATIVE ? undefined : urgent ? 'assertive' : 'polite'}>{children}</T>;
+}
+
 // ---- Icons ----
 
 export function Icon({ name, size = 22, color, width = 2 }: { name: IconName; size?: number; color?: string; width?: number }) {
   const c = useTheme();
   const stroke = color ?? c.ink;
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">
+    <Svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">
       {(ICONS[name] as IconNode).map(([tag, a], i) => {
         if (tag === 'path') return <Path key={i} d={a.d!} />;
         if (tag === 'circle') return <Circle key={i} cx={a.cx!} cy={a.cy!} r={a.r!} fill={a.fill ? stroke : 'none'} />;
@@ -74,18 +83,21 @@ type TapProps = {
   hitSlop?: number;
   /** Take all the room the parent gives. */
   fill?: boolean;
+  /** Get as tall as a taller neighbour. */
+  grow?: boolean;
 };
 
 /** The base for everything you can press: a quick dip in size, a visible focus ring. */
-export function Tap({ onPress, label, hint, role = 'button', state, disabled, style, children, testID, hitSlop, fill }: TapProps) {
+export function Tap({ onPress, label, hint, role = 'button', state, disabled, style, children, testID, hitSlop, fill, grow }: TapProps) {
   const c = useTheme();
   const { calm } = useEnv();
   const v = useRef(new Animated.Value(1)).current;
   const [focus, setFocus] = useState(false);
+  const self = useRef<ComponentRef<typeof View>>(null);
   const to = (x: number) =>
     !calm && Animated.timing(v, { toValue: x, duration: x === 1 ? 160 : 80, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start();
   return (
-    <Animated.View style={[fill && { flex: 1 }, { transform: [{ scale: v }] }]} {...choiceKeys(role, disabled ? undefined : onPress)}>
+    <Animated.View style={[fill && { flex: 1 }, grow && { flexGrow: 1 }, { transform: [{ scale: v }] }]} {...choiceKeys(role, disabled ? undefined : onPress)}>
       <Pressable
         testID={testID}
         accessibilityRole={role}
@@ -96,7 +108,8 @@ export function Tap({ onPress, label, hint, role = 'button', state, disabled, st
         aria-checked={role === 'radio' || role === 'switch' ? !!(state?.checked ?? state?.selected) : undefined}
         disabled={disabled}
         hitSlop={hitSlop}
-        onPress={onPress}
+        ref={self}
+        onPress={() => { lastPressed.node = self.current; onPress?.(); }}
         onPressIn={() => to(fill ? 0.985 : 0.97)}
         onPressOut={() => to(1)}
         onFocus={() => setFocus(true)}
@@ -138,9 +151,9 @@ const focusRing = (on: boolean, c: Palette) => ({
 });
 export const keyboard = { on: false };
 
-export function Button({ title, onPress, icon, kind = 'main', disabled, style, label, testID }: {
+export function Button({ title, onPress, icon, kind = 'main', disabled, style, label, testID, grow }: {
   title: string; onPress: () => void; icon?: IconName; kind?: 'main' | 'quiet' | 'plain' | 'danger' | 'onTape'; disabled?: boolean;
-  style?: StyleProp<ViewStyle>; label?: string; testID?: string;
+  style?: StyleProp<ViewStyle>; label?: string; testID?: string; grow?: boolean;
 }) {
   const c = useTheme();
   const look = {
@@ -151,11 +164,21 @@ export function Button({ title, onPress, icon, kind = 'main', disabled, style, l
     onTape: { bg: c.onTape, fg: '#1E47B0' },
   }[kind];
   return (
-    <View style={style}>
-      <Tap onPress={onPress} disabled={disabled} label={label ?? title} testID={testID} style={[s.button, { backgroundColor: look.bg, flexGrow: 1 }]}>
+    <View style={[grow && { flexGrow: 1 }, style]}>
+      <Tap grow={grow} onPress={onPress} disabled={disabled} label={label ?? title} testID={testID} style={[s.button, { backgroundColor: look.bg, flexGrow: 1 }]}>
         {icon && <Icon name={icon} size={20} color={look.fg} />}
         <T kind="strong" color={look.fg} center style={{ flexShrink: 1 }}>{title}</T>
       </Tap>
+    </View>
+  );
+}
+
+/** Two buttons side by side, or one above the other when the text is large. */
+export function Pair({ children }: { children: ReactNode }) {
+  const { large } = useLayout();
+  return (
+    <View style={{ flexDirection: large ? 'column' : 'row', gap: 8 }}>
+      {Children.map(children, (x) => isValidElement<{ grow?: boolean }>(x) && <View style={large ? null : { flex: 1 }}>{cloneElement(x, { grow: true })}</View>)}
     </View>
   );
 }
@@ -306,7 +329,7 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID, autoFo
       </View>
       {right}
       </View>
-      {bad && say && !big && <T kind="small" color={c.bad} accessibilityLiveRegion="polite">{t.common.cantRead[f.unit]}</T>}
+      {bad && say && !big && <Notice kind="small" color={c.bad}>{t.common.cantRead[f.unit]}</Notice>}
     </View>
   );
 }

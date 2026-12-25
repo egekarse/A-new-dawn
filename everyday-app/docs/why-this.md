@@ -40,9 +40,9 @@ Scores are my judgement, 1 to 5.
 
 ## The biggest risk
 
-That a hand is too rough to be useful. A simulation says it is not: about 9 in 10 answers are clear, and
-clear answers are right more than 99% of the time. It is still a simulation. The cheapest real test is
-five people, a doorway, a table and a tape, on two different days.
+That a hand is too rough to be useful. In a simulation of people with ordinary bad habits, about 4 in 5
+answers are clear once the hand is set on paper, and a "fits" is wrong less than 1% of the time. It is still a
+simulation. The cheapest real test is `field-test.md`: ten minutes with a door, a table and a tape.
 
 The second risk is that people need this rarely. What brings them back is that the app already knows their
 home: count a length in a shop and see at once how it compares with the kitchen gap or the old table. Loose

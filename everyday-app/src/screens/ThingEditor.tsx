@@ -5,7 +5,7 @@ import type { Item, ItemKind, Measure } from '../engine/types';
 import { newId, TYPICAL } from '../store/model';
 import { update } from '../store';
 import { buzz, useEnv } from '../ui/env';
-import { Button, Choice, IconButton, LengthField, T, TextField, Unreadable } from '../ui/kit';
+import { Button, Choice, IconButton, LengthField, Notice, T, TextField, Unreadable } from '../ui/kit';
 import { Ask, Page, useGuard, useNav } from '../ui/panels';
 import { useTheme } from '../ui/theme';
 import { ITEM_ICON, MeasureField } from './parts';
@@ -83,7 +83,7 @@ export function CarryFields({ kind, turn, onTurn, diag, onDiag, sides, strip, on
       {kind === 'sofa' && (
         <View style={{ gap: 6 }}>
           <LengthField label={t.fit.diag} mm={diag?.mm ?? null} onChange={(mm) => onDiag(mm ? { mm, err: 5, how: 'listed' } : undefined)} />
-          {odd ? <T kind="small" color={c.warn} accessibilityLiveRegion="polite">{t.fit.diagOdd}</T> : <T kind="small" color={c.soft}>{t.fit.diagHint}</T>}
+          {odd ? <Notice kind="small" color={c.warn}>{t.fit.diagOdd}</Notice> : <T kind="small" color={c.soft}>{t.fit.diagHint}</T>}
         </View>
       )}
       <View style={{ gap: 8 }}>

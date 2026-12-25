@@ -279,6 +279,44 @@ for tab in ('measure', 'fit', 'book'):
     tap(f'tab-{tab}')
     tidy(f'10-large-text-{tab}')
 adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
+
+# What a screen reader is given on the counting screen: the count first, then the length, and nothing from under a panel.
+restart()
+tap('hop-field', 3)
+said = next((n.get('content-desc') for n in nodes() if n.get('resource-id') == 'hop-field'), '')
+print('says ', said, flush=True)
+if not said.startswith('3 '):
+    problems.append(f'the counting screen says "{said}"')
+tap('Settings')
+time.sleep(1)
+tap('Your hand')
+time.sleep(1)
+under = [n.get('content-desc') for n in nodes('--compressed') if n.get('content-desc') in ('Settings', 'Take one back', 'Your hand')]
+if under:
+    problems.append(f'a screen reader still reaches what is under the open page: {under}')
+adb('shell', 'input', 'keyevent', 'BACK')
+adb('shell', 'input', 'keyevent', 'BACK')
+
+# The narrow outer screen of a foldable, the phone's largest text, both languages.
+adb('shell', 'wm', 'size', '903x2315')
+adb('shell', 'settings', 'put', 'system', 'font_scale', '2.0')
+for lang, door, hand, settings in (('en-US', 'Front door', 'Your hand', 'Settings'), ('tr-TR', 'Dış kapı', 'Elinin ölçüsü', 'Ayarlar')):
+    adb('shell', 'cmd', 'locale', 'set-app-locales', APP, '--locales', lang, check=False)
+    restart()
+    tap('hop-field', 4)
+    tidy(f'11-{lang}-measure')
+    tap('tab-fit')
+    tidy(f'11-{lang}-fit')
+    tap('tab-book')
+    tidy(f'11-{lang}-book')
+    tap(settings)
+    time.sleep(1)
+    tidy(f'11-{lang}-settings')
+    tap(hand)
+    time.sleep(1)
+    tidy(f'11-{lang}-hand')
+adb('shell', 'wm', 'size', 'reset')
+adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
 alive()
 print('\n'.join(problems))
 if problems:

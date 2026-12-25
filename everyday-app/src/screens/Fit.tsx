@@ -1,13 +1,13 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { bottleneck, stepFor, isComplete, largest, stripped } from '../engine/check';
+import { bottleneck, stepFor, isComplete, largest, straightRun, stripped } from '../engine/check';
 import { listed } from '../engine/hand';
 import type { Item, ItemKind, Place, Status, StepResult } from '../engine/types';
 import { EXAMPLE_WAY, exampleHome, isExample, newId, TYPICAL, typicalItem } from '../store/model';
 import { getState, update, useStore } from '../store';
 import { BoxArt } from '../draw/MoveArt';
 import { buzz, useEnv, useLayout, type Env } from '../ui/env';
-import { Appear, Button, Icon, LengthField, T, Tap, TextField, Unreadable } from '../ui/kit';
+import { Appear, Button, Icon, LengthField, Pair, T, Tap, TextField, Unreadable } from '../ui/kit';
 import { Page, useNav } from '../ui/panels';
 import { RADIUS, useTheme } from '../ui/theme';
 import { shareText } from '../ui/share';
@@ -78,6 +78,8 @@ export function FitView() {
   const worst = bottleneck(wayResults);
   const bare = worst?.status === 'no' ? stripped(settled) : null;
   const bareOk = !!bare && onWay.filter(isComplete).every((p) => stepFor(bare, p).status !== 'no');
+  // A door with a wall close behind it stops long things, and only a corner on the way tells us about the wall.
+  const run = onWay.some((p) => p.kind === 'corner') ? 0 : Math.max(0, ...onWay.map((p) => { const r = results.get(p.id); return (r && straightRun(p, r)) || 0; }));
   // One unmeasured door is enough to not know, unless something else already stops it.
   const gap = onWay.find((p) => !isComplete(p));
 
@@ -94,7 +96,7 @@ export function FitView() {
         {(Object.keys(TYPICAL) as ItemKind[]).map((k) => {
           const on = draft.kind === k;
           return (
-            <Tap key={k} role="radio" state={{ selected: on }} label={t.fit.kinds[k]} onPress={() => pick(k)}
+            <Tap key={k} role="radio" state={{ selected: on }} label={k === 'washer' ? t.a11y.washer : t.fit.kinds[k]} onPress={() => pick(k)}
               style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: on ? c.ink : c.surface }}>
               <Icon name={ITEM_ICON[k]} size={18} color={on ? c.ground : c.soft} />
               <T kind="small" color={on ? c.ground : c.ink}>{t.fit.kinds[k]}</T>
@@ -118,10 +120,10 @@ export function FitView() {
           <CarryFields kind={draft.kind} turn={draft.turn} onTurn={(turn) => set({ turn })} diag={draft.diag} sides={draft} onDiag={(diag) => set({ diag })} strip={draft.strip ?? {}} onStrip={(strip) => set({ strip })} />
         </Appear>
       )}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button style={{ flex: 1 }} kind="quiet" title={more ? t.fit.less : t.fit.more} onPress={() => setMore(!more)} />
-        <Button style={{ flex: 1 }} kind="quiet" icon="bookmark" title={t.common.save} label={t.fit.keep} disabled={!ready} onPress={() => (bad.current.size ? nav.toast(t.common.fixFirst) : nav.open(<KeepPage draft={draft} opened={opened} />, { small: true }))} />
-      </View>
+      <Pair>
+        <Button kind="quiet" title={more ? t.fit.less : t.fit.more} onPress={() => setMore(!more)} />
+        <Button kind="quiet" icon="bookmark" title={t.common.save} label={t.fit.keep} disabled={!ready} onPress={() => (bad.current.size ? nav.toast(t.common.fixFirst) : nav.open(<KeepPage draft={draft} opened={opened} />, { small: true }))} />
+      </Pair>
     </View>
     </Unreadable.Provider>
   );
@@ -153,6 +155,7 @@ export function FitView() {
       {onWay.length > 0 && (
         <View style={{ gap: 8 }}>
           {gap && worst?.status !== 'no' ? <Verdict status="unsure" title={t.fit.missing} sub={t.fit.first(gap.name)} /> : worst && <Verdict status={worst.status} title={verdict[worst.status]} sub={bareOk ? `${spareText(env, worst)}. ${t.detail.strippedOk}` : spareText(env, worst)} />}
+          {!!run && worst?.status !== 'no' && <T kind="small" color={c.soft}>{t.detail.run(env.f.len(run))}</T>}
           <T kind="small" color={c.soft} style={{ marginTop: 6 }}>{t.fit.way}</T>
           {onWay.map(line)}
           {!gap && <Button kind="plain" title={t.fit.limits} onPress={() => nav.open(<LimitsPage />)} />}

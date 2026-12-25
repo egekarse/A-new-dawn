@@ -91,14 +91,29 @@ export function unitTyped(key: UnitKey, mm: number): Unit {
   return start(key, mm, se, 'typed');
 }
 
-const setting = (key: UnitKey, count: number) => Math.hypot(SETTING, key === 'span' ? TIRING * Math.max(0, count - 2) : 0);
+function wobble(u: Unit, count: number) {
+  const whole = Math.floor(count + 1e-9);
+  const part = count - whole > 0.01;
+  return Math.sqrt(Math.max(1, whole) * u.wander ** 2 + (part ? PART_SD ** 2 : 0)) * u.mm;
+}
+
+const setting = (key: UnitKey, count: number, habit = SETTING) => Math.hypot(habit, key === 'span' ? TIRING * Math.max(0, count - 2) : 0);
+
+/**
+ * Tape checks that keep agreeing show that this person is steadier from job to job than most, and ones that
+ * do not show the opposite. The usual figure counts as much as five checks.
+ */
+function habitOf(key: UnitKey, u: Unit): number {
+  if (u.checks.length < 2) return SETTING;
+  const more = sound(key, u).map((c) => (c.mm / (c.count * u.mm) - 1) ** 2 - (Math.max(1, c.count) * u.wander ** 2) / c.count ** 2);
+  const sum = more.reduce((a, b) => a + b, 0);
+  return Math.sqrt(Math.max(0.01 ** 2, (5 * SETTING ** 2 + Math.max(0, sum)) / (5 + u.checks.length - 1)));
+}
 
 /** Standard deviation of a total of `count` units, split into what repeats and what does not. */
 function spread(key: UnitKey, u: Unit, count: number) {
-  const whole = Math.floor(count + 1e-9);
-  const part = count - whole > 0.01;
-  const random = Math.sqrt(Math.max(1, whole) * u.wander ** 2 + (part ? PART_SD ** 2 : 0)) * u.mm;
-  const bias = count * Math.hypot(u.se, setting(key, count)) * u.mm;
+  const random = wobble(u, count);
+  const bias = count * Math.hypot(u.se, setting(key, count, habitOf(key, u))) * u.mm;
   return { random, bias };
 }
 
@@ -152,7 +167,7 @@ function sound(key: UnitKey, u: Unit): Check[] {
   if (u.checks.length < 3) return u.checks;
   const each = u.checks.map((c) => c.mm / c.count).sort((a, b) => a - b);
   const mid = each[each.length >> 1]!;
-  const sd = (count: number) => Math.hypot(spread(key, { ...u, mm: mid, wander: u.base.wander }, count).random / count, setting(key, count) * mid);
+  const sd = (count: number) => Math.hypot(wobble({ ...u, mm: mid, wander: u.base.wander }, count) / count, setting(key, count) * mid);
   return u.checks.filter((c) => Math.abs(c.mm / c.count - mid) <= 3.5 * sd(c.count));
 }
 
@@ -166,7 +181,7 @@ function settle(key: UnitKey, u: Unit): Unit {
     let w = 1 / (base.se * base.mm) ** 2;
     let sum = w * base.mm;
     for (const c of u.checks) {
-      const { random } = spread(key, { ...u, mm: base.mm, wander }, c.count);
+      const random = wobble({ ...u, mm: base.mm, wander }, c.count);
       const sd = Math.hypot(random / c.count, setting(key, c.count) * base.mm);
       const wi = 1 / sd ** 2;
       w += wi;

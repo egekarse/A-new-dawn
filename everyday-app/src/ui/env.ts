@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { AccessibilityInfo, useWindowDimensions } from 'react-native';
+import { createContext, useContext, useEffect, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, useWindowDimensions, type View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 import type { Format } from '../engine/format';
@@ -25,14 +25,32 @@ export function useCalm(): boolean {
 /** From this width on, screens sit side by side: an unfolded phone, a tablet, a phone on its side. */
 export const WIDE = 640;
 export function useLayout() {
-  const { width, height } = useWindowDimensions();
-  return { width, height, wide: width >= WIDE, short: height < 640 };
+  const { width, height, fontScale } = useWindowDimensions();
+  // `large`: with the phone's text turned up on a narrow screen, two things side by side are too tight.
+  return { width, height, wide: width >= WIDE, short: height < 640, large: fontScale >= 1.3 && width < 480 };
 }
 
 export function buzz(kind: 'tap' | 'done' = 'tap') {
   if (Platform.OS === 'web' || !getState().settings.haptics) return;
   void (kind === 'tap' ? Haptics.selectionAsync() : Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)).catch(() => {});
 }
+
+/** Said aloud by a screen reader. A browser has live regions for this, so only the phone needs it. */
+export function say(text: string) {
+  if (Platform.OS !== 'web') AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: false });
+}
+
+type Node = ComponentRef<typeof View>;
+/** Moves a phone's screen reader to something. */
+export function readFrom(node: Node | null) {
+  if (Platform.OS === 'web' || !node) return;
+  void AccessibilityInfo.isScreenReaderEnabled().then((on) => on && AccessibilityInfo.sendAccessibilityEvent(node, 'focus'), () => {});
+}
+
+/** The button pressed last: where a screen reader returns to when the panel it opened closes. */
+export const lastPressed: { node: Node | null } = { node: null };
+/** A panel's own title, which is where a screen reader starts. */
+export const TitleContext = createContext<{ node: Node | null } | null>(null);
 
 /** Where the last touch began, so panels can grow from it. */
 export const lastTouch = { x: 0, y: 0 };

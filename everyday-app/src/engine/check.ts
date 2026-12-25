@@ -163,6 +163,12 @@ export function checkStep(item: Item, place: Place): StepResult {
   };
 }
 
+/** Length that has to stay straight on both sides of a door, when it is long enough to meet a wall there. */
+export function straightRun(place: Place, r: StepResult): number | null {
+  const run = r.parts[0]!.pose.ext[2];
+  return place.kind === 'opening' && r.status !== 'no' && run >= 1200 ? run : null;
+}
+
 const known = new WeakMap<Item, WeakMap<Place, StepResult>>();
 
 /** checkStep, remembered. Items and places are never changed in place, so the same two give the same answer. */

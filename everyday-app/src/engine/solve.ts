@@ -132,6 +132,7 @@ function search(f: (x: number) => number, lo: number, hi: number, cells: number)
 /** Lean about one world axis, starting from every square pose. */
 export function tiltFit(d: V3, c: V3, turn: Turn, axes: (0 | 1 | 2)[], move: Move): Fit | null {
   let best: Fit | null = null;
+  const worth = (f: Fit) => Math.min(f.margin, COMFORT);
   for (const s of SQUARE) {
     if (!s.upright && turn !== 'any') continue;
     const P = permMatrix(s.perm);
@@ -141,14 +142,20 @@ export function tiltFit(d: V3, c: V3, turn: Turn, axes: (0 | 1 | 2)[], move: Mov
       const max = axis !== 1 && turn === 'tilt' ? MAX_TILT : 90;
       const [i, j] = axis === 0 ? [1, 2] : axis === 1 ? [0, 2] : [0, 1];
       // Turning a square box by up to 90° mixes only the two sizes across the axis.
-      const [ang, m] = search((x) => {
+      const room = (x: number) => {
         const k = Math.cos(x * RAD);
         const n = Math.sin(x * RAD);
         return Math.min(c[axis] - e[axis], c[i]! - (k * e[i]! + n * e[j]!), c[j]! - (n * e[i]! + k * e[j]!));
-      }, 0, max, 30);
-      if (ang > 1 && ang < 89 && (!best || m > best.margin + 0.5)) {
-        const R = mul(rot(axis, ang), P);
-        best = { margin: m, pose: pose(move, R, Math.min(ang, 90 - ang), d) };
+      };
+      let [ang, m] = search(room, 0, max, 30);
+      // Nobody leans a thing further than it needs: stop at the first angle with comfortable room.
+      const enough = Math.min(m - 0.5, COMFORT);
+      for (let x = 2; x < ang; x++)
+        if (room(x) >= enough) [ang, m] = [x, room(x)];
+      if (ang > 1 && ang < 89) {
+        const f: Fit = { margin: m, pose: pose(move, mul(rot(axis, ang), P), Math.min(ang, 90 - ang), d) };
+        const gain = best ? worth(f) - worth(best) : Infinity;
+        if (gain > 0.5 || (gain > -0.5 && f.pose.angle < best!.pose.angle - 1)) best = f;
       }
     }
   }

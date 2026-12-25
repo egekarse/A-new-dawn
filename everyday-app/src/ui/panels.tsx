@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Animated, BackHandler, Easing, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { lastTouch, useEnv, useLayout } from './env';
+import { lastPressed, lastTouch, readFrom, say, TitleContext, useEnv, useLayout } from './env';
 import { Button, IconButton, NATIVE, T, web } from './kit';
 import { MOTION, RADIUS, useTheme } from './theme';
 
@@ -70,7 +70,10 @@ export function PanelHost({ children }: { children: ReactNode }) {
         setStack((st) => [...st, { id, node, from: { ...lastTouch }, small: !!o?.small, closing: false }]);
       },
       close,
-      toast: (text) => setNote({ text, id: ++ids.current }),
+      toast: (text) => {
+        setNote({ text, id: ++ids.current });
+        say(text);
+      },
     }),
     [close],
   );
@@ -177,6 +180,18 @@ function Panel({ entry, top, onGone, onShade }: { entry: Entry; top: boolean; on
   const born = useRef(Date.now());
   const box = useRef<ComponentRef<typeof View>>(null);
   useFocus(box, entry.closing);
+  // On a phone: the screen reader starts at the title, and goes back to the button that opened this.
+  const [title] = useState<{ node: typeof lastPressed.node }>({ node: null });
+  useEffect(() => {
+    if (entry.closing) return;
+    const opener = lastPressed.node;
+    const id = setTimeout(() => readFrom(title.node), MOTION + 120);
+    return () => {
+      clearTimeout(id);
+      setTimeout(() => readFrom(opener), MOTION);
+    };
+  }, [entry.closing, title]);
+  const off = !top || entry.closing;
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     Animated.timing(v, {
@@ -203,7 +218,7 @@ function Panel({ entry, top, onGone, onShade }: { entry: Entry; top: boolean; on
     ],
   };
   return (
-    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents={entry.closing ? 'none' : 'auto'} {...inert(!top || entry.closing)}>
+    <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents={entry.closing ? 'none' : 'auto'} importantForAccessibility={off ? 'no-hide-descendants' : 'auto'} accessibilityElementsHidden={off} {...inert(off)}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.shade, opacity: v }]}>
         <View style={{ flex: 1 }} onStartShouldSetResponder={() => true} onResponderRelease={() => Date.now() - born.current > 350 && onShade()} accessibilityLabel={t.common.close} aria-hidden />
       </Animated.View>
@@ -220,7 +235,7 @@ function Panel({ entry, top, onGone, onShade }: { entry: Entry; top: boolean; on
           move,
         ]}>
         <KeyboardAvoidingView behavior="padding" enabled={NATIVE} style={entry.small ? { flexShrink: 1 } : { flex: 1 }}>
-          {entry.node}
+          <TitleContext.Provider value={title}>{entry.node}</TitleContext.Provider>
         </KeyboardAvoidingView>
       </Animated.View>
     </View>
@@ -310,7 +325,7 @@ function Toast({ text, onDone }: { text: string; onDone: () => void }) {
   }, [calm, text, v]);
   return (
     <View pointerEvents="none" style={[st.toastWrap, { top: inset.top + 10 }]}>
-      <Animated.View role="status" accessibilityLiveRegion="polite" aria-live="polite"
+      <Animated.View role="status" aria-live={NATIVE ? undefined : 'polite'}
         style={[st.toast, { backgroundColor: c.ink, opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }] }, web({ boxShadow: '0 6px 24px rgba(0,0,0,.25)' })]}>
         <T kind="strong" color={c.ground} center>{text}</T>
       </Animated.View>

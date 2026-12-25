@@ -34,7 +34,7 @@ export const tr: Strings = {
     leftoverHint: { span: 'Kalan kısım karışın ne kadarı?', thumb: 'Kalan kısım parmağın ne kadarı?', pace: 'Kalan kısım adımın ne kadarı?', paper: 'Kalan kısım kâğıdın ne kadarı?', card: 'Kalan kısım kartın ne kadarı?' },
     parts: { 0: 'Yok', 0.25: 'Çeyrek', 0.5: 'Yarım', 0.75: 'Üç çeyrek' },
     again: 'Bir daha say',
-    againHint: 'Bir daha sayarsan sonuç netleşir.',
+    againHint: 'Bir daha sayarsan yanlış saydığın ortaya çıkar.',
     goes: (n) => (n === 1 ? '1 sayım yapıldı' : `${n} sayımın ortalaması`),
     reset: 'Baştan başla',
     checkTape: 'Metreyle doğrula',
@@ -138,6 +138,7 @@ export const tr: Strings = {
       tilt: (a) => `Yaklaşık ${a} eğ ve o açıyla geçir.`,
       hook: 'Arkalığının üstüne yatır, sonra döndürerek içeri al. Nakliyeciler koltukları böyle geçirir.',
       lean: (a) => `İçeri girince yaklaşık ${a} yatırarak daya.`,
+      across: 'Yatırmadan çevir, köşeden köşeye dursun.',
       cross: 'Köşeden köşeye yerleştir.',
       swing: 'Yere paralel tutup köşeyi dönerek geçir.',
       raise: (a) => `Köşeyi dönerken bir ucunu yaklaşık ${a} kaldır.`,
@@ -160,6 +161,7 @@ export const tr: Strings = {
     strippedNo: 'Parçalarını söksen de geçmez.',
     stairsNote: 'Her merdiven farklıdır. Burada sıradan bir eğim varsaydık, korkuluğu hesaba katmadık.',
     editPlace: 'Bu yeri düzenle',
+    run: (x) => `Boylamasına geçiyor, bu yüzden kapının iki yanında da yaklaşık ${x} düz boşluk ister. Duvar daha yakınsa giriş yoluna bir koridor köşesi ekle.`,
     allow: 'Parmaklar, kulplar ve ambalaj için biraz daha pay bırak.',
   },
   place: {
@@ -182,7 +184,7 @@ export const tr: Strings = {
     byHand: 'Elinle ölç',
     how: { tape: 'Metreyle', listed: 'Etiketten', span: 'Karışla', thumb: 'Parmakla', pace: 'Adımla', paper: 'Kâğıtla', card: 'Kartla', ruler: 'Ekranda', guess: 'Göz kararı' },
     howLabel: 'Nasıl ölçüldü?',
-    clear: 'Net boşluğu ölç: kapı açıkken, kasadan kasaya.',
+    clear: 'Net boşluğu ölç: kapı açıkken, kasadan kasaya. Elinle ölçeceksen yerde ölç, çünkü el kapı kasasında daha az açılır.',
   },
   thing: { new: 'Yeni eşya', edit: 'Eşyayı düzenle', check: 'Sığar mı diye bak' },
   book: {
@@ -222,7 +224,7 @@ export const tr: Strings = {
     heightTitle: 'Boyun kaç?', height: 'Boy uzunluğun',
     heightBody: 'Elinin ölçüsünü önce boyundan tahmin ederiz. Bu bilgi telefonundan çıkmaz.',
     guessTitle: (x) => `Karışın yaklaşık ${x}`,
-    guessBody: 'Başlamak için yeter. Şimdi bir kez ayarlarsan sonuçlar yaklaşık üç kat daha isabetli olur.',
+    guessBody: 'Başlamak için yeter. Şimdi bir kez ayarlarsan sonuçlar yaklaşık iki kat daha isabetli olur.',
     check: 'Şimdi ayarla', skip: 'Ölçmeye başla',
     look: 'Önce bir göz atayım',
   },
@@ -247,6 +249,7 @@ export const tr: Strings = {
   error: { title: 'Bir şeyler ters gitti', body: 'Ölçülerin güvende. Uygulamayı yeniden açmayı dene.', retry: 'Yeniden dene', load: 'Kayıtlı verilerin okunamadı. Bir kopyası kenara ayrıldı, uygulama sıfırdan başladı.', save: 'Kaydedilemedi. Telefonunda yer kalmamış olabilir.' },
   a11y: {
     reading: (x, lo, hi) => `${x}, ${lo} ile ${hi} arası`,
+    counted: (n, x, lo, hi) => `${n}. ${x}, ${lo} ile ${hi} arası`, washer: 'Çamaşır makinesi',
     drawing: 'Hareketin çizimi', result: (n, s, x) => `${n}: ${s}, ${x}`,
   },
 };

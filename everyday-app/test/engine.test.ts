@@ -128,7 +128,9 @@ describe('cases an independent check found', () => {
     expect(flightFit([600, 1850, 650], 900, 2000, 'upright').margin).toBeLessThan(0);
   });
   it('tips a tall fridge forwards through a low door', () => {
-    expect(throughFit([600, 2050, 650], 800, 2000, 'tilt').margin).toBeGreaterThan(80);
+    const f = throughFit([600, 2050, 650], 800, 2000, 'tilt');
+    expect(f.margin).toBeGreaterThan(50); // comfortable, and leaned no further than that takes
+    expect(f.pose.angle).toBeLessThan(42);
   });
   it('is not fooled when either way round is equally good', () => {
     const near = item(780, 780, 850, { turn: 'upright', w: rough(780, 156), d: rough(780, 156) });

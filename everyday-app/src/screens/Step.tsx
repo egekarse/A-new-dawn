@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { checkStep, isComplete, nearestFix, statusOf, stripped, tightFor } from '../engine/check';
+import { checkStep, isComplete, nearestFix, statusOf, straightRun, stripped, tightFor } from '../engine/check';
 import type { Field, Measure, PartResult, Place } from '../engine/types';
 import { update, useStore } from '../store';
 import { MoveArt } from '../draw/MoveArt';
@@ -22,6 +22,7 @@ export function StepPage({ placeId }: { placeId: string }) {
   const { width, wide, height } = useLayout();
   const place = useStore((s) => s.places.find((p) => p.id === placeId));
   const item = useStore((s) => s.draft);
+  const cornered = useStore((s) => s.places.some((p) => p.kind === 'corner' && s.way.includes(p.id)));
   const [picked, setPicked] = useState<number | null>(null);
   const [replay, setReplay] = useState(0);
   useEffect(() => {
@@ -43,6 +44,7 @@ export function StepPage({ placeId }: { placeId: string }) {
   const near = r.margin < 0 ? nearestFix(item, [place]) : null;
   const fix = near && near.cut < item[near.side].mm * 0.25 ? near : null;
   const light = r.margin < 0 ? stripped(item) : null;
+  const run = cornered ? null : straightRun(place, r); // a corner on the way in already says where the wall is
   const partName = (p: PartResult) => (place.kind === 'stairs' && p.part === 'through' ? t.detail.parts.flight : t.detail.parts[p.part]);
   const fields = t.place.fields[place.kind] as Record<string, string>;
   const how = part.margin < 0 && part.high < 0 ? (part.part === 'inside' ? t.detail.noRoom : t.detail.noWay) : moveText(env, part);
@@ -82,6 +84,7 @@ export function StepPage({ placeId }: { placeId: string }) {
           <Button title={t.detail.remeasure} icon="hand" onPress={again} testID="remeasure" />
         </View>
       )}
+      {run && <T>{t.detail.run(f.len(run))}</T>}
       {fix && <T>{t.detail.fix[fix.side](f.len(fix.max))}</T>}
       {part.stand && part.margin < 50 && <T>{(UPRIGHT.includes(part.pose.move) ? t.detail.standUp : t.detail.turnOver)(f.len(part.stand))}</T>}
       {place.kind === 'spot' && !place.free && item.turn === 'any' && item.h.mm > Math.max(item.w.mm, item.d.mm) && tall >= 2300 && <T>{t.detail.raiseRoom(f.len(tall))}</T>}
@@ -119,7 +122,8 @@ function moveText({ t, f }: ReturnType<typeof useEnv>, { pose, part, stand }: Pa
   const a = f.angle(pose.angle);
   switch (pose.move) {
     case 'tilt': return m.tilt(a);
-    case 'lean': return m.lean(a);
+    // Turned on the floor without tipping it at all: that is not leaning.
+    case 'lean': return Math.max(...pose.R.slice(3, 6).map(Math.abs)) > 0.999 ? m.across : m.lean(a);
     case 'raise': return m.raise(a);
     case 'side': return part === 'inside' ? m.sideIn : m.side;
     default: return m[pose.move];

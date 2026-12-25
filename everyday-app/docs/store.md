@@ -13,7 +13,7 @@ You are in a shop, at a friend's, in front of a van. You need a length and you h
 
 Karış learns how long your hand span is, then turns your count into a length. Tap once for each span. Add the bit that is left over. Done.
 
-It is honest about it. You do not get a falsely exact number. You get "96 cm, between 92 and 99", a range built to hold the true length about nine times out of ten. Count again and the range narrows. Check it once against a real tape and Karış learns your hand better.
+It is honest about it. You do not get a falsely exact number. You get "96 cm, between 90 and 101", a range built to hold the true length about nine times out of ten. Count again and a miscount shows itself. Check it once against a real tape and Karış learns your hand better.
 
 Then ask the question that matters: will it fit?
 
@@ -43,7 +43,7 @@ Mağazadasın, arkadaşındasın ya da bir kamyonetin önündesin. Ölçü lazı
 
 Karış, elinin ölçüsünü öğrenir ve sayımını uzunluğa çevirir. Her karış için bir kez dokun, artan kısmı ekle, bitti.
 
-Üstelik dürüsttür. Sana sahte bir kesinlik satmaz. "96 cm, 92 ile 99 arası" der. Bu aralık, gerçek uzunluk on seferin yaklaşık dokuzunda içinde kalacak şekilde hesaplanır. Bir daha sayarsan aralık daralır. Bir kez metreyle karşılaştırırsan Karış elini daha iyi tanır.
+Üstelik dürüsttür. Sana sahte bir kesinlik satmaz. "96 cm, 90 ile 101 arası" der. Bu aralık, gerçek uzunluk on seferin yaklaşık dokuzunda içinde kalacak şekilde hesaplanır. Bir daha sayarsan yanlış saydığın ortaya çıkar. Bir kez metreyle karşılaştırırsan Karış elini daha iyi tanır.
 
 Sonra asıl soruyu sor: sığar mı?
 

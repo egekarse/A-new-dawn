@@ -32,7 +32,7 @@ export const en = {
     leftoverHint: { span: 'How much of a span is left over', thumb: 'How much of a thumb is left over', pace: 'How much of a step is left over', paper: 'How much of a sheet is left over', card: 'How much of a card is left over' },
     parts: { 0: 'None', 0.25: 'Quarter', 0.5: 'Half', 0.75: 'Three quarters' },
     again: 'Count again',
-    againHint: 'A second count narrows the range.',
+    againHint: 'A second count shows up a slip.',
     goes: (n: number) => (n === 1 ? '1 count so far' : `Average of ${n} counts`),
     reset: 'Start over',
     checkTape: 'Use a tape',
@@ -136,6 +136,7 @@ export const en = {
       standIn: 'Bring it in tipped or lying down, then stand it up inside.',
       hook: 'Tip it onto its back and swing it in, the way movers do with sofas.',
       lean: (a: string) => `Lean it about ${a} once it is inside.`,
+      across: 'Keep it upright and turn it to stand across the corners.',
       cross: 'Lay it corner to corner.',
       swing: 'Swing it round the corner on the flat.',
       raise: (a: string) => `Lift one end about ${a} while you turn the corner.`,
@@ -158,6 +159,7 @@ export const en = {
     strippedNo: 'Even with the loose parts off, it does not pass.',
     stairsNote: 'Stairs vary. This assumes an ordinary pitch and no handrail in the way.',
     editPlace: 'Change this place',
+    run: (x: string) => `It goes through lengthways, so it needs about ${x} clear on both sides of the door. If a wall is closer, add a hallway corner to your way in.`,
     allow: 'Leave a little extra for fingers, handles and the packaging.',
   },
   place: {
@@ -180,7 +182,7 @@ export const en = {
     byHand: 'Measure by hand',
     how: { tape: 'Tape', listed: 'Label', span: 'Hand', thumb: 'Thumb', pace: 'Steps', paper: 'Paper', card: 'Card', ruler: 'Screen', guess: 'By eye' },
     howLabel: 'How was it measured?',
-    clear: 'Measure the clear gap: from frame to frame, with the door open.',
+    clear: 'Measure the clear gap: from frame to frame, with the door open. By hand, do it along the floor: a hand opens less on a door frame.',
   },
   thing: { new: 'New thing', edit: 'Change thing', check: 'See if it fits' },
   book: {
@@ -220,7 +222,7 @@ export const en = {
     heightTitle: 'How tall are you?', height: 'Your height',
     heightBody: 'That gives a first guess at your hand. It stays on this phone.',
     guessTitle: (x: string) => `Your span is about ${x}`,
-    guessBody: 'Good enough to start. One check now makes it about three times closer.',
+    guessBody: 'Good enough to start. One check now makes it about twice as close.',
     check: 'Check it now', skip: 'Start measuring',
     look: 'Look around first',
   },
@@ -245,6 +247,7 @@ export const en = {
   error: { title: 'Something went wrong', body: 'Your measurements are safe. Try opening the app again.', retry: 'Try again', load: 'Your saved data could not be read. A copy was put aside and the app started fresh.', save: 'Could not save. Your phone may be out of space.' },
   a11y: {
     reading: (x: string, lo: string, hi: string) => `${x}, between ${lo} and ${hi}`,
+    counted: (n: string, x: string, lo: string, hi: string) => `${n}. ${x}, between ${lo} and ${hi}`, washer: 'Washing machine',
     drawing: 'Drawing of the move', result: (n: string, s: string, x: string) => `${n}: ${s}, ${x}`,
   },
 };

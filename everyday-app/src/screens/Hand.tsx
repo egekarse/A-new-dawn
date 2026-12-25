@@ -4,8 +4,8 @@ import { handFromHeight, measureWith, PAPERS, rebuild, unitFromTries, unitTyped,
 import { getState, update, useStore } from '../store';
 import { Hello } from '../draw/Hello';
 import { UnitMark } from '../draw/Hops';
-import { buzz, useEnv } from '../ui/env';
-import { Appear, Button, Icon, LengthField, T, Tap } from '../ui/kit';
+import { buzz, useEnv, useLayout } from '../ui/env';
+import { Appear, Button, Icon, LengthField, Notice, T, Tap } from '../ui/kit';
 import { Ask, Page, useNav } from '../ui/panels';
 import { RADIUS, useTheme } from '../ui/theme';
 import { Row } from './parts';
@@ -24,6 +24,7 @@ export function HandPage() {
   const c = useTheme();
   const { t, f } = useEnv();
   const nav = useNav();
+  const { large } = useLayout();
   const hand = useStore((s) => s.hand);
   const near = f.unit === 'cm' ? 1000 : 914.4;
   const nearText = f.unit === 'cm' ? '1 m' : '3 ft';
@@ -40,8 +41,9 @@ export function HandPage() {
                 <T kind="strong">{t.hand[k]}</T>
                 {u && <T kind="small" color={c.soft}>{u.checks.length ? t.hand.checks(u.checks.length) : t.hand.from[u.from]}</T>}
               </View>
-              {u && <T kind="head">{f.len(u.mm)}</T>}
+              {u && !large && <T kind="head" accessibilityRole="text">{f.len(u.mm)}</T>}
             </View>
+            {u && large && <T kind="head" accessibilityRole="text">{f.len(u.mm)}</T>}
             {m && <T kind="small" color={c.soft}>{t.hand.within(f.len(m.err), nearText)}</T>}
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
               <Button style={{ flexGrow: 1 }} kind={k === 'span' && (!u || ((u.from === 'height' || u.from === 'average') && !u.checks.length)) ? 'main' : 'quiet'} title={t.hand.set} label={`${t.hand.set}: ${t.hand[k]}`} onPress={() => (u?.checks.length
@@ -93,7 +95,7 @@ export function SetPage({ unit, onDone }: { unit: UnitKey; onDone?: () => void }
         <Appear style={{ gap: 16 }}>
           <T>{unit === 'span' ? t.hand.typeSpan : unit === 'thumb' ? t.hand.typeThumb : t.hand.typePace}</T>
           <LengthField label={t.hand[unit]} mm={mm} onChange={setMm} onSubmit={() => good && finish(unitTyped(unit, mm!))} testID="unit-input" />
-          {mm !== null && !good && <T kind="small" color={c.bad} accessibilityLiveRegion="polite">{t.hand.limits(f.len(lo), f.len(hi))}</T>}
+          {mm !== null && !good && <Notice kind="small" color={c.bad}>{t.hand.limits(f.len(lo), f.len(hi))}</Notice>}
           <Button title={t.common.save} icon="check" disabled={!good} onPress={() => finish(unitTyped(unit, mm!))} testID="unit-save" />
         </Appear>
       )}

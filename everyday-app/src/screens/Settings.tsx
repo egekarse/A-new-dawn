@@ -5,7 +5,7 @@ import { readState } from '../store/model';
 import { getState, replaceAll, update, useStore, wipe } from '../store';
 import { openCopy, saveCopy } from '../ui/files';
 import { buzz, useEnv } from '../ui/env';
-import { Button, Choice, T, TextField, Toggle } from '../ui/kit';
+import { Button, Choice, Notice, T, TextField, Toggle } from '../ui/kit';
 import { Page, useNav, Ask } from '../ui/panels';
 import { useTheme } from '../ui/theme';
 import { HandPage } from './Hand';
@@ -102,7 +102,7 @@ function ImportPage() {
         <T color={c.soft}>{t.settings.importBody}</T>
         <Button kind="quiet" icon="upload" title={t.settings.chooseFile} onPress={pick} />
         <TextField testID="import-text" label={t.settings.importPaste} value={text} onChange={(x) => { setText(x); setBad(false); }} multiline numberOfLines={6} style={{ minHeight: 150, textAlignVertical: 'top' }} autoCapitalize="none" autoCorrect={false} />
-        {bad && <T kind="strong" color={c.bad} accessibilityLiveRegion="assertive">{t.settings.importBad}</T>}
+        {bad && <Notice kind="strong" color={c.bad} urgent>{t.settings.importBad}</Notice>}
       </View>
     </Page>
   );

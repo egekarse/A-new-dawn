@@ -47,10 +47,14 @@ Release builds have no internet permission. For a development build, set `KARIS_
 
 ## How sure is it?
 
-In a simulation (`test/decisive.test.ts`) 1,500 made-up people measured a doorway by hand and checked a
-thing 30 to 110 cm wide against it. With a span set on paper, the answer was clear 90% of the time, and a
-clear answer was right more than 99% of the time. Real hands may differ from the simulated ones: the
-model assumes that one placement wanders by 2 to 5%. Nobody has tested that on real people yet.
+Only simulations so far, no real people. `docs/field-test.md` is the first real check.
+
+- `test/engine.test.ts`: with ordinary bad habits (marks that overlap, a hand that tires, a smaller stretch on
+  a door frame, a lost count) the range holds the true length about 89% of the time. With habits twice as
+  bad it is about 62%. The allowance for this is `SETTING` in `src/engine/hand.ts`.
+- `test/homes.test.ts`: 1,500 made-up homes and things measured by those hands. "It fits" was wrong 0.3 to
+  0.5% of the time, usually by 2 or 3 cm. About 21% of the answers were "too close to call" with a span set
+  on paper, 38% with a hand only guessed from height.
 
 Not covered by the maths: handles, radiators and door leaves in the way, soft things that squash,
 curved stairs. The app says to leave a little extra.

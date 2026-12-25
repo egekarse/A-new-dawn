@@ -6,7 +6,7 @@ import { bottleneck, isComplete, stepFor } from '../engine/check';
 import { isExample } from '../store/model';
 import { update, useStore } from '../store';
 import { useEnv, useLayout } from '../ui/env';
-import { Button, Icon, IconButton, T, TextField } from '../ui/kit';
+import { Button, Icon, IconButton, Pair, T, TextField } from '../ui/kit';
 import { Ask, useGuard, useNav } from '../ui/panels';
 import { useTheme } from '../ui/theme';
 import { ITEM_ICON, PLACE_ICON, Row, STATUS_ICON, useStatusLook } from './parts';
@@ -35,7 +35,7 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
   const dims = (p: Place) => {
     if (!Object.keys(p.m).length) return t.fit.missing;
     const all = (PLACE_FIELDS[p.kind] as readonly Field[]).filter((k) => p.m[k] || !(p.kind === 'stairs' && k === 'l'));
-    const text = (ks: Field[]) => `${ks.map((k) => (p.m[k] ? f.num(p.m[k]!.mm) : '?')).join('\u00a0×\u00a0')}\u00a0${f.sym}`;
+    const text = (ks: Field[]) => `${ks.map((k) => (p.m[k] ? f.num(p.m[k]!.mm) : '?')).join('\u00a0× ')}\u00a0${f.sym}`;
     const door = all.filter((k) => k === 'dw' || k === 'dh');
     return door.length ? t.book[p.kind === 'boot' ? 'mouthInside' : 'doorInside'](text(door), text(all.filter((k) => k !== 'dw' && k !== 'dh'))) : text(all);
   };
@@ -108,10 +108,10 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
       {(total > 6 || q !== '') && <TextField label={t.book.search} value={q} onChange={setQ} returnKeyType="search" />}
       {none && <T color={c.soft}>{t.book.noMatch}</T>}
       {wide && (things.length > 0 || lengths.length > 0) && places.length > 0 ? <View style={{ flexDirection: 'row', gap: 24 }}><View style={{ flex: 1 }}>{a}</View><View style={{ flex: 1 }}>{b}</View></View> : <>{a}{b}</>}
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Button style={{ flex: 1 }} kind="quiet" icon="plus" title={t.book.addPlace} onPress={() => nav.open(<PlacePage />)} />
-        <Button style={{ flex: 1 }} kind="quiet" icon="plus" title={t.book.addThing} onPress={() => nav.open(<ThingPage />)} />
-      </View>
+      <Pair>
+        <Button kind="quiet" icon="plus" title={t.book.addPlace} onPress={() => nav.open(<PlacePage />)} />
+        <Button kind="quiet" icon="plus" title={t.book.addThing} onPress={() => nav.open(<ThingPage />)} />
+      </Pair>
     </ScrollView>
   );
 }
@@ -126,7 +126,7 @@ function ThingRow({ item, way, onPress }: { item: Item; way: Place[]; onPress: (
     return () => clearTimeout(id);
   }, [item, way]);
   const look = useStatusLook(status ?? 'unsure');
-  const size = `${f.num(item.w.mm)} × ${f.num(item.d.mm)} × ${f.num(item.h.mm)} ${f.sym}`;
+  const size = `${f.num(item.w.mm)}\u00a0× ${f.num(item.d.mm)}\u00a0× ${f.num(item.h.mm)}\u00a0${f.sym}`;
   const says = status && { fits: t.fit.getsIn, snug: t.fit.getsInSnug, unsure: t.fit.getsInUnsure, no: t.fit.staysOut }[status];
   return (
     <Row icon={ITEM_ICON[item.kind]} title={item.name} sub={size} label={says ? `${item.name}, ${size}, ${says}` : undefined} onPress={onPress}
@@ -175,7 +175,7 @@ function NoteSheet({ note }: { note: Note }) {
   };
   return (
     <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 24, gap: 12 }} keyboardShouldPersistTaps="handled">
-      <T kind="title">{f.measure(note.m)}</T>
+      <T kind="title" accessibilityRole="text">{f.measure(note.m)}</T>
       <T color={c.soft}>{t.measure.between(lo, hi)}</T>
       <T kind="small" color={c.soft}>{t.place.how[note.m.how]}, {new Date(note.createdAt).toLocaleDateString(lang)}</T>
       <TextField label={t.common.name} value={name} onChange={setName} maxLength={60} onSubmitEditing={save} returnKeyType="done" />
