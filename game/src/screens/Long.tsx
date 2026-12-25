@@ -9,6 +9,7 @@ import { getData, update, useStore } from '../store';
 import { Btn, IconBtn, Sheet } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
+import { BAR_H, GoalBar } from '../ui/GoalBar';
 import { Strip } from '../ui/Strip';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
@@ -115,6 +116,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const week = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
   const played = onTime(results);
   const met = goal !== null && g.score >= goal;
+  /** What the bar under the score fills up to. */
+  const target = daily ? (goal ?? 0) : record.best;
   const firstTime = best === 0 && results.length === 0 && g.placed < 2;
   const lesson = useLesson(g);
 
@@ -156,8 +159,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
             </>
           )}
         </View>
-        <View style={{ height: 6 }} />
-        <ShapeStrip g={g} width={layout.info.w} height={Math.max(36, Math.min(92, layout.info.h - 58))} onPress={() => setSheet('used')} />
+        <View style={{ height: 6 + BAR_H + 2 }}>{target > 0 && <GoalBar score={g.score} goal={target} color={t.paper[daily ? 5 : 1]!} width={layout.info.w} />}</View>
+        <ShapeStrip g={g} width={layout.info.w} height={Math.max(36, Math.min(92, layout.info.h - 60 - BAR_H))} onPress={() => setSheet('used')} />
       </View>
       <Table c={c} layout={layout} />
       {sheet === 'used' && (

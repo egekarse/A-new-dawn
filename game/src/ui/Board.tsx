@@ -1,4 +1,4 @@
-import { memo, useEffect, type ReactNode } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -205,7 +205,9 @@ function PairFx({ g, u, pair, delay, label }: { g: Game; u: number; pair: Pair; 
   const cx = (bb.x + bb.w / 2) * u;
   const cy = (bb.y + bb.h / 2) * u;
   // Keep the label on the board even for twins in a corner.
-  const lx = Math.max(60, Math.min(g.w * u - 60, cx));
+  const [half, setHalf] = useState(60);
+  const wide = g.w * u;
+  const lx = Math.max(half, Math.min(wide - half, cx));
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 5 }]} pointerEvents="none">
       {pair.stone !== null && !calm && <StoneDrop v={v} g={g} u={u} cell={pair.stone} />}
@@ -223,8 +225,8 @@ function PairFx({ g, u, pair, delay, label }: { g: Game; u: number; pair: Pair; 
         </View>
       )}
       {label !== '' && (
-        <Animated.View style={[{ position: 'absolute', left: lx - 100, width: 200, top: cy - 20, alignItems: 'center', zIndex: 3 }, text]}>
-          <View style={{ backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}>
+        <Animated.View style={[{ position: 'absolute', left: lx - wide / 2, width: wide, top: cy - 20, alignItems: 'center', zIndex: 3 }, text]}>
+          <View onLayout={(e) => setHalf(Math.min(wide, e.nativeEvent.layout.width) / 2)} style={{ backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}>
             <Txt kind="button" color={t.bg} numberOfLines={1}>
               {label}
             </Txt>
