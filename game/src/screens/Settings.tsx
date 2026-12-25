@@ -108,7 +108,7 @@ export function SettingsScreen({ go }: { go: Go }) {
   return (
     <>
       <Page title={s.settings} go={go} max={480}>
-        <Choice<Settings['theme']> label={s.theme} value={v.theme} options={[['system', s.system], ['light', s.light], ['dim', s.dim], ['dark', s.dark]]} onPick={(x) => setSetting('theme', x)} />
+        <Choice<Settings['theme']> label={s.theme} value={v.theme} options={[['system', s.system], ['light', s.light], ['dark', s.dark]]} onPick={(x) => setSetting('theme', x)} />
         <Choice<Settings['lang']> label={s.language} value={v.lang} options={[['system', s.system], ['en', 'English'], ['tr', 'Türkçe']]} onPick={(x) => setSetting('lang', x)} />
         {flag(s.sound, 'sound')}
         {Platform.OS !== 'web' && flag(s.haptics, 'haptics')}

@@ -112,6 +112,8 @@ export async function load() {
     if (raw) {
       const old = JSON.parse(raw) as Partial<Data>;
       if (old.v === 1) data = { ...FRESH, ...old, settings: { ...FRESH.settings, ...old.settings }, wallet: { ...FRESH.wallet, ...old.wallet } };
+      // There was a theme between light and dark until 25 December 2026.
+      if (!['system', 'light', 'dark'].includes(data.settings.theme)) data = { ...data, settings: { ...data.settings, theme: 'dark' } };
     }
   } catch {
     // Unreadable save: start fresh rather than not start at all.

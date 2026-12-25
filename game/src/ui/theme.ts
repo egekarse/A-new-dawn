@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-export type ThemeName = 'light' | 'dim' | 'dark';
+export type ThemeName = 'light' | 'dark';
 
 export type Theme = {
   name: ThemeName;
@@ -37,20 +37,6 @@ export const THEMES: Record<ThemeName, Theme> = {
     paper: [...PAPER, '#A32652'],
     onPaper: '#FFF8F2',
     accent: '#3552DB',
-  },
-  dim: {
-    name: 'dim',
-    bg: '#3B2A42',
-    surface: '#4A3652',
-    well: '#594361',
-    ink: '#FBEDE5',
-    soft: '#CDB7CA',
-    line: '#5E4867',
-    stone: '#8A7393',
-    stoneEdge: '#5F4A67',
-    paper: ['#F9BA45', '#F56A51', '#F290B7', '#6E87F5', '#36B485', '#B06BD6', '#4CB9E8', '#CF5583'],
-    onPaper: '#FFF8F2',
-    accent: '#6E87F5',
   },
   dark: {
     name: 'dark',
