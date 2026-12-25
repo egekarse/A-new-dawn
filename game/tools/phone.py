@@ -185,15 +185,16 @@ def fold():
         find('board', by=1)
         shot(name)
         screen = nodes()
-        pieces = [n for n in screen if 'piece-' in n[1]]
+        pieces = sorted((n for n in screen if 'piece-' in n[1]), key=lambda n: n[1])
         if name == 'fold-open':
             b = next(n[2:] for n in screen if n[1].endswith('board'))
             p = pieces[0][2:]
             sh(f'input swipe {(p[0] + p[2]) // 2} {(p[1] + p[3]) // 2} {(b[0] + b[2]) // 2} {b[1] + (b[3] - b[1]) * 0.7:.0f} 450')
             time.sleep(1)
             shot('fold-played')
-        elif len(pieces) != 2:
-            raise RuntimeError(f'{len(pieces)} pieces after folding, not 2')
+            tray = [n[:2] for n in sorted((n for n in nodes() if 'piece-' in n[1]), key=lambda n: n[1])]
+        elif [n[:2] for n in pieces] != tray:
+            raise RuntimeError(f'the tray changed while folding: {tray}, {pieces}')
     sh('wm size reset')
     sh('wm density reset')
     time.sleep(3)
