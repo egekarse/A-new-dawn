@@ -35,6 +35,8 @@ describe('comparing with a kept size', () => {
     expect(all).toHaveLength(1 + 5 + 2 + 3 + 3 + 5);
     expect(new Set(all.map((k) => k.key)).size).toBe(all.length);
     expect(readState(JSON.parse(JSON.stringify({ ...s, against: 'n:q' })))!.against).toBe('n:q');
+    const long = readState(JSON.parse(JSON.stringify({ ...s, notes: [{ id: 'q', name: 'Garden', m: tape(144500), createdAt: 1 }] })))!;
+    expect(long.notes[0]!.m.mm).toBe(144500);
     expect(readState(JSON.parse(JSON.stringify({ ...s, against: undefined })))!.against).toBe('');
   });
 });

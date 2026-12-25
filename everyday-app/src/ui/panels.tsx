@@ -50,6 +50,7 @@ export function PanelHost({ children }: { children: ReactNode }) {
 
   const close = useCallback(() => {
     setShield((n) => n + 1);
+    setNote(null);
     opened.current = 0;
     setStack((st) => {
       const top = [...st].reverse().find((e) => !e.closing);

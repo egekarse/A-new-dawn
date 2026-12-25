@@ -70,7 +70,7 @@ async function screens(browser, url, lang, w, h, dpr) {
   for (let i = 0; i < 3; i++) await l.id('hop-field').click();
   await snap(l.p);
   await l.p.getByRole('button', { name: tr ? 'Ayarlar' : 'Settings', exact: true }).last().click(); await l.p.waitForTimeout(300);
-  await l.p.getByRole('button', { name: tr ? 'Elin' : 'Your hand', exact: true }).last().click();
+  await l.p.getByRole('button', { name: tr ? 'Elinin ölçüsü' : 'Your hand', exact: true }).last().click();
   await snap(l.p);
   await l.ctx.close();
   return pics;

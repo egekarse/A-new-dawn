@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import type { Field, Item, Note, Place, Status } from '../engine/types';
 import { PLACE_FIELDS } from '../engine/types';
@@ -39,9 +39,16 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
     const door = all.filter((k) => k === 'dw' || k === 'dh');
     return door.length ? t.book[p.kind === 'boot' ? 'mouthInside' : 'doorInside'](text(door), text(all.filter((k) => k !== 'dw' && k !== 'dh'))) : text(all);
   };
-  const move = (id: string, by: -1 | 1) =>
+  // After a move another row lies under the finger. A second tap in the same spot still means the first one.
+  const lastMove = useRef({ id: '', from: -1, by: 0, at: 0 });
+  const move = (tapped: string, by: -1 | 1) =>
     update((s) => {
       const w = [...s.way];
+      const last = lastMove.current;
+      const from = w.indexOf(tapped);
+      const same = Date.now() - last.at < 1200 && last.by === by && last.from === from && last.id !== tapped;
+      const id = same ? last.id : tapped;
+      lastMove.current = { id, from, by, at: Date.now() };
       const i = w.indexOf(id);
       const j = i + by;
       if (i < 0 || j < 0 || j >= w.length) return {};
@@ -68,8 +75,8 @@ export function BookView({ onCheck }: { onCheck: () => void }) {
     <View style={{ gap: 24 }}>
       {onWay.length > 0 && <Section title={t.book.way} sub={t.book.wayBody}>{onWay.map((p, i) => placeRow(p, i))}</Section>}
       {rest.length > 0 && <Section title={onWay.length ? t.book.places : t.fit.others}>{rest.map((p) => placeRow(p))}</Section>}
-      {places.some((p) => isExample(p.id)) && !q && (
-        <Button kind="quiet" title={t.book.clearExample} onPress={() => update((s) => ({ places: s.places.filter((p) => !isExample(p.id)), way: s.way.filter((i) => !isExample(i)) }))} />
+      {places.some(isExample) && !q && (
+        <Button kind="quiet" title={t.book.clearExample} onPress={() => update((s) => ({ places: s.places.filter((p) => !isExample(p)), way: s.way.filter((i) => !s.places.some((p) => p.id === i && isExample(p))) }))} />
       )}
     </View>
   );

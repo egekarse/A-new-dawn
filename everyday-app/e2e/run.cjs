@@ -186,7 +186,7 @@ test('comparing a new length with one kept at home', {}, async (p) => {
   await id('tab-fit').click(); await id('example').click(); await id('tab-measure').click();
   await btn('Compare with a size you kept').click(); await settle(); await btn('Kitchen gap, Width, 72 cm').click(); await settle();
   await btn('Compare with: Kitchen gap, width, 72 cm').waitFor();
-  await id('hop-field').click(); await btn(/^Kitchen gap, width, 72 cm: Shorter by \d+ cm to \d+ cm$/).waitFor();
+  await id('hop-field').click(); await btn(/^Kitchen gap, width, 72 cm: Shorter by \d+ to \d+ cm$/).waitFor();
   for (let i = 0; i < 5; i++) await id('hop-field').click();
   await btn(/: Longer by/).waitFor(); eq((await saved()).against, 'p:ex-niche:w', 'remembered');
   await btn(/^Kitchen gap, width/).click(); await settle(); await btn('Stop comparing').click(); await settle();
@@ -205,6 +205,18 @@ test('nothing is lost or invented: fractions, kept things that change, and a dou
   await id('tab-book').click(); await btn(/^Couch/).click(); await btn('Edit').click(); await settle(); await p.getByRole('dialog').getByLabel('Width, in', { exact: true }).fill('70'); await btn('Save').click(); await settle();
   await id('tab-fit').click(); eq(await id('dim-w').inputValue(), '70', 'the fit screen follows');
   await p.getByRole('radio', { name: 'Sofa' }).focus(); await p.keyboard.press('ArrowRight'); eq(await p.getByRole('radio', { name: 'Fridge' }).getAttribute('aria-checked'), 'true', 'arrows choose');
+});
+
+test('a changed example place stays, moving twice, and Enter twice', {}, async (p) => {
+  const { id, btn, start, settle, saved } = tools(p);
+  await start(); await id('tab-fit').click(); await id('example').click(); await id('tab-book').click();
+  const b = await btn('Move down: Lift').boundingBox(); for (let i = 0; i < 2; i++) { await p.mouse.click(b.x + 18, b.y + 18); await p.waitForTimeout(150); }
+  eq((await saved()).way.join(), 'ex-door,ex-corner,ex-lift', 'two taps in one spot move one place twice');
+  await btn(/^Front door/).click(); await settle(); await p.getByLabel('Opening width, cm').fill('91'); await id('place-save').click(); await settle();
+  await btn('Remove the example home').click(); const s = await saved(); eq(s.places.length, 1, 'the changed door is kept'); eq(s.way.join(), 'ex-door', 'and stays on the way in');
+  await id('tab-measure').click(); await id('hop-field').click(); await id('measure-save').click(); await settle(); await btn(/^Just save/).click(); await p.keyboard.type('Rug');
+  await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await settle(); eq((await saved()).notes.length, 1, 'saved once');
+  await id('tab-fit').click(); await btn('Details').click(); await p.getByLabel('Comes off: Height, cm').fill('1o'); await btn('Save this thing').click(); await p.getByText('One of the lengths cannot be read').waitFor();
 });
 
 test('height in metres, and focus that goes in and comes back', {}, async (p) => {
@@ -278,7 +290,7 @@ for (const [w, h] of SIZES)
       await check('hello'); await id('start-go').click(); await check('height');
       await id('height').fill('175'); await id('height-next').click(); await check('guess'); await id('start-skip').click(); await check('measure');
       for (let i = 0; i < 4; i++) await id('hop-field').click(); await id('part-0.5').click(); await check('count');
-      await btn(tr ? 'Metreyle bak' : 'Use a tape').click(); await check('tape'); await p.keyboard.press('Escape'); await settle();
+      await btn(tr ? 'Metreyle doğrula' : 'Use a tape').click(); await check('tape'); await p.keyboard.press('Escape'); await settle();
       await id('measure-save').click(); await check('save'); await p.keyboard.press('Escape'); await settle();
       await p.getByRole('radio', { name: tr ? 'Ekran' : 'Screen' }).click(); await check('ruler');
       await id('tab-fit').click(); await check('fit empty'); await id('example').click(); await check('fit');
@@ -291,7 +303,7 @@ for (const [w, h] of SIZES)
       await btn(new RegExp(tr ? '^Dış kapı' : '^Front door')).click(); await check('place'); await p.keyboard.press('Escape'); await settle();
       await btn(tr ? 'Eşya ekle' : 'Add thing').click(); await check('thing'); await p.keyboard.press('Escape'); await settle();
       await btn(tr ? 'Ayarlar' : 'Settings').click(); await check('settings');
-      await btn(tr ? 'Elin' : 'Your hand').click(); await check('hand'); await id('set-span').click(); await check('set span');
+      await btn(tr ? 'Elinin ölçüsü' : 'Your hand').click(); await check('hand'); await id('set-span').click(); await check('set span');
       await btn(new RegExp(tr ? '^Kâğıt ve' : '^Paper and')).click(); await check('paper');
     });
 

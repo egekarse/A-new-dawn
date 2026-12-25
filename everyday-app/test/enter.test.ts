@@ -16,6 +16,10 @@ describe('standing something up inside a lift', () => {
     expect(low.parts[1]!.stand).toBeCloseTo(Math.hypot(2200, 850), 0);
     expect(checkStep(thing(2200, 950, 850), lift(2400)).status).toBe('fits');
   });
+  it('says nothing about standing up when it can go in as it is', () => {
+    const p: Place = { id: 'l', name: '', kind: 'lift', createdAt: 0, m: { dw: tape(900), dh: tape(2000), w: tape(1100), d: tape(1100), h: tape(2300) } };
+    expect(checkStep(thing(1060, 600, 1950), p).parts[1]!.stand).toBeUndefined();
+  });
   it('is no issue for something that goes in the way it stays', () => {
     const r = checkStep({ ...thing(600, 650, 2050), turn: 'any' }, lift(2070));
     expect(r.parts[1]!.stand).toBeUndefined();
@@ -52,6 +56,12 @@ it('carries a sofa up the stairs long side first', () => {
 });
 
 describe('writing lengths', () => {
+  it('gives a fraction back the way it was typed', () => {
+    const f = makeFormat('in', true);
+    for (const s of ['32 1/4', '80 3/8', '1/16', '32,5', '7']) expect(f.num(f.parse(s)!)).toBe(s);
+    expect(f.num(860)).toBe('33,9');
+  });
+  it.each([['32 inç', true, 812.8], ['32 İNÇ', true, 812.8], ['2,5 fit', true, 762], ['1,200', false, 30480]] as const)('reads %s', (s, comma, mm) => expect(parseLength(s, 'in', comma)).toBeCloseTo(mm, 3));
   it.each([['32 inches', 'in', 812.8], ['5 feet', 'in', 1524], ['3’ 2”', 'in', 965.2], ["3'2 1/2\"", 'in', 977.9], ["5'11", 'cm', 1803.4]] as const)('reads %s', (s, u, mm) => expect(parseLength(s, u)).toBeCloseTo(mm, 3));
   it('uses the big unit for long ones', () => {
     expect(makeFormat('cm', true).len(144520, 0)).toBe('144,5 m');

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import type { Field, Item, Measure, Place, PlaceKind } from '../engine/types';
 import { PLACE_FIELDS } from '../engine/types';
@@ -28,6 +28,7 @@ export function SavePage({ measure, onSaved, assign }: { measure: Measure; onSav
   useGuard(path.length > 1, () => setPath(path.slice(0, -1)));
   const [name, setName] = useState('');
 
+  const saved = useRef(false);
   const done = (then?: () => void) => {
     onSaved();
     buzz('done');
@@ -39,7 +40,7 @@ export function SavePage({ measure, onSaved, assign }: { measure: Measure; onSav
     if (step.at !== 'side') return;
     if (step.place) {
       const id = step.place.id;
-      update((s) => ({ places: s.places.map((p) => (p.id === id ? { ...p, m: { ...p.m, [field]: measure } } : p)) }));
+      update((s) => ({ places: s.places.map((p) => (p.id === id ? { ...p, own: true, m: { ...p.m, [field]: measure } } : p)) }));
       done();
     } else if (step.kind) {
       const kind = step.kind;
@@ -59,6 +60,8 @@ export function SavePage({ measure, onSaved, assign }: { measure: Measure; onSav
     }
   };
   const keepNote = () => {
+    if (saved.current) return; // Enter pressed twice
+    saved.current = true;
     update((s) => ({ notes: [{ id: newId(), name: name.trim() || t.save.unnamed(new Date().toLocaleDateString(lang, { day: 'numeric', month: 'short' })), m: measure, createdAt: Date.now() }, ...s.notes] }));
     done();
   };

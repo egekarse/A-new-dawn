@@ -31,7 +31,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   const nav = useNav();
   const { wide, short, width, height } = useLayout();
   // Side by side only when that leaves both halves a good shape; an unfolded phone is better stacked.
-  const beside = wide && (height < 620 || width >= 1000);
+  const beside = wide && (height < 720 || width >= 1000);
   const hand = useStore((s) => s.hand);
   const paper = useStore((s) => s.settings.paper);
   const [mode, setMode] = useState<Mode>('span');
@@ -107,7 +107,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
       <View style={{ flex: 1, gap: 12 }}>
         {modes}
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-          <Ruler mm={rulerMm} onChange={setRulerMm} height={wide ? 460 : short ? 340 : 440}>
+          <Ruler mm={rulerMm} onChange={setRulerMm} height={Math.max(260, Math.min(460, height - 420))}>
             <View style={{ gap: 14 }}>
           {!onUse && <AgainstRow shown={shown} />}
           <Button title={onUse ? t.measure.use : t.common.save} icon="check" onPress={finish} />
@@ -133,7 +133,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
               <T kind="huge" color={c.onTape} numberOfLines={1} adjustsFontSizeToFit testID="reading" style={{ fontSize: big, lineHeight: Math.ceil(big * 1.2) }}>{f.measure(shown)}</T>
               <T kind="strong" color={c.onTape} accessibilityLiveRegion="polite">{t.measure.between(ends[0], ends[1])}</T>
               <T kind="small" color={c.onTapeSoft}>
-                {counts.length > 1 ? t.measure.goes(counts.length) : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
+                {taped ? t.measure.byTape : counts.length > 1 ? t.measure.goes(counts.length) : t.units.count[mode](countText(counts[0]!, f.comma), counts[0]! <= 1)}
               </T>
             </>
           ) : (

@@ -39,6 +39,7 @@ export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { ki
       id: place?.id ?? newId(), name: name.trim() || t.place.names[kind], kind, createdAt: place?.createdAt ?? Date.now(),
       m: Object.fromEntries(fields.flatMap((k) => (m[k] ? [[k, m[k]]] : []))),
     };
+    if (place) p.own = true;
     if (kind === 'spot' && air) p.air = air;
     if (kind === 'spot' && free) p.free = true;
     update((s) => ({

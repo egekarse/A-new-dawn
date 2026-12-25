@@ -52,7 +52,7 @@ export function StepPage({ placeId }: { placeId: string }) {
     const label = blur.on === 'place' ? fields[blur.field]! : blur.field === 'diag' ? t.fit.diag : t.fit.size[blur.field as 'w'];
     nav.open(<MeasurePage target={t.measure.forTarget(label, blur.on === 'place' ? place.name : t.fit.kinds[item.kind])} onUse={(m: Measure) =>
       update((s) => blur.on === 'place'
-        ? { places: s.places.map((p): Place => (p.id === place.id ? { ...p, m: { ...p.m, [blur.field as Field]: m } } : p)) }
+        ? { places: s.places.map((p): Place => (p.id === place.id ? { ...p, own: true, m: { ...p.m, [blur.field as Field]: m } } : p)) }
         : { draft: { ...s.draft, [blur.field]: m } })} />);
   };
 
@@ -83,7 +83,7 @@ export function StepPage({ placeId }: { placeId: string }) {
         </View>
       )}
       {fix && <T>{t.detail.fix[fix.side](f.len(fix.max))}</T>}
-      {part.stand && part.margin < 50 && <T>{t.detail.standUp(f.len(part.stand))}</T>}
+      {part.stand && part.margin < 50 && <T>{(UPRIGHT.includes(part.pose.move) ? t.detail.standUp : t.detail.turnOver)(f.len(part.stand))}</T>}
       {place.kind === 'spot' && !place.free && item.turn === 'any' && item.h.mm > Math.max(item.w.mm, item.d.mm) && tall >= 2300 && <T>{t.detail.raiseRoom(f.len(tall))}</T>}
       {item.kind === 'mattress' && r.status !== 'fits' && <T>{t.detail.stiff}</T>}
       {light && <T>{checkStep(light, place).margin >= 0 ? t.detail.strippedOk : t.detail.strippedNo}</T>}
@@ -112,8 +112,10 @@ function Banner({ part, text, tight }: { part: PartResult; text: string; tight: 
   );
 }
 
-function moveText({ t, f }: ReturnType<typeof useEnv>, { pose, part }: PartResult): string {
+const UPRIGHT = ['asis', 'quarter', 'end'];
+function moveText({ t, f }: ReturnType<typeof useEnv>, { pose, part, stand }: PartResult): string {
   const m = t.detail.moves;
+  if (stand && UPRIGHT.includes(pose.move)) return m.standIn;
   const a = f.angle(pose.angle);
   switch (pose.move) {
     case 'tilt': return m.tilt(a);

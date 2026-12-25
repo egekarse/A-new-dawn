@@ -45,7 +45,7 @@ export function AgainstRow({ shown }: { shown: Measure | null }) {
   const g = compare(shown, kept.m);
   const d = decimalsFor(g.err, f.unit);
   const [lo, hi] = [f.len(g.lo, d), f.len(g.hi, d)];
-  const says = g.way === 'same' ? (g.leans ? t.against.maybe[g.leans] : t.against.same) : t.against[g.way](lo === hi ? lo : t.against.range(lo, hi));
+  const says = g.way === 'same' ? (g.leans ? t.against.maybe[g.leans] : t.against.same) : t.against[g.way](lo === hi ? lo : t.against.range(lo.split(' ')[1] === hi.split(' ')[1] && lo.split(' ').length === 2 ? lo.split(' ')[0]! : lo, hi));
   return (
     <View accessibilityLiveRegion="polite">
       <Row icon={w.icon} title={says} sub={`${title}: ${f.measure(kept.m)}`} subColor={c.soft} onPress={open} label={`${title}, ${f.measure(kept.m)}: ${says}`} />

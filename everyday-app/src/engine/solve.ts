@@ -254,6 +254,8 @@ export function enterFit(d: V3, w: number, h: number, c: V3, turn: Turn, diag?: 
         stand = need;
       }
     }
+    // Not worth mentioning when it can simply go in the way it will stand.
+    if (pass[up] >= Math.min(q.margin, COMFORT)) stand = undefined;
     const margin = Math.min(q.margin, way);
     if (!best || margin > best.margin + 1) best = { margin, pose: pose(squareMove(q.perm, d, false), permMatrix(q.perm), 0, d), ...(stand && { stand }) };
   }

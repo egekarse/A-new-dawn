@@ -55,6 +55,8 @@ export type Place = {
   air?: number;
   /** Things may lie on any side here (a shelf, a cupboard). */
   free?: boolean;
+  /** An example place that somebody has changed: theirs now, and kept when the example goes. */
+  own?: boolean;
   createdAt: number;
 };
 

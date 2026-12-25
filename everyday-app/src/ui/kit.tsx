@@ -152,7 +152,7 @@ export function Button({ title, onPress, icon, kind = 'main', disabled, style, l
   }[kind];
   return (
     <View style={style}>
-      <Tap onPress={onPress} disabled={disabled} label={label ?? title} testID={testID} style={[s.button, { backgroundColor: look.bg }]}>
+      <Tap onPress={onPress} disabled={disabled} label={label ?? title} testID={testID} style={[s.button, { backgroundColor: look.bg, flexGrow: 1 }]}>
         {icon && <Icon name={icon} size={20} color={look.fg} />}
         <T kind="strong" color={look.fg} center style={{ flexShrink: 1 }}>{title}</T>
       </Tap>
@@ -242,8 +242,8 @@ export function TextField({ label, value, onChange, hint, ...rest }: Omit<TextIn
 export const Unreadable = createContext<Set<string>>(new Set());
 
 /** A length you type. Keeps what was typed, reports mm, and marks what it cannot read. */
-export function LengthField({ label, mm, onChange, big, onSubmit, testID, autoFocus, group }: {
-  label: string; mm: number | null; onChange: (mm: number | null) => void; big?: boolean; onSubmit?: () => void; testID?: string; autoFocus?: boolean; /** Read out before the label, where the label alone is not enough. */ group?: string;
+export function LengthField({ label, mm, onChange, big, onSubmit, testID, autoFocus, group, right }: {
+  label: string; mm: number | null; onChange: (mm: number | null) => void; big?: boolean; onSubmit?: () => void; testID?: string; autoFocus?: boolean; /** Read out before the label, where the label alone is not enough. */ group?: string; /** Beside the box, and level with it. */ right?: ReactNode;
 }) {
   const c = useTheme();
   const { t, f } = useEnv();
@@ -276,7 +276,8 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID, autoFo
   return (
     <View style={{ gap: 6, flex: big ? 1 : undefined }}>
       <T kind="small" color={c.soft} numberOfLines={big ? 1 : undefined} adjustsFontSizeToFit={big} minimumFontScale={0.7}>{label}</T>
-      <View onLayout={(e) => big && setTight(e.nativeEvent.layout.width < 100)} style={[s.lenBox, big && { minHeight: 56 }, { backgroundColor: c.sunk, borderColor: bad ? c.bad : focus ? c.link : 'transparent' }]}>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+      <View onLayout={(e) => big && setTight(e.nativeEvent.layout.width < 100)} style={[s.lenBox, { flex: 1 }, big && { minHeight: 56 }, { backgroundColor: c.sunk, borderColor: bad ? c.bad : focus ? c.link : 'transparent' }]}>
         <TextInput
           testID={testID}
           accessibilityLabel={`${group ? `${group}: ` : ''}${label}, ${f.sym}`}
@@ -302,6 +303,8 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID, autoFo
           style={[big ? TEXT.head : TEXT.num, { color: c.ink, flex: 1, minWidth: 0, paddingVertical: 0, paddingHorizontal: 0, lineHeight: undefined, alignSelf: 'stretch', minHeight: 44 }, web({ outlineStyle: 'none', width: '100%' })]}
         />
         {!tight && <T kind="small" color={c.soft}>{f.sym}</T>}
+      </View>
+      {right}
       </View>
       {bad && say && !big && <T kind="small" color={c.bad} accessibilityLiveRegion="polite">{t.common.cantRead[f.unit]}</T>}
     </View>

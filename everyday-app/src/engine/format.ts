@@ -2,6 +2,10 @@ import type { Measure } from './types';
 
 export type LengthUnit = 'cm' | 'in';
 
+/** The shortest and longest length anything here accepts, typed, counted or read back: up to a kilometre. */
+export const LEAST_MM = 0.1;
+export const MOST_MM = 1e6;
+
 const IN = 25.4;
 const perUnit = (u: LengthUnit) => (u === 'cm' ? 10 : IN);
 
@@ -16,6 +20,14 @@ export function number(mm: number, u: LengthUnit, comma: boolean, decimals = 1):
   const v = Math.round((mm / perUnit(u)) * f) / f;
   const s = Number.isInteger(v) ? String(v) : v.toFixed(decimals);
   return comma ? s.replace('.', ',') : s;
+}
+
+/** 32.25 as "32 1/4": what a tape in inches says, when the length is exactly that. */
+function sixteenths(v: number): string | null {
+  const n = Math.round(v * 16);
+  if (Math.abs(v * 16 - n) > 0.01 || n % 8 === 0) return null; // halves read well as they are
+  const [top, bottom] = n % 4 === 0 ? [(n / 4) % 4, 4] : n % 2 === 0 ? [(n / 2) % 8, 8] : [n % 16, 16];
+  return `${n >= 16 ? `${Math.floor(n / 16)} ` : ''}${top}/${bottom}`;
 }
 
 export type Format = ReturnType<typeof makeFormat>;
@@ -38,7 +50,7 @@ export function makeFormat(u: LengthUnit, comma: boolean) {
     /** A plain length: "92 cm". */
     len,
     /** Without the unit, for fields. */
-    num: (mm: number, decimals = 1) => number(mm, u, comma, decimals),
+    num: (mm: number) => (u === 'in' ? sixteenths(mm / IN) : null) ?? number(mm, u, comma),
     /** A measurement, with only the decimals its range supports. */
     measure: (m: Measure) => len(m.mm, decimalsFor(m.err, u)),
     /** The two ends of a measurement's range. */
@@ -57,9 +69,10 @@ export function makeFormat(u: LengthUnit, comma: boolean) {
 }
 
 export function parseLength(text: string, u: LengthUnit, comma = false): number | null {
-  let s = text.trim().toLowerCase().replace(/[’‘′]/g, "'").replace(/[”“″]|''/g, '"').replace(/\b(inches|inch)\b/, 'in').replace(/\b(feet|foot)\b/, 'ft');
+  let s = text.trim().toLowerCase().replace(/[’‘′]/g, "'").replace(/[”“″]|''/g, '"').replace(/i\u0307/g, 'i').replace(/inches|inch|inç/, 'in').replace(/feet|foot|fit|ayak/, 'ft');
   // Where the comma marks decimals, 1.234 is one thousand two hundred and thirty-four.
   if (comma && /^\d{1,3}(\.\d{3})+(,|\D|$)/.test(s)) s = s.replace(/\./g, '');
+  if (!comma && /^\d{1,3}(,\d{3})+(\.|\D|$)/.test(s)) s = s.replace(/,/g, '');
   s = s.replace(',', '.');
   if (!s) return null;
   // Fractions, the way tapes in inches are read: 32 1/2, 32½, 5' 3 1/4".
@@ -75,7 +88,7 @@ export function parseLength(text: string, u: LengthUnit, comma = false): number 
   return sane(v * k);
 }
 
-const sane = (mm: number) => (Number.isFinite(mm) && mm > 0 && mm < 100000 ? mm : null);
+const sane = (mm: number) => (Number.isFinite(mm) && mm >= LEAST_MM && mm <= MOST_MM ? mm : null);
 
 /** 4.5 as "4½", so counts read the way people say them. */
 export function countText(n: number, comma: boolean): string {

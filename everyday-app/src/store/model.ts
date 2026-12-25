@@ -1,6 +1,6 @@
 import type { Hand } from '../engine/hand';
 import { listed, tape } from '../engine/hand';
-import type { LengthUnit } from '../engine/format';
+import { LEAST_MM, MOST_MM, type LengthUnit } from '../engine/format';
 import type { Field, Item, ItemKind, Measure, Note, Place } from '../engine/types';
 import { PLACE_FIELDS } from '../engine/types';
 
@@ -94,7 +94,7 @@ export function exampleHome(names: { door: string; lift: string; corner: string;
   ];
 }
 export const EXAMPLE_WAY = ['ex-lift', 'ex-door', 'ex-corner'];
-export const isExample = (id: string) => id.startsWith('ex-');
+export const isExample = (p: Place) => p.id.startsWith('ex-') && !p.own;
 
 // ---- Reading saved data. Anything that does not look right is dropped, never trusted. ----
 
@@ -110,9 +110,9 @@ const HOWS = ['tape', 'listed', 'span', 'thumb', 'pace', 'paper', 'card', 'ruler
 
 function readMeasure(x: unknown): Measure | null {
   const o = obj(x);
-  const mm = o && num(o.mm, 0.1, 100000);
+  const mm = o && num(o.mm, LEAST_MM, MOST_MM);
   if (!o || !mm) return null;
-  const m: Measure = { mm, err: num(o.err, 0, 100000) ?? 5, how: oneOf(o.how, HOWS, 'tape') };
+  const m: Measure = { mm, err: num(o.err, 0, MOST_MM) ?? 5, how: oneOf(o.how, HOWS, 'tape') };
   const count = num(o.count, 0, 10000);
   if (count) m.count = count;
   return m;
@@ -129,9 +129,10 @@ function readPlace(x: unknown): Place | null {
     if (v) m[f] = v;
   }
   const p: Place = { id: str(o.id), name: str(o.name), kind, m, createdAt: num(o.createdAt, 0, 1e15) ?? 0 };
-  const air = num(o.air, 0, 1000);
+  const air = num(o.air, 0, MOST_MM);
   if (air) p.air = air;
   if (o.free === true) p.free = true;
+  if (o.own === true) p.own = true;
   return p;
 }
 

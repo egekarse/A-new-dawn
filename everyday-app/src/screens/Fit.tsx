@@ -7,7 +7,7 @@ import { EXAMPLE_WAY, exampleHome, isExample, newId, TYPICAL, typicalItem } from
 import { getState, update, useStore } from '../store';
 import { BoxArt } from '../draw/MoveArt';
 import { buzz, useEnv, useLayout, type Env } from '../ui/env';
-import { Appear, Button, Icon, LengthField, T, Tap, TextField } from '../ui/kit';
+import { Appear, Button, Icon, LengthField, T, Tap, TextField, Unreadable } from '../ui/kit';
 import { Page, useNav } from '../ui/panels';
 import { RADIUS, useTheme } from '../ui/theme';
 import { shareText } from '../ui/share';
@@ -25,8 +25,8 @@ export function spareText({ t, f }: Pick<Env, 't' | 'f'>, r: Pick<StepResult, 's
 export function addExample(t: Env['t']) {
   const n = t.place.names;
   update((s) => ({
-    places: [...s.places.filter((p) => !isExample(p.id)), ...exampleHome({ door: n.opening, lift: n.lift, corner: n.corner, niche: n.spot, boot: n.boot })],
-    way: [...s.way.filter((i) => !isExample(i)), ...EXAMPLE_WAY],
+    places: [...s.places.filter((p) => !isExample(p)), ...exampleHome({ door: n.opening, lift: n.lift, corner: n.corner, niche: n.spot, boot: n.boot }).filter((e) => !s.places.some((p) => p.id === e.id && !isExample(p)))],
+    way: [...new Set([...s.way, ...EXAMPLE_WAY])],
   }));
 }
 
@@ -42,6 +42,7 @@ export function FitView() {
   const [typed, setTyped] = useState<Record<'w' | 'd' | 'h', boolean>>({ w: true, d: true, h: true });
   const [more, setMore] = useState(false);
   const mine = useRef(draft);
+  const bad = useRef(new Set<string>());
   const put = (d: Item) => {
     mine.current = d;
     update(() => ({ draft: d }));
@@ -87,6 +88,7 @@ export function FitView() {
     </View>
   );
   const input = (
+    <Unreadable.Provider value={bad.current}>
     <View style={{ gap: 16 }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} accessibilityRole="radiogroup" accessibilityLabel={t.fit.name}>
         {(Object.keys(TYPICAL) as ItemKind[]).map((k) => {
@@ -118,9 +120,10 @@ export function FitView() {
       )}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Button style={{ flex: 1 }} kind="quiet" title={more ? t.fit.less : t.fit.more} onPress={() => setMore(!more)} />
-        <Button style={{ flex: 1 }} kind="quiet" icon="bookmark" title={t.common.save} label={t.fit.keep} disabled={!ready} onPress={() => nav.open(<KeepPage draft={draft} opened={opened} />, { small: true })} />
+        <Button style={{ flex: 1 }} kind="quiet" icon="bookmark" title={t.common.save} label={t.fit.keep} disabled={!ready} onPress={() => (bad.current.size ? nav.toast(t.common.fixFirst) : nav.open(<KeepPage draft={draft} opened={opened} />, { small: true }))} />
       </View>
     </View>
+    </Unreadable.Provider>
   );
 
   const line = (p: Place) => {
@@ -210,6 +213,7 @@ function KeepPage({ draft, opened }: { draft: Item; opened?: Item }) {
   const { t } = useEnv();
   const { close, toast } = useNav();
   const [name, setName] = useState('');
+  const saved = useRef(false);
   const renew = () => {
     update((s) => ({ items: s.items.map((i) => (i.id === opened!.id ? { ...draft, name: opened!.name, createdAt: opened!.createdAt } : i)) }));
     buzz('done');
@@ -217,6 +221,8 @@ function KeepPage({ draft, opened }: { draft: Item; opened?: Item }) {
     toast(t.fit.kept);
   };
   const save = () => {
+    if (saved.current) return; // Enter pressed twice
+    saved.current = true;
     const kept = { ...draft, id: newId(), name: name.trim() || t.fit.kinds[draft.kind], createdAt: Date.now() };
     update((s) => ({ items: [kept, ...s.items], draft: { ...kept } }));
     buzz('done');

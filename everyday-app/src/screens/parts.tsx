@@ -66,17 +66,13 @@ export function MeasureField({ label, value, onChange, preset = 'tape', target }
   const name = t.place.how[byHand ? value.how : now];
   return (
     <View style={{ gap: 8 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-        <View style={{ flex: 1 }}>
-          <LengthField label={label} mm={value?.mm ?? null} onChange={(mm) => onChange(mm ? typed[how](mm) : undefined)} />
-        </View>
+      <LengthField label={label} mm={value?.mm ?? null} onChange={(mm) => onChange(mm ? typed[how](mm) : undefined)} right={
         <Tap
           onPress={() => nav.open(<MeasurePage target={t.measure.forTarget(label, target)} onUse={onChange} />)}
           label={`${t.place.byHand}: ${label}`}
           style={[st.handBtn, { backgroundColor: c.wash }]}>
           <Icon name="hand" color={c.link} />
-        </Tap>
-      </View>
+        </Tap>} />
       {value && (
         <View style={{ flexDirection: 'row' }}>
           <Tap onPress={cycle} label={`${t.place.howLabel} ${name}, ${f.plus(value)}`} hitSlop={8} style={[st.how, { backgroundColor: c.sunk }]}>
