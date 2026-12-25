@@ -166,10 +166,10 @@ def slow_drag():
     time.sleep(0.6)
 
 
-top = sh('dumpsys activity top')
-print('\n'.join('VIEW ' + l for l in top.splitlines() if re.search(r'\{[0-9a-f]+ ', l))[:9000])
+top = sh(f'dumpsys activity {PKG}')
+print('\n'.join('VIEW ' + l for l in top.splitlines() if re.search(r'\{[0-9a-f]+ ', l))[:20000])
 check('drag step by step', slow_drag)
-print('\n'.join('LOG ' + l[:300] for l in adb('logcat', '-d').splitlines() if re.search(r'ReactNative|esture|eanimated|orklets|unknown:', l))[:9000])
+print('\n'.join('LOG ' + l[:300] for l in adb('logcat', '-d').splitlines() if re.search(r'ReactNative|RNGH|gesturehandler|eanimated|orklets|unknown:|AndroidRuntime|tipatip', l))[:9000])
 sh(f'dumpsys gfxinfo {PKG} reset')
 for i in range(1, 12):
     check(f'solve level {i + 1}', lambda i=i: (solve(i, DEN), time.sleep(0.8), i in (1, 6) and shot(f'won-{i + 1}'), tap(find(r'^Next level$')), time.sleep(0.6)))
