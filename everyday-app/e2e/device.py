@@ -109,6 +109,8 @@ def alive():
     print('\n'.join(lines[:60]))
     if not adb('shell', 'pidof', APP, check=False).strip():
         sys.exit('the app is not running')
+    if f'ANR in {APP}' in adb('logcat', '-d', '-s', 'ActivityManager:E'):
+        sys.exit('the app stopped responding')
     if lines:
         sys.exit('the app logged an error')
 
@@ -118,6 +120,10 @@ def launch():
     time.sleep(4)
 
 
+# The emulator's own launcher often hangs just after a cold start and its warning covers everything.
+# Give it time, and keep such warnings off the screen. alive() reads the log for one about Karış.
+adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+time.sleep(25)
 adb('install', '-r', sys.argv[1])
 adb('logcat', '-c')
 launch()
