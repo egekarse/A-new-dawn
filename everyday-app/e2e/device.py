@@ -45,10 +45,12 @@ problems = []
 def tidy(name):
     """No two pieces of text on top of each other, and none off the sides of the screen."""
     shot(name)
-    got = [t for n in nodes()[:1] for t in texts(n, [])]
+    # Compressed leaves out what a screen reader is told to skip, such as the screen under an open page.
+    seen = nodes('--compressed')
+    got = [t for n in seen[:1] for t in texts(n, [])]
     if not got:
         problems.append(f'{name}: no text on the screen')
-    wide = max((b[2] for n in nodes() for b in [box(n)]), default=0)
+    wide = max((b[2] for n in seen for b in [box(n)]), default=0)
     for i, (a, p) in enumerate(got):
         if p[0] < 0 or p[2] > wide:
             problems.append(f'{name}: "{a}" runs off the screen {p}')
@@ -58,9 +60,10 @@ def tidy(name):
                 problems.append(f'{name}: "{a}" {p} overlaps "{b}" {q}')
 
 
-def nodes():
+def nodes(*how):
     for _ in range(6):
-        adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml', check=False)
+        adb('shell', 'rm', '-f', '/sdcard/ui.xml')
+        adb('shell', 'uiautomator', 'dump', *how, '/sdcard/ui.xml', check=False)
         xml = adb('exec-out', 'cat', '/sdcard/ui.xml', check=False)
         try:
             return list(ET.fromstring(xml[xml.index('<hierarchy'):].strip()).iter('node'))
@@ -180,6 +183,8 @@ adb('shell', 'input', 'keyevent', 'BACK')
 time.sleep(1)
 find('hop-field')
 print('ok    back closes one thing at a time')
+adb('shell', 'input', 'swipe', '950', '330', '100', '330', '300')
+time.sleep(1)
 tap('Screen')
 time.sleep(1)
 tidy('08-ruler')
