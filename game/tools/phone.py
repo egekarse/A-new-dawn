@@ -127,8 +127,34 @@ DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 time.sleep(2)
 check('home', lambda: (find(r'^(Play|Levels)\.'), shot('home')))
 check('open level 1', lambda: (tap(find(r'^(Play|Levels)\.')), time.sleep(1), shot('level-1')))
+
+
+def slow_drag():
+    """Moves the first piece by hand, step by step, with a picture on the way."""
+    screen = nodes()
+    print([n for n in screen if n[1]])
+    p = next(n[2:] for n in screen if n[1].endswith('piece-0'))
+    b = next(n[2:] for n in screen if n[1].endswith('board'))
+    x, y = (p[0] + p[2]) // 2, (p[1] + p[3]) // 2
+    u = (b[2] - b[0]) / 5
+    tx, ty = b[0] + 4.5 * u, b[1] + 4 * u + 46 * DEN
+    print('from', x, y, 'to', tx, ty, 'density', DEN)
+    sh(f'input motionevent DOWN {x} {y}')
+    for i in range(1, 11):
+        sh(f'input motionevent MOVE {x + (tx - x) * i / 10:.0f} {y + (ty - y) * i / 10:.0f}')
+    time.sleep(0.4)
+    shot('drag-held')
+    sh(f'input motionevent UP {tx:.0f} {ty:.0f}')
+    shot('drag-up')
+    time.sleep(1.5)
+    shot('drag-done')
+    tap(find(r'^Next level$'))
+    time.sleep(0.6)
+
+
+check('drag step by step', slow_drag)
 sh(f'dumpsys gfxinfo {PKG} reset')
-for i in range(12):
+for i in range(1, 12):
     check(f'solve level {i + 1}', lambda i=i: (solve(i, DEN), time.sleep(0.8), i in (1, 6) and shot(f'won-{i + 1}'), tap(find(r'^Next level$')), time.sleep(0.6)))
 g = sh(f'dumpsys gfxinfo {PKG}')
 print('\n'.join(re.findall(r'(?:Total frames|Janky frames|\d+th percentile|\d+th gpu percentile).*', g)[:14]))
