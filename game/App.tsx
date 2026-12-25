@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AlbumScreen } from './src/screens/Album';
+import { DaysScreen } from './src/screens/Days';
 import { HomeScreen } from './src/screens/Home';
 import { LevelScreen } from './src/screens/Level';
 import { LevelsScreen } from './src/screens/Levels';
@@ -44,7 +45,8 @@ function Screen({ route, go, calm }: { route: Route; go: (r: Route) => void; cal
       {route.name === 'home' && <HomeScreen go={go} />}
       {route.name === 'levels' && <LevelsScreen go={go} />}
       {route.name === 'level' && <LevelScreen index={route.index} go={go} />}
-      {(route.name === 'endless' || route.name === 'daily') && <LongScreen mode={route.name} go={go} />}
+      {(route.name === 'endless' || route.name === 'daily') && <LongScreen mode={route.name} past={route.name === 'daily' ? route.day : undefined} go={go} />}
+      {route.name === 'days' && <DaysScreen start={route.day} go={go} />}
       {route.name === 'album' && <AlbumScreen go={go} />}
       {route.name === 'settings' && <SettingsScreen go={go} />}
     </Animated.View>
@@ -107,7 +109,7 @@ export default function App() {
                 return false;
               }}
             >
-              {ready && <Screen key={`${scale} ${route.name} ${route.name === 'level' ? route.index : ''}`} route={route} go={go} calm={calm} />}
+              {ready && <Screen key={`${scale} ${route.name} ${route.name === 'level' ? route.index : route.name === 'daily' ? route.day : ''}`} route={route} go={go} calm={calm} />}
             </View>
           </CalmContext.Provider>
         </ThemeContext.Provider>

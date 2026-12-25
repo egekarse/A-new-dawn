@@ -6,13 +6,13 @@ import { levelGame } from '../engine/game';
 import { hintFor, type Step } from '../engine/hint';
 import { fill, useStrings } from '../i18n';
 import { getData, update, useStore } from '../store';
-import { ChapterStrip } from '../ui/ChapterStrip';
 import { Btn, IconBtn, Sheet } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
 import type { Rect } from '../ui/layout';
 import { useCalm } from '../ui/motion';
+import { Strip } from '../ui/Strip';
 import { Txt } from '../ui/text';
-import { T, useTheme } from '../ui/theme';
+import { CHAPTER_PAPER, T, useTheme } from '../ui/theme';
 import { useGame } from '../useGame';
 import type { Go } from './nav';
 import { Scissors, Table, useFrame } from './Table';
@@ -30,9 +30,11 @@ function Won({ index, rect, isNew, go }: { index: number; rect: Rect; isNew: boo
   }, [v]);
   const style = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ translateY: (1 - v.value) * 24 }] }));
   const width = Math.min(rect.w, 420);
+  const ch = chapterOf(index);
+  const done = Array.from({ length: PER_CHAPTER }, (_, i) => solved.includes(ch * PER_CHAPTER + i));
   return (
     <Animated.View style={[{ position: 'absolute', left: rect.x + (rect.w - width) / 2, top: rect.y, width, height: rect.h, justifyContent: 'center', gap: 16 }, style]}>
-      <ChapterStrip index={index} solved={solved} width={width} isNew={isNew} />
+      <Strip done={done} joins={isNew ? index % PER_CHAPTER : null} color={t.paper[CHAPTER_PAPER[ch]!]!} width={width} label={`${s.chapters[ch]}, ${fill(s.solvedOf, { n: done.filter(Boolean).length, total: PER_CHAPTER })}`} />
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Btn label={s.menu} icon="grid" iconOnly quiet onPress={() => go({ name: 'levels' })} />
         {last ? (

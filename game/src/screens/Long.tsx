@@ -1,57 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Share, View } from 'react-native';
+import { View } from 'react-native';
 import { blobsOf, newGame, points, STONE, type Game, type Pair } from '../engine/game';
+import { longDate, onTime, shift, streakOf } from '../days';
 import { hashSeed } from '../engine/rng';
 import { shapeKey } from '../engine/shape';
 import { fill, num, useLang, useStrings } from '../i18n';
-import { pairPicture } from '../share';
-import { getData, streakOf, update, useStore } from '../store';
+import { getData, update, useStore } from '../store';
 import { Btn, IconBtn, Sheet } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
+import { Strip } from '../ui/Strip';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
 import { openDay, useGame } from '../useGame';
+import { useShare } from '../useShare';
 import type { Go } from './nav';
 import { Scissors, Table, useFrame } from './Table';
 
 const newSeed = () => (Date.now() ^ (Math.random() * 2 ** 31)) | 0;
-
-/** Some frames refuse the clipboard API but still allow the old way. */
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    const box = document.createElement('textarea');
-    box.value = text;
-    document.body.appendChild(box);
-    box.select();
-    const ok = document.execCommand('copy');
-    box.remove();
-    if (!ok) throw new Error('copy refused');
-  }
-}
-
-function useShare() {
-  const s = useStrings();
-  const lang = useLang();
-  const [copied, setCopied] = useState(false);
-  const share = async (day: string, score: number, used: readonly string[]) => {
-    const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-    const date = new Date(y, m - 1, d, 12).toLocaleDateString(lang === 'tr' ? 'tr-TR' : 'en-GB', { day: 'numeric', month: 'long' });
-    const message = fill(s.shareText, { date, score: num(score, lang), pairs: used.length, picture: pairPicture(used) }).trim();
-    try {
-      if (Platform.OS === 'web') {
-        await copyText(message);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1800);
-      } else await Share.share({ message });
-    } catch {
-      // The user closed the share sheet, or the browser refused the clipboard.
-    }
-  };
-  return { share, copied };
-}
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -94,29 +60,32 @@ function useLesson(g: Game): Lesson | null {
   return lesson;
 }
 
-/** Endless and daily: one long game for points. */
-export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) {
+/** Endless and daily: one long game for points. `past` is the earlier day that is being caught up on. */
+export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past?: string; go: Go }) {
   const s = useStrings();
   const t = useTheme();
   const lang = useLang();
   const daily = mode === 'daily';
-  const [day] = useState(openDay);
+  const [day] = useState(() => past ?? openDay());
+  const slot = past ? 'past' : 'daily';
   const fresh = useCallback(() => newGame(mode, daily ? hashSeed(`daily ${day}`) : newSeed()), [mode, daily, day]);
   const [start] = useState(() => {
     const d = getData();
-    const saved = daily ? (d.daily?.day === day ? d.daily.game : null) : d.endless;
+    const saved = daily ? (d[slot]?.day === day ? d[slot].game : null) : d.endless;
     return saved ?? fresh();
   });
   const label = useCallback(
     (p: Pair) => (p.family ? `${fill(s.family, { n: p.family })} +${p.points + p.bonus}` : `+${p.points}`),
     [s],
   );
-  const onChange = useCallback((g: Game) => update(daily ? { daily: { day, game: g } } : { endless: g }), [daily, day]);
+  const onChange = useCallback((g: Game) => update(daily ? { [slot]: { day, game: g } } : { endless: g }), [daily, slot, day]);
   const c = useGame({ start, undoDepth: 1, label, onChange });
   const layout = useFrame(c.game, 96, 150);
   const best = useStore((d) => d.best);
   const results = useStore((d) => d.results);
   const [record] = useState({ best });
+  /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
+  const [joins] = useState(() => !results.some((r) => r.day === day));
   const [sheet, setSheet] = useState<'used' | 'restart' | null>(null);
   const { share, copied } = useShare();
   const over = c.state === 'over';
@@ -125,10 +94,10 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
   useEffect(() => {
     if (!over || !c.settled) return;
     update((d) => {
-      if (daily) return d.results.some((r) => r.day === day) ? {} : { results: [...d.results, { day, score: g.score, log: g.log }] };
+      if (daily) return d.results.some((r) => r.day === day) ? {} : { results: [...d.results, { day, score: g.score, log: g.log, used: g.used, ...(past && { late: true }) }] };
       return { best: Math.max(d.best, g.score), endless: null };
     });
-  }, [over, c.settled, daily, day, g.score, g.log]);
+  }, [over, c.settled, daily, day, past, g.score, g.log, g.used]);
 
   const again = () => {
     record.best = getData().best;
@@ -140,22 +109,27 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
   /** What this game was made of: every pair in order, or the last ones of a very long game. */
   const made = g.used.slice(-36);
   const top = g.log.length ? Math.max(...g.log) : 0;
+  const up = () => go(past ? { name: 'days', day: past } : { name: 'home' });
+  /** The last seven days, today at the end. */
+  const week = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
+  const played = onTime(results);
   const firstTime = best === 0 && results.length === 0 && g.placed < 2;
   const lesson = useLesson(g);
 
   return (
     <View style={{ flex: 1 }}>
       <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', gap: 8 }}>
-        <IconBtn name="back" label={s.home} onPress={() => go({ name: 'home' })} />
+        <IconBtn name="back" label={past ? s.back : s.home} onPress={up} />
         <View style={{ flex: 1, justifyContent: 'center' }}>
           {layout.head.w >= 320 && (
             <Txt kind="button" numberOfLines={1}>
-              {daily ? s.daily : s.endless}
+              {past ? longDate(past, lang) : daily ? s.daily : s.endless}
             </Txt>
           )}
         </View>
         {!daily && <IconBtn name="restart" label={s.restart} disabled={g.placed === 0} onPress={() => setSheet('restart')} />}
         {!daily && <IconBtn name="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />}
+        {daily && !past && <IconBtn name="calendar" label={s.calendar} onPress={() => go({ name: 'days' })} />}
         <Scissors c={c} />
       </View>
       <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
@@ -211,7 +185,7 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
       {over && c.settled && (
         <Sheet>
           <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
-            {newBest ? s.newBest : daily && left === 0 ? s.dailyOver : s.over}
+            {newBest ? s.newBest : past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
           </Txt>
           <Txt kind="number" center style={{ fontSize: 64, lineHeight: 74 }}>
             {num(g.score, lang)}
@@ -226,8 +200,9 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
             <Stat label={s.biggest} value={String(top)} />
             {daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
           </View>
+          {daily && !past && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
           {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
-          <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />
+          {daily ? <Btn label={s.calendar} icon="calendar" quiet onPress={() => go({ name: 'days', day })} /> : <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />}
         </Sheet>
       )}
     </View>

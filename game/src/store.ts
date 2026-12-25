@@ -15,7 +15,16 @@ export type Settings = {
   taps: boolean;
 };
 
-export type DailyResult = { day: string; score: number; log: number[] };
+export type DailyResult = {
+  day: string;
+  score: number;
+  /** Sizes of the pairs. */
+  log: number[];
+  /** The shapes that were paired. Missing in results from before 25 December 2026. */
+  used?: string[];
+  /** Played on a later day. */
+  late?: boolean;
+};
 
 export type Data = {
   v: 1;
@@ -26,7 +35,9 @@ export type Data = {
   album: Record<string, number>;
   best: number;
   endless: Game | null;
+  /** Today's game, and the game of an earlier day that is being caught up on. */
   daily: { day: string; game: Game } | null;
+  past: { day: string; game: Game } | null;
   results: DailyResult[];
   /** Tips the player has already seen. */
   seen: string[];
@@ -40,6 +51,7 @@ const FRESH: Data = {
   best: 0,
   endless: null,
   daily: null,
+  past: null,
   results: [],
   seen: [],
 };
@@ -102,20 +114,4 @@ export function useStore<T>(pick: (d: Data) => T): T {
     () => pick(data),
     () => pick(data),
   );
-}
-
-export const dayKey = (d = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-/** Days in a row up to today, or up to yesterday when today is still open. */
-export function streakOf(results: readonly DailyResult[], today = new Date()): number {
-  const days = new Set(results.map((r) => r.day));
-  const d = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
-  if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1);
-  let n = 0;
-  while (days.has(dayKey(d))) {
-    n++;
-    d.setDate(d.getDate() - 1);
-  }
-  return n;
 }

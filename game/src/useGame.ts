@@ -4,7 +4,8 @@ import { blobsOf, fit, pieceCells, place, preview, snip, status, type Game, type
 import { feel } from './feel';
 import { play } from './sound';
 import { pairSound } from './soundFiles';
-import { dayKey, update } from './store';
+import { dayKey } from './days';
+import { update } from './store';
 import { MEET_MS, PAIR_MS, STONE_MS, type Fx } from './ui/Board';
 import type { Landing } from './ui/Tray';
 

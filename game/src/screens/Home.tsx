@@ -4,8 +4,9 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LEVELS, nextLevel } from '../data/levels';
 import { ALBUM_TOTAL, DAILY_PIECES, FAMILIES } from '../engine/game';
+import { dayKey, streakOf } from '../days';
 import { fill, num, useLang, useStrings } from '../i18n';
-import { dayKey, streakOf, useStore } from '../store';
+import { useStore } from '../store';
 import { Blob, bounds, PAD } from '../ui/Blob';
 import { IconBtn } from '../ui/controls';
 import { Logo, LOGO_H, LOGO_W } from '../ui/Logo';
@@ -111,7 +112,7 @@ export function HomeScreen({ go }: { go: Go }) {
         <View style={{ width: 4 * u, height: 4 * u }}>
           <Tile big cells={LEVELS_AT} u={u} color={t.paper[3]!} label={first ? s.play : s.levels} note={fill(s.solvedOf, { n: solved.length, total: LEVELS.length })} text={[0, 0]} onPress={() => go(first ? { name: 'level', index: nextLevel(new Set()) } : { name: 'levels' })} />
           <Tile cells={ENDLESS_AT} u={u} color={t.paper[1]!} label={s.endless} note={best ? fill(s.best, { n: num(best, lang) }) : s.bestNone} text={[2, 2]} onPress={() => go({ name: 'endless' })} />
-          <Tile cells={DAILY_AT} u={u} color={t.paper[5]!} label={s.daily} note={daily} text={[0, 2]} onPress={() => go({ name: 'daily' })} />
+          <Tile cells={DAILY_AT} u={u} color={t.paper[5]!} label={s.daily} note={daily} text={[0, 2]} onPress={() => go({ name: today ? 'days' : 'daily' })} />
           <Tile cells={SHAPES_AT} u={u} color={t.paper[4]!} label={s.shapes} note={fill(s.found, { n: found, total: ALBUM_TOTAL })} text={[1, 3]} onPress={() => go({ name: 'album' })} />
         </View>
       </View>

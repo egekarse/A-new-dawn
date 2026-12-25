@@ -8,7 +8,7 @@ A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 4. A pair of four squares or more earns a cut. Scissors remove one square.
 5. In Endless and Daily every fifth pair leaves a stone. Nothing sticks to it and it never goes away.
 
-120 levels, an endless game, a daily game that is the same for everyone, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, collects nothing, has no server.
+120 levels, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, collects nothing, has no server.
 
 ## Run it
 
@@ -33,6 +33,7 @@ The same run plays the APK on an Android emulator, and a second one plays a buil
 | `src/ui/` | Paper shapes, board, tray, layout, theme. |
 | `src/screens/` | One file for each screen. `Level` and `Long` (Endless and Daily) share `Table`, the board with its tray. `App.tsx` switches between screens. |
 | `src/store.ts` | Everything that is saved, as one JSON document on the device. |
+| `src/days.ts` | Dates, days in a row and the calendar grid. |
 | `src/i18n.ts` | All text, English and Turkish. |
 | `src/data/levels.json` | The levels, each with one proven solution. |
 | `tools/` | Generators for levels, sounds and icons, bots for the balance, the emulator test. None run at build time. |

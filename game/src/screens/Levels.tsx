@@ -5,11 +5,10 @@ import Svg, { Path } from 'react-native-svg';
 import { CHAPTERS, isOpen, nextLevel, PER_CHAPTER } from '../data/levels';
 import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
-import { CHAPTER_PAPER } from '../ui/ChapterStrip';
 import { Icon } from '../ui/Icon';
 import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
-import { edgeOf, useTheme } from '../ui/theme';
+import { CHAPTER_PAPER, edgeOf, useTheme } from '../ui/theme';
 import type { Go } from './nav';
 import { Page } from './Page';
 

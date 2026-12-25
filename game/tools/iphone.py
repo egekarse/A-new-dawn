@@ -208,6 +208,10 @@ def play(kind, port):
         p.find('^Copy$')
         p.open()
         p.find(r'^Daily\. Today: ' + str(score))
+        p.press(r'^Daily\.', 1)
+        p.find(r'^\d+ \w+, ' + str(score) + '$')
+        p.shot('calendar')
+        p.press('^Home$', 1)
 
     def pages():
         for name in ('Endless', 'Shapes', 'Settings'):
