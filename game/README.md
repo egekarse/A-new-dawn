@@ -6,6 +6,7 @@ A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 2. Two shapes that match leave the board. Turned and mirrored copies match too.
 3. Each shape pairs only once per game, so you have to build bigger ones.
 4. A pair of four squares or more earns a cut. Scissors remove one square.
+5. In Endless and Daily every fifth pair leaves a stone. Nothing sticks to it and it never goes away.
 
 120 levels, an endless game, a daily game that is the same for everyone, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, collects nothing, has no server.
 
@@ -41,6 +42,15 @@ g++ -O3 -std=c++20 -o /tmp/levelgen tools/levelgen.cpp
 node tools/pick-levels.mjs /tmp/*.jsonl
 npm test                              # replays every solution
 ```
+
+## Balance
+
+```sh
+python3 tools/bots.py          # endless games with bots of different skill
+python3 tools/bots.py levels   # how hard each level is for solvers without the answer
+```
+
+With the rules as they are, random play lasts 26 pieces, a casual player 45 and a strong planner about 260. Among equally strong planners, one that waits for larger pairs scores about 28% more than one that always pairs at once. Without stones both would score the same, and a strong game would last 500 pieces. Run the bots again after a change to the rules, the board, the deal or the scissors. Levels rise in difficulty from chapter to chapter and inside each chapter from the second on.
 
 ## Before a store release
 

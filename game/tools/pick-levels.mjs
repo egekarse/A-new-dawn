@@ -15,13 +15,13 @@ const HAND = {
   // A first taste of the scissors, long before their chapter.
   10: { b: '...../...../ooooo/...../.....', p: '', s: 1, a: [['x', 12]] },
   // Two single squares set apart pair at once, and then the last two have no twin. Building pairs of two works.
-  12: { b: '.../.../...', p: '1111', a: [['1', 0], ['1', 1], ['1', 6], ['1', 7]] },
+  15: { b: '.../.../...', p: '1111', a: [['1', 0], ['1', 1], ['1', 6], ['1', 7]] },
   // The first empty board.
-  46: { b: '.../.../...', p: '211', a: [['2', 0, 1], ['1', 6], ['1', 7]] },
+  61: { b: '.../.../...', p: '211', a: [['2', 0, 1], ['1', 6], ['1', 7]] },
 };
 
 /** Levels of chapter 1 with more than one pair, so that something happens on the board more often. */
-const DOUBLES = { 7: 2, 9: 2, 13: 2, 15: 3 };
+const DOUBLES = { 7: 2, 9: 2, 13: 2, 14: 3 };
 
 /**
  * What makes a good level differs by chapter.
@@ -53,14 +53,15 @@ for (const [n, pairs] of Object.entries(DOUBLES)) {
   HAND[n] = pairs === 3 ? list[0] : list[Math.floor(list.length * { 7: 0.02, 9: 0.2, 13: 0.55 }[n])];
 }
 const out = [];
-for (let c = 1; c <= 8; c++) {
+// The numbers are the generator's; the order is the one in the game.
+for (const [at, c] of [1, 2, 3, 5, 4, 6, 7, 8].entries()) {
   const { keep = () => true, ugly = () => 0, hard = (l) => l.d + 0.35 * Math.max(0, 1.6 - Math.log10(l.sol + 1)) + 0.15 * l.p.length } = RULES[c];
   const seen = new Set();
   const list = pool
     .filter((l) => l.c === c && keep(l) && !seen.has(l.b + l.p) && seen.add(l.b + l.p))
     .map((l) => ({ ...l, hard: hard(l) }))
     .sort((a, b) => a.hard - b.hard);
-  const first = (c - 1) * PER + 1;
+  const first = at * PER + 1;
   const open = Array.from({ length: PER }, (_, i) => first + i).filter((n) => !HAND[n]);
   if (list.length < open.length) throw new Error(`chapter ${c}: only ${list.length} levels`);
   // Chapter 3 goes from one cut to three in equal parts, however many of each there are.

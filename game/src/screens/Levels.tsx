@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { CHAPTERS, isOpen, nextLevel, PER_CHAPTER } from '../data/levels';
 import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
+import { CHAPTER_PAPER } from '../ui/ChapterStrip';
 import { Icon } from '../ui/Icon';
 import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
@@ -19,7 +20,7 @@ const ROWS = PER_CHAPTER / COLS;
 const Chapter = memo(function Chapter({ ch, u, solved, next, go }: { ch: number; u: number; solved: ReadonlySet<number>; next: number; go: Go }) {
   const t = useTheme();
   const s = useStrings();
-  const color = t.paper[[3, 1, 5, 4, 2, 6, 0, 3][ch]!]!;
+  const color = t.paper[CHAPTER_PAPER[ch]!]!;
   const all = Array.from({ length: PER_CHAPTER }, (_, i) => ch * PER_CHAPTER + i);
   const at = (i: number) => [i % COLS, Math.floor((i % PER_CHAPTER) / COLS)] as const;
   const done = all.filter((i) => solved.has(i));

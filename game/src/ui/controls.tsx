@@ -14,6 +14,7 @@ export function Btn({
   color,
   quiet,
   icon,
+  iconOnly,
   style,
 }: {
   label: string;
@@ -21,6 +22,8 @@ export function Btn({
   color?: string;
   quiet?: boolean;
   icon?: IconName;
+  /** Shows the icon alone; the label is still read aloud. */
+  iconOnly?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
@@ -39,9 +42,11 @@ export function Btn({
     >
       <Animated.View style={[styles.btn, { backgroundColor: face }, move]}>
         {icon && <Icon name={icon} size={20} color={text} />}
-        <Txt kind="button" color={text} numberOfLines={1}>
-          {label}
-        </Txt>
+        {!iconOnly && (
+          <Txt kind="button" color={text} numberOfLines={1}>
+            {label}
+          </Txt>
+        )}
       </Animated.View>
     </Pressable>
   );

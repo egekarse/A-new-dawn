@@ -70,6 +70,13 @@ export function keyToPoints(key: string): Pt[] {
   return out;
 }
 
+/** A shape standing upright, and its mirror image. */
+export function twins(key: string): [Pt[], Pt[]] {
+  const p = keyToPoints(key);
+  const tall = Math.max(...p.map((q) => q[1])) >= Math.max(...p.map((q) => q[0])) ? normalize(p) : normalize(p.map(([x, y]): Pt => [y, x]));
+  return [tall, normalize(tall.map(([x, y]): Pt => [-x, y]))];
+}
+
 export const keySize = (key: string) => keyToPoints(key).length;
 
 /** The simplest movement that lays `from` exactly on `to`, or null when they are not twins. */

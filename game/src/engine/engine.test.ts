@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { blobsOf, EMPTY, FAMILIES, fit, levelGame, newGame, place, points, preview, snip, status, STONE, type Game } from './game';
+import { blobsOf, EMPTY, FAMILIES, fit, levelGame, newGame, place, points, preview, snip, status, STONE, STONE_EVERY, type Game } from './game';
 import { LEVELS } from '../data/levels';
 import { hintFor, solutionPath } from './hint';
 import { allShapes, keySize, keyToPoints, shapeKey, turnBetween, turned, TURNS } from './shape';
@@ -59,6 +59,13 @@ describe('rules', () => {
     expect(place(g, 0, [1]).blob).toEqual([1]);
     expect(fit(g, g.tray[0]!, 0, 0)).toBeNull();
   });
+  it('leaves a stone after every fifth pair, but never in a level', () => {
+    const two = { ...board('oo.../...../o....', '1'), log: [1, 1, 1, 1] };
+    expect(place(two, 0, [11]).pairs[0]!.stone).toBeNull();
+    const long = place({ ...two, mode: 'endless', deck: null }, 0, [11]);
+    expect(long.pairs[0]!.stone).toBe(0);
+    expect(long.game.cells.filter((c) => c === STONE)).toHaveLength(1);
+  });
   it('splits a blob with a snip and pairs the parts with each other', () => {
     const r = snip(board('ooooo', '1', 1), 2);
     expect(r.pairs).toHaveLength(1);
@@ -87,6 +94,7 @@ function randomPlay(seed: number, picks: number[], check: (g: Game) => void) {
       const r = place(g, slot, cells);
       expect(r.blob).toEqual(p.blob);
       expect(r.pairs.length > 0).toBe(p.twin !== null);
+      expect(r.pairs[0]?.stone ?? null).toBe(p.stone);
       g = r.game;
     } else {
       expect(['over', 'playing']).toContain(status(g));
@@ -120,6 +128,7 @@ describe('random games', () => {
           expect(new Set(g.used).size).toBe(g.used.length);
           expect(g.score).toBeGreaterThanOrEqual(g.log.reduce((n, s) => n + s * s, 0));
           expect(g.used.map(keySize)).toEqual(g.log);
+          expect(g.cells.filter((c) => c === STONE)).toHaveLength(Math.floor(g.log.length / STONE_EVERY));
         });
       }),
       { numRuns: 150 },

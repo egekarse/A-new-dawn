@@ -139,7 +139,9 @@ export function useGame({
       const s = status(o.game);
       if (s === 'won' || s === 'over') {
         setSettled(false);
-        later((o.pairs.length ? PAIR_MS + (o.pairs.length - 1) * PAIR_GAP : 0) + 320, () => {
+        // A solved level can go on while its last pair is still leaving. A lost game waits for the end.
+        const wait = s === 'won' ? MEET_MS + 240 : (o.pairs.length ? PAIR_MS : 0) + 320;
+        later(Math.max(0, o.pairs.length - 1) * PAIR_GAP + wait, () => {
           setSettled(true);
           play(s === 'won' ? 'win' : 'over');
         });

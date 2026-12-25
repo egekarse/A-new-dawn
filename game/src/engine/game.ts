@@ -5,6 +5,8 @@
  * 2. If the new blob has a twin (same shape, any turn or mirror), both leave the board.
  * 3. Each shape does this only once per game. After that it is "used".
  * 4. A pair of SNIP_SIZE cells or more earns a snip, which cuts one cell out of a blob.
+ * 5. In endless and daily games every STONE_EVERY-th pair leaves a stone behind. A stone never goes away,
+ *    so a game always ends, and few large pairs are worth more than many small ones (see tools/bots.cpp).
  */
 import { nextRandom } from './rng';
 import { allShapes, normalize, shapeKey, turnPoint, type Pt, type Turn, turnBetween } from './shape';
@@ -28,6 +30,7 @@ export const SNIP_SIZE = 4;
 export const MAX_SNIPS = 5;
 export const START_SNIPS = 2;
 export const DAILY_PIECES = 40;
+export const STONE_EVERY = 5;
 /** Families shown in the album and paid with a bonus when completed. */
 export const FAMILIES: readonly (readonly string[])[] = [1, 2, 3, 4, 5, 6].map(allShapes);
 export const ALBUM_TOTAL = FAMILIES.reduce((n, f) => n + f.length, 0);
@@ -66,6 +69,8 @@ export type Pair = {
   family: number;
   bonus: number;
   snip: boolean;
+  /** Cell where this pair leaves a stone. */
+  stone: number | null;
 };
 
 export type Outcome = {
@@ -135,6 +140,16 @@ function flood(g: Game, start: number): number[] {
   return [...seen].sort((a, b) => a - b);
 }
 
+/** Pairs still to make until the next stone falls. */
+export const untilStone = (g: Pick<Game, 'log'>) => STONE_EVERY - (g.log.length % STONE_EVERY);
+
+/** Where the pair a, b would leave its stone: the tightest cell of b, so that it is in the way as little as possible. */
+function stoneSpot(g: Game, a: readonly number[], b: readonly number[]): number | null {
+  if (g.mode === 'level' || untilStone(g) > 1) return null;
+  const free = (c: number) => neighbours(g, c).filter((n) => g.cells[n] === EMPTY || a.includes(n) || b.includes(n)).length;
+  return b.reduce((best, c) => (free(c) < free(best) ? c : best));
+}
+
 /** Pairs the blob with its twin, if it has one and the shape is unused. Changes g. */
 function pairUp(g: Game, blob: number[]): Pair | null {
   const key = shapeKey(points(g, blob));
@@ -144,8 +159,10 @@ function pairUp(g: Game, blob: number[]): Pair | null {
     if (id === own || other.length !== blob.length) continue;
     const turn = turnBetween(points(g, blob), points(g, other));
     if (!turn) continue;
+    const stone = stoneSpot(g, blob, other);
     for (const c of blob) g.cells[c] = EMPTY;
     for (const c of other) g.cells[c] = EMPTY;
+    if (stone !== null) g.cells[stone] = STONE;
     g.used.push(key);
     const size = blob.length;
     g.log.push(size);
@@ -155,7 +172,7 @@ function pairUp(g: Game, blob: number[]): Pair | null {
     const bonus = done ? size * size * fam!.length : 0;
     if (snip) g.snips++;
     g.score += size * size + bonus;
-    return { key, size, a: blob, b: other, turn, points: size * size, family: done ? size : 0, bonus, snip };
+    return { key, size, a: blob, b: other, turn, points: size * size, family: done ? size : 0, bonus, snip, stone };
   }
   return null;
 }
@@ -302,7 +319,7 @@ export function levelGame(l: LevelData): Game {
  * What a drop would do, shown while the finger is still down.
  * tooLate: the same shape is on the board, but it was used before, so nothing will happen.
  */
-export type Preview = { cells: number[]; blob: number[]; twin: number[] | null; key: string; used: boolean; tooLate: boolean };
+export type Preview = { cells: number[]; blob: number[]; twin: number[] | null; key: string; used: boolean; tooLate: boolean; stone: number | null };
 
 export function preview(g: Game, cells: readonly number[]): Preview {
   const g2 = copy(g);
@@ -312,5 +329,6 @@ export function preview(g: Game, cells: readonly number[]): Preview {
   const used = g.used.includes(key);
   const mine = new Set(blob);
   const same = [...blobsOf(g).values()].find((o) => o.length === blob.length && !mine.has(o[0]!) && shapeKey(points(g, o)) === key) ?? null;
-  return { cells: [...cells], blob, twin: used ? null : same, key, used, tooLate: used && same !== null };
+  const twin = used ? null : same;
+  return { cells: [...cells], blob, twin, key, used, tooLate: used && same !== null, stone: twin && stoneSpot(g2, blob, twin) };
 }

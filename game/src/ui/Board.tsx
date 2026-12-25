@@ -1,4 +1,4 @@
-import { memo, useEffect } from 'react';
+import { memo, useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -18,6 +18,7 @@ import { blobsOf, points, STONE, type Game, type Pair, type Preview } from '../e
 import { shapeKey } from '../engine/shape';
 import { fill, useStrings } from '../i18n';
 import { Blob, bounds, PAD, type Look } from './Blob';
+import { Finish } from './Finish';
 import { useCalm } from './motion';
 import { outline } from './outline';
 import { Txt } from './text';
@@ -36,6 +37,16 @@ const place = (cells: readonly (readonly [number, number])[], u: number) => {
   return { position: 'absolute' as const, left: (b.x - PAD) * u, top: (b.y - PAD) * u };
 };
 
+/** Steps back when a level is done, to leave the stage to its pairs. */
+function Stage({ clear, children }: { clear: boolean; children: ReactNode }) {
+  const v = useSharedValue(clear ? 0 : 1);
+  useEffect(() => {
+    v.value = clear ? withDelay(MEET_MS + 200, withTiming(0, { duration: 420 })) : withTiming(1, { duration: 160 });
+  }, [clear, v]);
+  const style = useAnimatedStyle(() => ({ opacity: v.value }));
+  return <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>;
+}
+
 const Wells = memo(function Wells({ g, u }: { g: Pick<Game, 'w' | 'h' | 'cells'>; u: number }) {
   const t = useTheme();
   let wells = '';
@@ -45,13 +56,15 @@ const Wells = memo(function Wells({ g, u }: { g: Pick<Game, 'w' | 'h' | 'cells'>
     if (c === STONE) stones.push(p);
     else wells += outline([p], u, u * 0.045, u * 0.24, 0);
   });
-  // Stones look hard: square corners, no paper.
+  // Stones look hard: square corners and chisel marks, so that they never pass for paper, not even in grey.
   const stone = stones.map((p) => outline([p], u, u * 0.09, u * 0.08, 0)).join('');
+  const marks = stones.map(([x, y]) => [0.34, 0.54, 0.74].map((k) => `M${(x + k - 0.08) * u} ${(y + 0.66 - (k - 0.54) * 0.2) * u}L${(x + k + 0.04) * u} ${(y + 0.36 - (k - 0.54) * 0.2) * u}`).join('')).join('');
   return (
     <Svg width={g.w * u} height={g.h * u + 4} style={StyleSheet.absoluteFill}>
       <Path d={wells} fill={t.well} />
       {stone !== '' && <Path d={stone} fill={t.stoneEdge} transform={`translate(0 ${u * 0.06})`} />}
       {stone !== '' && <Path d={stone} fill={t.stone} />}
+      {stone !== '' && <Path d={marks} fill="none" stroke={t.stoneEdge} strokeWidth={u * 0.07} strokeLinecap="round" />}
     </Svg>
   );
 });
@@ -185,6 +198,18 @@ function PairFx({ g, u, pair, delay, label }: { g: Game; u: number; pair: Pair; 
   );
 }
 
+/** Where a stone will be left if the piece is let go here. */
+function StoneMark({ g, u, cell }: { g: Game; u: number; cell: number }) {
+  const t = useTheme();
+  const z = u * 0.46;
+  return (
+    <View
+      pointerEvents="none"
+      style={{ position: 'absolute', zIndex: 4, left: (cell % g.w) * u + (u - z) / 2, top: Math.floor(cell / g.w) * u + (u - z) / 2, width: z, height: z, borderRadius: u * 0.06, backgroundColor: t.stone, borderWidth: 2, borderColor: t.ink }}
+    />
+  );
+}
+
 /** Breathing outline for hints and for the twin under the finger. */
 function Ring({ g, u, cells, color }: { g: Game; u: number; cells: number[]; color: string }) {
   const calm = useCalm();
@@ -211,7 +236,7 @@ function Cells({ g, u, hover, onCell }: { g: Game; u: number; hover: Preview | n
     const name = fill(s.shapeOf, { id: ++n, n: cells.length }) + (used ? `, ${s.usedUp}` : '');
     for (const c of cells) what[c] = name;
   }
-  for (const c of hover?.cells ?? []) what[c] = hover!.twin ? `${s.wouldPair}. ${s.aimed}` : s.aimed;
+  for (const c of hover?.cells ?? []) what[c] = hover!.twin ? `${s.wouldPair}. ${hover!.stone === null ? '' : `${s.leavesStone}. `}${s.aimed}` : s.aimed;
   return (
     <>
       {what.map((w, c) => (
@@ -235,6 +260,7 @@ export function Board({
   cutting,
   numbers,
   fx,
+  finished,
   onCut,
   onCell,
 }: {
@@ -245,6 +271,8 @@ export function Board({
   cutting: boolean;
   numbers: boolean;
   fx: Fx[];
+  /** The pairs of a level that has just been solved. */
+  finished?: readonly string[];
   onCut: (cell: number) => void;
   /** Given when pieces are placed with taps. */
   onCell?: (cell: number) => void;
@@ -263,12 +291,16 @@ export function Board({
     },
   });
   const blobs = [...blobsOf(g)];
+  const lastPair = fx.findLast((f) => f.kind === 'pair');
+  const last = lastPair?.kind === 'pair' ? { b: lastPair.pair.b, delay: lastPair.delay } : null;
   let grid = '';
   if (cutting) for (const [, cells] of blobs) for (const p of points(g, cells)) grid += outline([p], u, u * 0.14, u * 0.18, 0);
   return (
     <GestureDetector gesture={tap}>
       <View testID="board" importantForAccessibility="yes" style={{ width: w * u, height: h * u }} collapsable={false}>
-        <Wells g={g} u={u} />
+        <Stage clear={!!finished}>
+          <Wells g={g} u={u} />
+        </Stage>
         {blobs.map(([id, cells]) => {
           const used = g.used.includes(shapeKey(points(g, cells)));
           return <Paper key={id} g={g} u={u} cells={cells} look={used ? 'used' : 'paper'} color={paperFor(t, cells.length)} number={numbers ? cells.length : undefined} />;
@@ -279,6 +311,7 @@ export function Board({
           </Svg>
         )}
         {hover && <Paper g={g} u={u} cells={hover.blob} look={hover.used ? 'used' : 'ghost'} color={paperFor(t, hover.blob.length)} />}
+        {hover?.stone != null && <StoneMark g={g} u={u} cell={hover.stone} />}
         {hover?.twin && (
           <>
             <Ring g={g} u={u} cells={hover.twin} color={t.ink} />
@@ -286,6 +319,7 @@ export function Board({
           </>
         )}
         {hint && !hover && <Ring g={g} u={u} cells={hint} color={t.ink} />}
+        {finished && <Finish g={g} u={u} shapes={finished} from={last?.b[0] ?? 0} delay={last ? last.delay + MEET_MS : null} />}
         {fx.map((f) => (f.kind === 'pair' ? <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} /> : <Fade key={f.id} g={g} u={u} look={f.look} cells={f.cells} size={f.size} />))}
         {onCell && <Cells g={g} u={u} hover={hover} onCell={onCell} />}
       </View>

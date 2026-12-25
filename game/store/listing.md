@@ -18,8 +18,8 @@ Drag a piece onto the board. If it touches another piece, the two become one big
 The catch: every shape works only once per game. The easy ones run out quickly, so you have to build bigger and stranger twins to keep the board clear.
 
 • 120 levels in eight chapters that each play differently: join shapes, cut one into twins, start from an empty board. Every level has a proven solution.
-• Endless: no clock, no limit, just your best score.
-• Daily: 40 pieces, the same for everyone, once a day.
+• Endless: no clock, just your best score. Every fifth pair leaves a stone, so it pays to build big.
+• Daily: 40 pieces, the same for everyone, once a day. Share your largest pair as a small picture.
 • Scissors: earn a cut with every larger pair and snip a square out of any shape.
 • An album of all 56 shapes of up to six squares.
 • Hints that take you back to the last good position.
@@ -44,8 +44,8 @@ Bir parçayı tahtaya sürükle. Başka bir parçaya değerse ikisi tek ve daha 
 İşin püf noktası: her şekil bir oyunda yalnızca bir kez eşleşir. Kolay olanlar çabuk biter; tahtayı boş tutmak için giderek daha büyük ve daha tuhaf ikizler kurman gerekir.
 
 • Her biri başka oynanan sekiz başlıkta 120 bölüm: şekilleri birleştir, birini ikiye kes, boş tahtadan başla. Her bölümün kanıtlanmış bir çözümü var.
-• Sonsuz: süre yok, sınır yok, yalnızca en iyi puanın var.
-• Günlük: 40 parça, herkese aynı, günde bir kez.
+• Sonsuz: süre yok, yalnızca en iyi puanın var. Her beşinci çift bir taş bırakır; büyük kurmak kazandırır.
+• Günlük: 40 parça, herkese aynı, günde bir kez. En büyük çiftini küçük bir resim olarak paylaş.
 • Makas: büyük çiftlerle kesme hakkı kazan, istediğin şekilden bir kare çıkar.
 • Altı kareye kadar 56 şeklin hepsini topladığın bir albüm.
 • Seni son doğru konuma geri götüren ipuçları.
