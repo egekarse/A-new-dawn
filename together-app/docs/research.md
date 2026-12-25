@@ -51,6 +51,9 @@ Real screens from the app were bent to the view from each seat (a 71 mm wide pho
 - First minute: two readers who knew nothing, one in English and one in Turkish, went through the opening screens and explained them back. Both got the seats, the leaning and the talking right. What they stumbled over was rewritten: when to lean, which edge, who draws, what repeated pictures mean, and Turkish lines that read stiffly.
 - Two weeks of daily sets were generated and judged. The old number game, Count, turned into reading numbers aloud by the third day, so Trail replaced it. The smallest Thread board always had the same way through; now ways are drawn from every possible one, and each player's own knots leave at least three that look open. Each weekday has its own mix.
 
+- The Android build was played on an emulator with real two-finger touches: guide, a whole daily set, naming, sharing, Back, restart and unfolding in mid-game. No crash. Unfolding first left pictures cut off, because Android kept the old pixel density; every screen is now redrawn when it changes.
+- Android keeps touches that start on its own swipe bar at the bottom. Hiding the bar did not free them, so the red edge sits above it.
+
 Not tested: real people on a real phone. Glare from a lamp at a low angle is the biggest unknown. The reading check at the end of the guide is there to catch it.
 
 ## Sources
