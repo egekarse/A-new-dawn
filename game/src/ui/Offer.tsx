@@ -1,10 +1,12 @@
 /** The Ultimate pack, for the hours it is on sale. Comes up at most once for each offer, on the home screen. */
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { fill, useStrings } from '../i18n';
+import { remind } from '../remind/remind';
 import { offer, useOpened } from '../shop/offer';
 import { offerLeft, productOf } from '../shop/rules';
 import { useWallet } from '../shop/wallet';
+import { setSetting, useStore } from '../store';
 import { Btn, Sheet } from './controls';
 import { clock, useBuy, usePrices } from './Goods';
 import { Icon, type IconName } from './Icon';
@@ -62,6 +64,7 @@ function Pack({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <Btn label={busy ? s.adLoading : `${s.offerBuy} · ${prices?.ultimate ?? ''}`} color={t.paper[3]} onPress={() => buy('ultimate')} />
+          <Tell />
           <Btn label={s.notNow} quiet onPress={onClose} />
           <Txt kind="small" center style={{ fontVariant: ['tabular-nums'] }}>
             {last === 'failed' ? s.buyFailed : fill(s.offerEnds, { t: clock(Math.max(0, left)) })}
@@ -70,6 +73,20 @@ function Pack({ onClose }: { onClose: () => void }) {
       )}
     </Sheet>
   );
+}
+
+/** Apple lets a game send news of offers only after a yes in the game's own words, so an iPhone asks right here. */
+function Tell() {
+  const s = useStrings();
+  const on = useStore((d) => d.settings.offers);
+  const [was] = useState(on);
+  if (Platform.OS !== 'ios' || !remind.can || was) return null;
+  const yes = async () => {
+    if (on || !(await remind.ask())) return;
+    setSetting('offers', true);
+    remind.sync();
+  };
+  return <Btn label={on ? s.offerTold : s.offerTell} icon={on ? 'check' : 'bell'} quiet onPress={yes} />;
 }
 
 export function Offer() {

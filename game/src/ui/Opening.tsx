@@ -3,15 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { Blob, PAD } from './Blob';
 import { HOLD_MS, PART_MS } from './intro';
+import { MARK_H, MARK_L, MARK_R, MARK_W } from './mark';
 import { COME, useCalm } from './motion';
 import { useTheme } from './theme';
 
 /** As large as on the start picture: tools/icons.mjs draws it 160 wide, with 0.8 of that for four squares. */
 const U = 32;
-const A = [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [0, 2], [1, 2], [2, 2]] as const;
-const B = A.map(([x, y]) => [3 - x, 3 - y] as const);
 
-/** Lies over the first screen exactly where the start picture was, and lets its two hooks part. */
+/** Lies over the first screen exactly where the start picture was, and lets the two halves of the mark part. */
 export function Opening({ onDone }: { onDone: () => void }) {
   const t = useTheme();
   const calm = useCalm();
@@ -36,12 +35,12 @@ export function Opening({ onDone }: { onDone: () => void }) {
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 90, alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.bg }, paper]} />
-      <View style={{ width: 4 * U, height: 4 * U, marginTop: -U * 0.08 }}>
+      <View style={{ width: MARK_W * U, height: MARK_H * U }}>
         <Animated.View style={[spot, left]}>
-          <Blob cells={A} u={U} color={t.paper[1]!} />
+          <Blob cells={MARK_L} u={U} color={t.paper[1]!} />
         </Animated.View>
-        <Animated.View style={[spot, { top: (1 - PAD) * U }, right]}>
-          <Blob cells={B} u={U} color={t.paper[0]!} />
+        <Animated.View style={[spot, { left: (2 - PAD) * U }, right]}>
+          <Blob cells={MARK_R} u={U} color={t.paper[3]!} />
         </Animated.View>
       </View>
     </View>

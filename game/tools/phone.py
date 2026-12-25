@@ -202,8 +202,8 @@ if -1 in times:
 
 DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 time.sleep(2)
-check('home', lambda: (find(r'^(Play|Levels)\.'), shot('home')))
-check('open level 1', lambda: (tap(find(r'^(Play|Levels)\.')), time.sleep(1), shot('level-1')))
+check('home', lambda: (find(r'^Play\.'), shot('home')))
+check('open level 1', lambda: (tap(find(r'^Play\.')), time.sleep(1), shot('level-1')))
 
 
 def slow_drag():
@@ -311,7 +311,7 @@ def reminders():
 
 
 check('a reminder', reminders)
-check('shapes', lambda: (tap(find(r'^Shapes\.')), time.sleep(1), shot('shapes'), sh('input keyevent BACK'), time.sleep(0.8)))
+check('shapes', lambda: (tap(find(r'^Trophies\.')), time.sleep(1), shot('shapes'), sh('input keyevent BACK'), time.sleep(0.8)))
 
 
 def ultimate():

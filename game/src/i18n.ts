@@ -6,9 +6,11 @@ import { getData, useStore } from './store';
 const en = {
   play: 'Play',
   levels: 'Levels',
+  /** The name of the big piece on the home screen. */
+  classic: 'Play',
   endless: 'Endless',
   daily: 'Daily',
-  shapes: 'Shapes',
+  shapes: 'Trophies',
   settings: 'Settings',
   shop: 'Shop',
   livesLeft: '{n} lives',
@@ -43,6 +45,8 @@ const en = {
   packNotes: { ultimate: 'No ads between levels, for good.', no_ads: 'No more ads between levels. For good.', starter: 'Only once.', big_pack: '', lives_10: '', hints_15: '' },
   offer: 'For a limited time',
   offerBuy: 'Get it',
+  offerTell: 'Tell me before it ends',
+  offerTold: 'We will tell you before it ends',
   offerEnds: 'On sale for another {t}',
   offerTry: 'Show the Ultimate offer (test)',
   remind: 'Reminders',
@@ -51,9 +55,6 @@ const en = {
   remindBlocked: 'Notifications are off for this app in your phone settings.',
   phoneSettings: 'Open phone settings',
   remindTry: 'Send one in 10 seconds (test)',
-  askRemind: 'Shall we remind you?',
-  askRemindBody: 'Up to two short reminders a day, and a word when your Ultimate offer is about to end. You can turn off either one in the settings.',
-  askYes: 'Yes, please',
   /** Title and text of each reminder. n and t are filled in by remind.native.ts. */
   notes: {
     daily: ['Today’s 40 pieces are ready', 'Everyone gets the same ones. What will you score?'],
@@ -254,10 +255,11 @@ const en = {
 
 const tr: typeof en = {
   play: 'Oyna',
-  levels: 'Bölümler',
+  levels: 'Klasik',
+  classic: 'Klasik',
   endless: 'Sonsuz',
   daily: 'Günlük',
-  shapes: 'Şekiller',
+  shapes: 'Kupalar',
   settings: 'Ayarlar',
   shop: 'Mağaza',
   livesLeft: '{n} can',
@@ -293,6 +295,8 @@ const tr: typeof en = {
   owned: 'Sende',
   offer: 'Sınırlı süreli teklif',
   offerBuy: 'Satın al',
+  offerTell: 'Bitmeden haber ver',
+  offerTold: 'Bitmeden haber vereceğiz',
   offerEnds: '{t} sonra satıştan kalkacak',
   offerTry: 'Ultimate teklifini göster (deneme)',
   remind: 'Hatırlatmalar',
@@ -301,9 +305,6 @@ const tr: typeof en = {
   remindBlocked: 'Bu uygulamanın bildirimleri telefon ayarlarında kapalı.',
   phoneSettings: 'Telefon ayarlarını aç',
   remindTry: '10 saniye sonra bir tane gönder (deneme)',
-  askRemind: 'Sana hatırlatalım mı?',
-  askRemindBody: 'Günde en çok iki kısa hatırlatma, bir de Ultimate teklifin bitmek üzereyken haber. İkisini de ayarlardan kapatabilirsin.',
-  askYes: 'Olur, haber ver',
   notes: {
     daily: ['Bugünün 40 parçası hazır', 'Herkese aynı parçalar geliyor. Sen kaç puan yaparsın?'],
     daily2: ['Yeni günlük oyun seni bekliyor', 'Tek oyun, tek hedef. Var mısın?'],

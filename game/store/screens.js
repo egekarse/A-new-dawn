@@ -25,7 +25,7 @@ const SHOTS = [
   { id: 'shapes', bg: '#F7B02A', dark: true, en: '56 shapes to find', tr: 'Bulunacak 56 şekil', run: async (p, d) => d.open('shapes') },
   { id: 'calm', bg: '#160E19', theme: 'dark', en: 'Light or dark, no internet needed', tr: 'Açık ya da koyu, internet gerekmez', run: async () => {} },
 ];
-const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Bölümler)\./, shapes: /^(Shapes|Şekiller)\./ };
+const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Klasik)\. \d+/, shapes: /^(Trophies|Kupalar)\./ };
 
 (async () => {
   const server = http.createServer((q, a) => {

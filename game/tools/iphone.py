@@ -198,7 +198,7 @@ def play(kind, port):
 
     def levels():
         p.shot('home')
-        p.press(r'^(Play|Levels)\.')
+        p.press(r'^Play\.')
         for i in range(many):
             level = LEVELS[i]
             w = level['b'].index('/')
@@ -262,7 +262,7 @@ def play(kind, port):
         p.press('^Back$', 1)
 
     def pages():
-        for name in ('Endless', 'Shapes', 'Settings'):
+        for name in ('Endless', 'Trophies', 'Settings'):
             p.press(rf'^{name}\b')
             p.shot(name.lower())
             if name == 'Endless':
@@ -274,7 +274,7 @@ def play(kind, port):
     def turkish():
         simctl('ui', p.id, 'appearance', 'dark')
         p.open('-AppleLanguages', '(tr)', '-AppleLocale', 'tr_TR')
-        p.find(r'^Bölümler\.')
+        p.find(r'^Klasik\.')
         p.shot('tr-dark')
         p.press(r'^Sonsuz\.')
         p.shot('tr-dark-endless')

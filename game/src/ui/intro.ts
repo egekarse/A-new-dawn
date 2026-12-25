@@ -1,12 +1,12 @@
 /**
- * The first second of the game. The two twin hooks of the start picture part, the letters land in pairs, because TIP and TIP are
+ * The first second of the game. The two halves of the start picture part, the letters land in pairs, because TIP and TIP are
  * twins too, and the menu closes up below. Only on a real start, never when the player comes back to the home screen.
  */
 import { useEffect } from 'react';
 import { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { useCalm } from './motion';
 
-/** The hooks stand still for a moment and then part. */
+/** The halves stand still for a moment and then part. */
 export const HOLD_MS = 160;
 export const PART_MS = 360;
 
