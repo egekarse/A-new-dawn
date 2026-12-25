@@ -11,7 +11,22 @@ permissions:
   actions: read
 
 jobs:
+  # When the same push changes the app as well, a new APK is on its way and brings this test along. The old APK would only fail it.
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { go: '${{ steps.look.outputs.go }}' }
+    steps:
+      - id: look
+        env: { GH_TOKEN: '${{ github.token }}', CALLED: "${{ github.workflow != 'Game (Tıpatıp) on an Android emulator' }}", RANGE: '${{ github.event.before }}...${{ github.sha }}' }
+        run: |
+          app=no
+          [ "$CALLED" = true ] || app=$(gh api "repos/$GITHUB_REPOSITORY/compare/$RANGE" --jq '[.files[].filename|select(test("^game/(src|assets|modules|App|app|package)"))]|if length>0 then "yes" else "no" end' || echo no)
+          [ "$app" = yes ] && echo go=no >> "$GITHUB_OUTPUT" || echo go=yes >> "$GITHUB_OUTPUT"
+
   phone:
+    needs: look
+    if: needs.look.outputs.go == 'yes'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
