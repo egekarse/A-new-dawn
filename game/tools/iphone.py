@@ -232,20 +232,24 @@ def play(kind, port):
         moves, score, pairs = daily_game(time.strftime('%Y-%m-%d'))
         p.press(r'^Daily\.', 1.5)
         screen = p.nodes()
-        counting = stone = False
+        counting = stone = warned = False
         for slot, kind_, dealt, cells in moves:
             if slot < 0:
                 p.press('^Scissors', 0.3)
                 p.cut(screen, 7, cells[0])
             else:
                 p.move(screen, 7, slot, kind_, dealt, cells)
-            restarted = any('5 pairs until' in n[0] for n in p.nodes())
+            now = p.nodes()
+            if not warned and any('next pair leaves a stone' in n[0] for n in now):
+                warned = True
+                time.sleep(1.5)
+                lesson(must=True)
+            restarted = any('5 pairs until' in n[0] for n in now)
             counting |= not restarted
             if counting and restarted and not stone:
                 stone = True
                 time.sleep(1.5)
                 p.shot('stone')
-                lesson(must=True)
         time.sleep(2)
         p.shot('daily-over')
         p.find(f'^{score}$')

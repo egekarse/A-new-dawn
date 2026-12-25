@@ -1,6 +1,7 @@
 /** The wallet as it is saved, and the few things that change it. */
 import { useEffect, useState } from 'react';
 import { dayKey } from '../days';
+import { demoOn } from '../demo';
 import { getData, saveNow, update, useStore } from '../store';
 import { adDue, adShown, addLives, canSpend, finished, grant, spendLife, watched, type Wallet } from './rules';
 
@@ -17,7 +18,7 @@ export const wallet = {
   addLife: () => change((w) => addLives(w, 1, Date.now())),
   watched: () => change((w) => watched(w, dayKey(), Date.now())),
   finished: (levels?: number) => change((w) => finished(w, levels)),
-  adDue: () => adDue(getData().wallet, dayKey(), Date.now()),
+  adDue: () => !demoOn() && adDue(getData().wallet, dayKey(), Date.now()),
   adShown: () => change((w) => adShown(w, dayKey(), Date.now())),
   /** Resolves once the purchase is safely on the device. Only then may the store be told that it was delivered. */
   grant(id: string, receipt: string) {

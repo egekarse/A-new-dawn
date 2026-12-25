@@ -22,7 +22,7 @@ export function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number, infoMa
 type Controller = ReturnType<typeof useGame>;
 
 /** Board and tray, the same for every mode. */
-export function Table({ c, layout, hint, demo, finished }: { c: Controller; layout: ReturnType<typeof useFrame>; hint?: Step | null; demo?: Step | null; finished?: Finished }) {
+export function Table({ c, layout, hint, demo, teach, finished }: { c: Controller; layout: ReturnType<typeof useFrame>; hint?: Step | null; demo?: Step | null; teach?: boolean; finished?: Finished }) {
   const numbers = useStore((d) => d.settings.numbers);
   const { board, u, slots } = layout;
   const taps = useTaps();
@@ -44,7 +44,7 @@ export function Table({ c, layout, hint, demo, finished }: { c: Controller; layo
   return (
     <>
       <View style={{ position: 'absolute', left: board.x, top: board.y }}>
-        <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} finished={finished} onCut={c.onCut} onCell={taps ? c.onCell : undefined} />
+        <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} teach={teach} finished={finished} onCut={c.onCut} onCell={taps ? c.onCell : undefined} />
       </View>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         {demo && demoSlot >= 0 && !c.hover && (

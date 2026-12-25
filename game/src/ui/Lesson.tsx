@@ -29,7 +29,9 @@ function Play({ scene, label }: { scene: Scene; label: string }) {
   const [moving, setMoving] = useState(0);
   const W = g.w * U;
   const H = g.h * U;
-  const n = scene.p.length;
+  /** Pieces and scissors at once: the scissors have to be picked up first, so they lie beside the pieces. */
+  const tool = !!scene.s && !!scene.p;
+  const n = scene.p.length + (tool ? 1 : 0);
   const trayY = H + 14 + U * 0.75;
   const slotX = (i: number) => W / 2 + (i - (n - 1) / 2) * U * 1.9;
   /** The hand, and the piece it carries: how far from its place in the tray. */
@@ -59,7 +61,16 @@ function Play({ scene, label }: { scene: Scene; label: string }) {
           hx.value = first.x;
           hy.value = first.y;
           hand.value = withTiming(1, { duration: 200 });
-          if ('cut' in m) setCutting(true);
+          if ('cut' in m && tool) {
+            hx.value = slotX(n - 1);
+            hy.value = trayY;
+            await wait(500);
+            tap();
+            await wait(200);
+            setCutting(true);
+            hx.value = withTiming(first.x, glide);
+            hy.value = withTiming(first.y, glide);
+          } else if ('cut' in m) setCutting(true);
           await wait('cut' in m ? 900 : 380);
           if ('turn' in m) {
             tap();
@@ -115,7 +126,7 @@ function Play({ scene, label }: { scene: Scene; label: string }) {
   const rest = { transform: [{ scale: REST }] };
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ alignSelf: 'center', width: W, height: H + (n ? 14 + U * 1.5 : 0), marginVertical: 6 }} pointerEvents="none">
-      <Board g={g} u={U} hover={hover} hint={null} cutting={cutting} numbers={false} fx={fx} onCut={() => {}} />
+      <Board g={g} u={U} hover={hover} hint={null} cutting={cutting} numbers={false} fx={fx} teach onCut={() => {}} />
       {g.tray.map((p, i) => {
         if (!p) return null;
         const cells = pieceCells(p);
@@ -126,6 +137,11 @@ function Play({ scene, label }: { scene: Scene; label: string }) {
           </Animated.View>
         );
       })}
+      {tool && (
+        <View style={{ position: 'absolute', left: slotX(n - 1) - 22, top: trayY - 22, width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: cutting ? t.ink : t.line }}>
+          <Icon name="scissors" size={22} color={cutting ? t.bg : t.ink} />
+        </View>
+      )}
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, zIndex: 9, width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: t.ink, backgroundColor: 'rgba(255,255,255,0.35)' }, ring]} />
     </View>
   );

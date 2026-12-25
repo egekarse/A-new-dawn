@@ -105,7 +105,7 @@ def solve(i, density):
     w = level['b'].index('/')
     tray = list(level['p'])
     # As in src/data/lessons.ts.
-    if i + 1 in (3, 6, 8, 10):
+    if i + 1 in (3, 6, 8, 10, 11):
         lesson()
     for kind, *cells in level['a']:
         screen = nodes()
@@ -127,7 +127,7 @@ def daily(density):
     tap(find(r'^Daily\.'))
     time.sleep(1.5)
     screen = nodes()
-    counting = stone = False
+    counting = stone = warned = False
     for slot, kind, dealt, cells in moves:
         if slot < 0:
             tap(find('^Scissors'))
@@ -135,14 +135,19 @@ def daily(density):
             cut(screen, 7, cells[0])
         else:
             move(screen, 7, density, slot, kind, dealt, cells)
-        restarted = any('5 pairs until' in x[0] for x in past_lesson())
+        now = past_lesson()
+        if not warned and any('next pair leaves a stone' in x[0] for x in now):
+            # The card about stones comes before the first one, once the pair is gone.
+            warned = True
+            time.sleep(1.5)
+            past_lesson()
+        restarted = any('5 pairs until' in x[0] for x in now)
         counting |= not restarted
         if counting and restarted and not stone:
             # The counter has started again, so the first stone is down.
             stone = True
             time.sleep(1.5)
             shot('stone')
-            past_lesson()
     time.sleep(2)
     shot('daily-over')
     find(f'^{score}$')

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { chapterOf, LEVELS, PER_CHAPTER } from '../data/levels';
-import { knows, LESSON_AT } from '../data/lessons';
+import { debutOf, lessonFor } from '../data/lessons';
+import { useDemo } from '../demo';
 import { levelGame } from '../engine/game';
 import { hintFor, type Step } from '../engine/hint';
 import { fill, useStrings } from '../i18n';
@@ -182,7 +183,8 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const level = LEVELS[index]!;
   const start = useMemo(() => levelGame(level), [level]);
   /** The first chapter is for learning: everything in it is free. */
-  const limited = index >= FREE_LEVELS;
+  const unlimited = useDemo();
+  const limited = index >= FREE_LEVELS && !unlimited;
   const [saved] = useState(() => getData().open[index]);
   const c = useGame({ start: saved?.game ?? start, history: saved?.past, undoDepth: 50, label: useCallback(() => '', []) });
   const undos = useStore((d) => d.open[index]?.undos ?? UNDOS);
@@ -295,10 +297,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const look = !looked && fresh && !c.hover;
   const demo = index < 2 && !before && fresh && !look ? hintFor(level, start, [])!.step : null;
   const step = look ? 'look' : c.hover?.twin ? 'drop' : c.hover ? 'near' : 'drag';
-  const [lesson, setLesson] = useState(() => {
-    const id = LESSON_AT[index + 1];
-    return id && !before && !knows(id, getData()) ? id : null;
-  });
+  const [lesson, setLesson] = useState(() => (unlimited ? debutOf(index) : before ? null : lessonFor(index, getData())));
   const tip = s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
   const line = c.hover?.tooLate ? s.already : c.cutting && !tip ? s.snipHere : guided && fresh ? s.guide[step] : tip;
 
@@ -357,11 +356,11 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
           </Txt>
         ) : null}
       </View>
-      <Table c={c} layout={layout} hint={look ? { kind: 'x', cells: start.cells.flatMap((q, i) => (q > 0 ? [i] : [])) } : hint} demo={demo} finished={pairs} />
+      <Table c={c} layout={layout} hint={look ? { kind: 'x', cells: start.cells.flatMap((q, i) => (q > 0 ? [i] : [])) } : hint} demo={demo} teach={guided} finished={pairs} />
       {won && c.settled && <Won index={index} rect={layout.tray} isNew={!before} gift={whole} go={go} />}
       <Presence>{failed && c.settled && (lost || !limited) && <Failed beside={layout.wide ? layout.head : true} title={c.game.tray.some(Boolean) ? s.lost : s.lostLevel} limited={limited} undo={undo} startOver={startOver} toShop={toShop} go={go} />}</Presence>
       {limited && !lesson && !won && !failed && <NoLives toShop={toShop} go={go} />}
-      <Presence>{lesson && <LessonCard id={lesson} onClose={() => setLesson(null)} />}</Presence>
+      <Presence>{lesson && <LessonCard id={lesson} key={lesson} onClose={() => setLesson(unlimited ? null : lessonFor(index, getData()))} />}</Presence>
       <Presence>
         {sheet === 'restart' && (
           <Sheet onClose={() => setSheet(null)}>

@@ -174,8 +174,6 @@ export function useGame({
     const h = shown.current;
     if (s && h && h.cells.length === s.cells.length && h.cells.every((c, i) => c === s.cells[i])) return;
     const next = s ? preview(live.current, s.cells) : null;
-    // A tick under the finger the moment a twin comes within reach.
-    if (next?.twin && !h?.twin) feel.tick();
     shown.current = next;
     setHover(next);
   }, []);

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { CHAPTERS, isOpen, nextLevel, PER_CHAPTER } from '../data/levels';
+import { useDemo } from '../demo';
 import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
 import { Icon } from '../ui/Icon';
@@ -27,7 +28,8 @@ const Chapter = memo(function Chapter({ ch, u, solved, next, go }: { ch: number;
   const done = all.filter((i) => solved.has(i));
   const wells = all.filter((i) => !solved.has(i)).map((i) => outline([at(i % PER_CHAPTER)], u, u * 0.05, u * 0.24, 0)).join('');
   const paper = outline(done.map((i) => at(i % PER_CHAPTER)), u, u * 0.05, u * 0.24, u * 0.13);
-  const start = isOpen(all[0]!, solved);
+  const demo = useDemo();
+  const start = demo || isOpen(all[0]!, solved);
   return (
     <View style={{ marginBottom: 30 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
@@ -49,7 +51,7 @@ const Chapter = memo(function Chapter({ ch, u, solved, next, go }: { ch: number;
         </Svg>
         {all.map((i) => {
           const [x, y] = at(i % PER_CHAPTER);
-          const open = isOpen(i, solved);
+          const open = demo || isOpen(i, solved);
           const has = solved.has(i);
           return (
             <Pressable

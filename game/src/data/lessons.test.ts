@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { fit, isNext, place, snip, STONE } from '../engine/game';
-import { knows, SCENES, sceneGame } from './lessons';
+import { debutOf, knows, lessonFor, SCENES, sceneGame } from './lessons';
+import { LEVELS } from './levels';
 
 it('every lesson plays by the rules and ends with a pair', () => {
   for (const [name, s] of Object.entries(SCENES)) {
@@ -34,4 +35,17 @@ it('comes only once', () => {
   expect(knows('cut', { seen: ['cut'], solved: [] })).toBe(true);
   expect(knows('cut', { seen: [], solved: [9] })).toBe(true);
   expect(knows('fifth', { seen: [], solved: [9] })).toBe(false);
+});
+it('meets every rule before the first level that uses it, also after skipping', () => {
+  const met: string[] = [];
+  LEVELS.forEach((_, i) => {
+    for (let id = lessonFor(i, { seen: met, solved: [] }); id; id = lessonFor(i, { seen: met, solved: [] })) {
+      expect(debutOf(i)).toBe(id);
+      met.push(`${i + 1} ${id}`, id);
+    }
+  });
+  expect(met.filter((m) => m.includes(' '))).toEqual(['3 turn', '6 mirror', '8 once', '10 cut', '11 bridge', '16 lives', '77 stone', '106 both', '121 order']);
+  // Levels 1 and 2 solved, 3 to 5 skipped: turning still comes first, then the mirror.
+  expect(lessonFor(6, { seen: [], solved: [0, 1] })).toBe('turn');
+  expect(lessonFor(5, { seen: [], solved: [0, 1] })).toBe('mirror');
 });

@@ -20,6 +20,8 @@ export type Settings = {
   offers: boolean;
   /** Keep a copy in the player's own iCloud or Google Play Games account. */
   cloud: boolean;
+  /** See demo.ts. Means nothing in a store build. */
+  demo: boolean;
 };
 
 export type DailyResult = {
@@ -64,7 +66,7 @@ export type Data = {
 
 const FRESH: Data = {
   v: 1,
-  settings: { theme: 'system', lang: 'system', sound: true, haptics: true, numbers: false, calm: false, taps: false, remind: false, offers: false, cloud: true },
+  settings: { theme: 'system', lang: 'system', sound: true, haptics: true, numbers: false, calm: false, taps: false, remind: false, offers: false, cloud: true, demo: false },
   solved: [],
   album: {},
   best: 0,

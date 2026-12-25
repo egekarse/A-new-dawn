@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
+import { DEMO } from '../demo';
 import { fill, useStrings } from '../i18n';
 import { resetProgress, setSetting, useStore, type Settings } from '../store';
 import { cloud } from '../cloud/cloud';
@@ -88,7 +89,7 @@ export function SettingsScreen({ go }: { go: Go }) {
   const [ask, setAsk] = useState(false);
   const [choices, setChoices] = useState<(() => void) | null>(null);
   useEffect(() => void ads.choices().then((f) => setChoices(() => f)), []);
-  const flag = (label: string, k: 'sound' | 'haptics' | 'numbers' | 'calm' | 'taps') => (
+  const flag = (label: string, k: 'sound' | 'haptics' | 'numbers' | 'calm' | 'taps' | 'demo') => (
     <Choice label={label} value={v[k]} options={[[true, s.on], [false, s.off]]} onPick={(x) => setSetting(k, x)} />
   );
   const [blocked, setBlocked] = useState(false);
@@ -130,6 +131,14 @@ export function SettingsScreen({ go }: { go: Go }) {
         <Txt kind="small" style={{ marginTop: -10, marginBottom: 18 }}>
           {s.tapsNote}
         </Txt>
+        {DEMO && (
+          <>
+            {flag(s.demo, 'demo')}
+            <Txt kind="small" style={{ marginTop: -10, marginBottom: 18 }}>
+              {s.demoNote}
+            </Txt>
+          </>
+        )}
         <Txt kind="title" style={{ marginTop: 14, marginBottom: 8, fontSize: 22, lineHeight: 30 }}>
           {s.howTo}
         </Txt>

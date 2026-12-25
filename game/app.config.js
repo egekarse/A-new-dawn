@@ -36,7 +36,7 @@ const keepOnUnfold = (config) =>
 
 module.exports = ({ config }) => {
   if (STORE && process.env.EXPO_PUBLIC_TEST_SHOP === '1') throw new Error('A store build cannot have the test shop.');
-  config.extra = { ...config.extra, liveAds: STORE };
+  config.extra = { ...config.extra, liveAds: STORE, demo: !STORE };
   config.plugins.push('expo-iap', ['react-native-google-mobile-ads', { androidAppId: ADMOB_APP.android, iosAppId: ADMOB_APP.ios, delayAppMeasurementInit: true }]);
   // Reminders are planned on the phone. There is no push server, so iOS needs no push right.
   config.plugins.push(['expo-notifications', { icon: './assets/notification-icon.png', color: '#F2583E', enableRemoteNotifications: false }]);

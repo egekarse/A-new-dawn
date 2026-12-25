@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { blobsOf, newGame, points, status, STONE, type Game, type Pair } from '../engine/game';
+import { blobsOf, newGame, points, status, STONE, untilStone, type Game, type Pair } from '../engine/game';
 import { knows, type LessonId } from '../data/lessons';
 import { goalOf, longDate, onTime, shift, streakOf } from '../days';
 import { hashSeed } from '../engine/rng';
@@ -42,6 +42,9 @@ type Lesson = 'usedNow' | 'growIt' | 'cutEarned' | 'stoneLeft';
 
 const stones = (g: Game) => g.cells.filter((c) => c === STONE).length;
 
+/** What someone has to know for the first move, if they came here before the levels taught it. */
+const firstRule = () => (['match', 'turn'] as const).find((id) => !knows(id, getData())) ?? null;
+
 /** Explains a rule in the moment it first matters, twice at most, and only until the next move. */
 function useLesson(g: Game, show: (id: LessonId) => void): Lesson | null {
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -55,9 +58,15 @@ function useLesson(g: Game, show: (id: LessonId) => void): Lesson | null {
     }
     const outlined = (x: Game) => [...blobsOf(x).values()].filter((b) => x.used.includes(shapeKey(points(x, b)))).length;
     const seen = getData().seen;
-    // The first stone and the first cut have a card of their own, once the pair is gone.
-    const card = stones(g) > stones(old) ? 'fifth' : g.snips > old.snips ? 'cut' : null;
-    if (card && status(g) === 'playing' && !knows(card, getData())) {
+    // A rule gets its card before it matters: used shapes after the first pair, stones just before the first one,
+    // scissors when a cut is earned. They wait until the pair is gone.
+    const rules: [LessonId, boolean][] = [
+      ['once', g.used.length > 0],
+      ['fifth', untilStone(g) === 1 || stones(g) > 0],
+      ['cut', g.snips > old.snips],
+    ];
+    const card = rules.find(([id, now]) => now && !knows(id, getData()))?.[0];
+    if (card && status(g) === 'playing') {
       setLesson(null);
       const id = setTimeout(() => show(card), 1400);
       return () => clearTimeout(id);
@@ -138,7 +147,11 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** What the bar under the score fills up to. */
   const target = daily ? (goal ?? 0) : record.best;
   const firstTime = best === 0 && results.length === 0 && g.placed < 2;
-  const [card, setCard] = useState<LessonId | null>(() => (g.placed === 0 && !knows('once', getData()) ? 'once' : null));
+  const [card, setCard] = useState<LessonId | null>(() => (g.placed === 0 ? firstRule() : null));
+  // Everyone starts with two cuts, so the scissors may be picked up before one is earned.
+  useEffect(() => {
+    if (c.cutting && !knows('cut', getData())) setCard('cut');
+  }, [c.cutting]);
   const lesson = useLesson(g, setCard);
 
   return (
@@ -183,7 +196,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
         <ShapeStrip g={g} width={layout.info.w} height={Math.max(36, Math.min(92, layout.info.h - 60 - BAR_H))} onPress={() => setSheet('used')} />
       </View>
       <Table c={c} layout={layout} />
-      <Presence>{card && <LessonCard id={card} onClose={() => setCard(null)} />}</Presence>
+      <Presence>{card && <LessonCard id={card} key={card} onClose={() => setCard(card === 'match' ? firstRule() : null)} />}</Presence>
       <Presence>
         {sheet === 'used' && (
           <Sheet onClose={() => setSheet(null)}>

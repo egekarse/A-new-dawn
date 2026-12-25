@@ -120,6 +120,28 @@ function Words({ title, note, u, big }: { title: string; note?: string; u: numbe
   );
 }
 
+/** The one coloured key in the top row, made like the pieces below it. */
+function ShopKey({ onPress }: { onPress: () => void }) {
+  const s = useStrings();
+  const t = useTheme();
+  const face = t.paper[0]!;
+  const ink = THEMES.light.ink;
+  return (
+    <Pressable onPress={onPress} hitSlop={4} accessibilityRole="button" accessibilityLabel={s.shop}>
+      {({ pressed }) => (
+        <View style={{ height: 46, borderRadius: 16, backgroundColor: edgeOf(face), paddingTop: pressed ? 3 : 0, paddingBottom: pressed ? 1 : 4 }}>
+          <View style={{ flex: 1, borderRadius: 16, backgroundColor: face, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14 }}>
+            <Icon name="shop" size={21} color={ink} />
+            <Txt kind="button" color={ink} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: 16, lineHeight: 22 }}>
+              {s.shop}
+            </Txt>
+          </View>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
 /** The pale button on a piece. It only shows where to press: the whole piece is the button. */
 function Knob({ icon, color, u, label }: { icon: IconName; color: string; u: number; label?: string }) {
   const h = Math.max(38, Math.min(60, u * 0.54));
@@ -203,7 +225,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
       <View style={{ marginTop: 10, width: across, height: 46, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Lives onPress={() => go({ name: 'shop' })} />
         <View style={{ flex: 1, alignItems: 'center' }}>{flat && name}</View>
-        <IconBtn name="shop" label={s.shop} onPress={() => go({ name: 'shop' })} />
+        <ShopKey onPress={() => go({ name: 'shop' })} />
         <IconBtn name="settings" label={s.settings} onPress={() => go({ name: 'settings' })} />
       </View>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'space-evenly' }}>

@@ -252,13 +252,13 @@ function StoneMark({ g, u, cell }: { g: Game; u: number; cell: number }) {
   );
 }
 
-/** Breathing outline for hints and for the twin under the finger. */
-function Ring({ g, u, cells, color }: { g: Game; u: number; cells: number[]; color: string }) {
+/** Outline for hints and for the shape under the finger. It breathes unless it is `still`. */
+function Ring({ g, u, cells, color, still }: { g: Game; u: number; cells: number[]; color: string; still?: boolean }) {
   const calm = useCalm();
   const v = useSharedValue(1);
   useEffect(() => {
-    if (!calm) v.value = withRepeat(withSequence(withTiming(0.35, { duration: 420 }), withTiming(1, { duration: 420 })), -1);
-  }, [v, calm]);
+    if (!calm && !still) v.value = withRepeat(withSequence(withTiming(0.35, { duration: 420 }), withTiming(1, { duration: 420 })), -1);
+  }, [v, calm, still]);
   const style = useAnimatedStyle(() => ({ opacity: v.value }));
   const pts = points(g, cells);
   return (
@@ -303,6 +303,7 @@ export function Board({
   numbers,
   fx,
   finished,
+  teach,
   onCut,
   onCell,
 }: {
@@ -315,6 +316,8 @@ export function Board({
   fx: Fx[];
   /** The pairs of a level that has just been solved. */
   finished?: Finished;
+  /** Points out the twin before the piece is let go. Only for the first level and the cards with new rules. */
+  teach?: boolean;
   onCut: (cell: number) => void;
   /** Given when pieces are placed with taps. */
   onCell?: (cell: number) => void;
@@ -354,12 +357,9 @@ export function Board({
         )}
         {hover && <Paper g={g} u={u} cells={hover.blob} look={hover.used ? 'used' : 'ghost'} color={paperFor(t, hover.blob.length)} />}
         {hover?.stone != null && <StoneMark g={g} u={u} cell={hover.stone} />}
-        {hover?.twin && (
-          <>
-            <Ring g={g} u={u} cells={hover.twin} color={t.ink} />
-            <Ring g={g} u={u} cells={hover.blob} color={t.ink} />
-          </>
-        )}
+        {/* The shape in the making is outlined wherever it is held, so that the outline never gives a match away. */}
+        {hover && !hover.used && <Ring g={g} u={u} cells={hover.blob} color={t.ink} still={!teach || !hover.twin} />}
+        {teach && hover?.twin && <Ring g={g} u={u} cells={hover.twin} color={t.ink} />}
         {hint && !hover && <Ring g={g} u={u} cells={hint} color={t.ink} />}
         {finished && <Finish g={g} u={u} shapes={finished.pairs} star={finished.star} from={last?.b[0] ?? 0} delay={last ? last.delay + MEET_MS : null} />}
         {fx.map((f) => (f.kind === 'pair' ? <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} /> : <Fade key={f.id} g={g} u={u} look={f.look} cells={f.cells} size={f.size} />))}

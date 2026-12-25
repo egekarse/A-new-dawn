@@ -9,6 +9,7 @@ import { canWatch, grown, isFree, nextLife, type ProductId } from '../shop/rules
 import { stage } from '../shop/testAds';
 import type { Bought } from '../shop/testBilling';
 import { useWallet, wallet } from '../shop/wallet';
+import { demoOn } from '../demo';
 import { Btn, IconBtn } from './controls';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './text';
@@ -69,11 +70,11 @@ export function WatchBtn({ label, onEarned, quiet }: { label: string; onEarned: 
   const t = useTheme();
   const { w } = useWallet();
   const [state, setState] = useState<'idle' | 'loading' | 'none'>('idle');
-  if (!canWatch(w, dayKey())) return null;
+  if (!demoOn() && !canWatch(w, dayKey())) return null;
   const watch = async () => {
     if (state === 'loading') return;
     setState('loading');
-    const ok = await ads.show('rewarded');
+    const ok = demoOn() || (await ads.show('rewarded'));
     setState(ok ? 'idle' : 'none');
     if (!ok) return;
     wallet.watched();
