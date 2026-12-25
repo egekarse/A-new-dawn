@@ -16,14 +16,14 @@ const album = Object.fromEntries('1 3 7 103 303 107 f 207 307 703 707 10107 1030
 const DATA = { v: 1, solved: [...Array(48).keys()].filter((i) => i !== 41), album, best: 1284, games: 9, results: [], endless: null, seen: ['usedNow', 'usedNow', 'growIt', 'growIt', 'cutEarned', 'cutEarned'] };
 
 const SHOTS = [
-  { id: 'twin', bg: '#1C9C6B', en: 'Find the twin', tr: 'Eşini bul', data: { endless: S.pair.g }, run: async (p, d) => { await d.open('endless'); await d.drag(S.pair.m, 7); await p.mouse.up(); await p.waitForTimeout(370); } },
+  { id: 'twin', bg: '#1C9C6B', en: '', tr: '', data: { endless: S.pair.g }, run: async (p, d) => { await d.open('endless'); await d.drag(S.pair.m, 7); await p.mouse.up(); await p.waitForTimeout(370); } },
   { id: 'fuse', bg: '#3552DB', en: 'Pieces that touch become one', tr: 'Değen parçalar birleşir', data: { endless: S.pair.g }, run: async (p, d) => { await d.open('endless'); await d.drag(S.pair.m, 7); await p.waitForTimeout(250); } },
-  { id: 'won', bg: '#EE7FAB', dark: true, en: 'Clear the board', tr: 'Tahtayı boşalt', run: async (p, d) => d.open('levels'), level: 89, solve: true },
+  { id: 'won', bg: '#EE7FAB', dark: true, en: 'Clear the board', tr: 'Tahtayı boşalt', run: async (p, d) => d.open('levels'), level: 130, solve: true },
   { id: 'stones', bg: '#A32652', en: 'Every fifth pair leaves a stone', tr: 'Her beşinci çift bir taş bırakır', data: { endless: S.stones }, run: async (p, d) => d.open('endless') },
   { id: 'levels', bg: '#F2583E', en: '150 levels, all solvable', tr: '150 bölüm, hepsi çözülebilir', run: async (p, d) => d.open('levels') },
   { id: 'cut', bg: '#8A3DB2', en: 'One cut leaves two twins', tr: 'Tek kesik, iki eş', run: async (p, d) => d.open('levels'), level: 35 },
   { id: 'shapes', bg: '#F7B02A', dark: true, en: '56 shapes to find', tr: 'Bulunacak 56 şekil', run: async (p, d) => d.open('shapes') },
-  { id: 'calm', bg: '#160E19', theme: 'dark', en: 'No ads. Works offline.', tr: 'Reklam yok, internet gerekmez', run: async () => {} },
+  { id: 'calm', bg: '#160E19', theme: 'dark', en: 'Light or dark, no internet needed', tr: 'Açık ya da koyu, internet gerekmez', run: async () => {} },
 ];
 const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Bölümler)\./, shapes: /^(Shapes|Şekiller)\./ };
 
@@ -49,7 +49,7 @@ const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Bölümler)\./
     if (s.level) data.solved = [...Array(s.level - 1).keys()];
     await p.addInitScript((d) => localStorage.setItem('tipatip/1', d), JSON.stringify(data));
     await p.goto('http://localhost:8155/');
-    await p.waitForTimeout(800);
+    await p.waitForTimeout(1800);
     const d = {
       open: async (n) => { await p.getByRole('button', { name: NAMES[n] }).click(); await p.waitForTimeout(600); },
       drag: async (m, W) => {
@@ -95,14 +95,14 @@ const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Bölümler)\./
       const top = h * 0.045 + (store === 'ios' ? h * 0.02 : 0);
       const pw = Math.min(w * (store === 'ios' ? 0.88 : 0.8), ((h - top - size * 2.9) / 800) * 412 * 1.0);
       await shoot(
-        `<body style="background:${s.bg};width:${w}px;height:${h}px;display:flex;flex-direction:column;align-items:center"><h1 style="color:${ink};font-size:${size}px;line-height:1.14;padding:${top}px ${pad}px 0;height:${top + size * 2.55}px;display:flex;align-items:center;justify-content:center;text-align:center;text-wrap:balance">${s[lang]}</h1><img src="data:image/png;base64,${shot}" style="width:${pw}px;border-radius:${pw * 0.09}px;border:${pw * 0.022}px solid #2B1830;margin-top:${size * 0.3}px"></body>`,
+        `<body style="${s[lang] ? '' : 'justify-content:center;'}background:${s.bg};width:${w}px;height:${h}px;display:flex;flex-direction:column;align-items:center">${s[lang] && `<h1 style="color:${ink};font-size:${size}px;line-height:1.14;padding:${top}px ${pad}px 0;height:${top + size * 2.55}px;display:flex;align-items:center;justify-content:center;text-align:center;text-wrap:balance">${s[lang]}</h1>`}<img src="data:image/png;base64,${shot}" style="width:${pw}px;border-radius:${pw * 0.09}px;border:${pw * 0.022}px solid #2B1830;margin-top:${s[lang] ? size * 0.3 : 0}px"></body>`,
         w, h, path.join(OUT, store, lang, `${i + 1}-${s.id}.png`),
       );
     }
   };
   for (const lang of ['en', 'tr']) await Promise.all(SHOTS.map((s, i) => job(s, i, lang)));
-  for (const [lang, line] of [['en', 'Find the twin'], ['tr', 'Eşini bul']])
-    await shoot(`<body style="background:#3552DB;width:1024px;height:500px;display:flex;align-items:center;gap:44px;padding-left:70px"><img src="data:image/png;base64,${icon}" style="width:380px;height:380px;margin:0 -20px"><div style="color:#FFF8F2"><div style="font-size:150px;line-height:1">Tıpatıp</div><div style="font-size:52px;line-height:1.3;color:#F7B02A">${line}</div></div></body>`, 1024, 500, path.join(OUT, 'play', lang, 'feature.png'));
+  for (const lang of ['en', 'tr'])
+    await shoot(`<body style="background:#3552DB;width:1024px;height:500px;display:flex;align-items:center;gap:44px;padding-left:70px"><img src="data:image/png;base64,${icon}" style="width:380px;height:380px;margin:0 -20px"><div style="color:#FFF8F2;font-size:150px;line-height:1;padding-bottom:14px">Tıpatıp</div></body>`, 1024, 500, path.join(OUT, 'play', lang, 'feature.png'));
   await browser.close();
   server.close();
 })();
