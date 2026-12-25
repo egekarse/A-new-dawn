@@ -42,13 +42,16 @@ I found no app or game that uses two crossed, stretched pictures to give two sea
 
 Real screens from the app were bent to the view from each seat (a 71 mm wide phone, eyes 33 cm away, 17° above the table) and given to separate AI readers who knew only their own seat.
 
-- Medium: both seats read all six Match tiles well enough to find the answer, every number in Count (one plain motif was mistaken for a 5, so look-alikes were removed), and every knot in Thread.
-- Count was shown again after its numbers were cut to one copy a tile: both seats read all eight numbers on the board.
+- Medium: both seats read all six Match tiles well enough to find the answer, and every knot in Thread.
 - Hard, where both pictures share a colour: red described all eight Match motifs correctly, but blue could make out only a few, because the repeats got in each other's way. Hard now shows fewer repeats, and a fresh reader in blue's seat then described all eight recognisably, though rating most of them 3 to 5 out of 5 for difficulty.
 - Secret note: both readers wrote down their own message without a mistake.
-- From straight above, a patient reader could still work out the answer by comparing shapes piece by piece, on Medium and on Hard. So the hiding is good enough for a game against the clock, but it is not a secret from someone determined to cheat.
+- From straight above, a patient reader could still work out the answer by comparing shapes piece by piece, on Medium and on Hard. Match now closes its board after ten seconds (eight on Hard) and a tap opens it again. Leaning in reads a tile at once, comparing from above takes far longer, so it no longer pays. It is still not a secret from someone determined to cheat.
+- Trail: one reader in blue's seat described its pictures in a few words each. Another in red's seat, given only those words, found the right tile at all five steps.
+- Colour blindness: the red and blue were run through simulations of the three common kinds. They stay far apart in all of them (colour difference 89 or more). Red on the dark ground is the weakest point, so Strong colours raises its contrast from 3.4 to at least 5.6.
+- First minute: two readers who knew nothing, one in English and one in Turkish, went through the opening screens and explained them back. Both got the seats, the leaning and the talking right. What they stumbled over was rewritten: when to lean, which edge, who draws, what repeated pictures mean, and Turkish lines that read stiffly.
+- Two weeks of daily sets were generated and judged. The old number game, Count, turned into reading numbers aloud by the third day, so Trail replaced it. The smallest Thread board always had the same way through; now ways are drawn from every possible one, and each player's own knots leave at least three that look open. Each weekday has its own mix.
 
-Not tested: real people on a real phone. Glare from a lamp at a low angle is the biggest unknown.
+Not tested: real people on a real phone. Glare from a lamp at a low angle is the biggest unknown. The reading check at the end of the guide is there to catch it.
 
 ## Sources
 

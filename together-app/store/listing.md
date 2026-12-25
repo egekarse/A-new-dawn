@@ -18,8 +18,8 @@ Every tile in İkilim is a little kilim with two pictures woven into it. Each on
 
 FOUR GAMES
 • Match: one tile looks the same to both of you. Find it and press it together.
-• Count: tap the numbers in order. Each one shows to only one of you.
-• Thread: cross the board without hitting a knot. You each see half of them.
+• Trail: say what you see on the gold tile. They see it somewhere else, tap it, and you go on from there.
+• Thread: reach the flag without hitting a knot. You each see half of them.
 • Race: find yours before they find theirs.
 
 A DAILY WEAVE
@@ -35,7 +35,7 @@ YOUR OWN WORDS
 Is that a scorpion or an angry ant? Name what you saw, and build a dictionary only you two speak. Learn what Anatolian weavers call the old motifs.
 
 ONE PHONE IS ENOUGH
-No second download, no account, no ads, no connection needed. Everything stays on your phone. If leaning is hard, the app can tilt the board for you.
+No second download, no account, no ads, no connection needed. Everything stays on your phone. If leaning is hard, the app can tilt the board for you. If the screen shines or colours are hard to tell apart, switch on strong colours.
 
 In English and Turkish.
 
@@ -54,8 +54,8 @@ Bir telefonu masaya düz koyun. Alt kenara oturup eğilin: bir ev görüyorsunuz
 
 DÖRT OYUN
 • Eşini Bul: karelerden biri ikinize de aynı görünür. Bulun, birlikte basın.
-• Say: sayılara sırayla dokunun. Her sayıyı yalnızca biriniz görür.
-• İplik: düğüme takılmadan karşıya geçin. Düğümlerin yarısı sizde, yarısı onda.
+• İz: sarı karede ne gördüğünüzü anlatın. O aynı resmi başka bir karede görür, dokunur, oradan devam edersiniz.
+• İplik: düğüme takılmadan bayrağa ulaşın. Düğümlerin yarısı sizde, yarısı onda.
 • Yarış: seninkini ondan önce bul.
 
 GÜNÜN DOKUMASI
@@ -71,6 +71,6 @@ KENDİ SÖZLÜĞÜNÜZ
 O bir akrep mi, kızgın bir karınca mı? Gördüğünüze ad verin, yalnızca ikinizin bildiği bir sözlük kurun. Eski motiflere Anadolu dokumacılarının ne dediğini öğrenin.
 
 TEK TELEFON YETER
-İkinci bir indirme, hesap, reklam ya da internet yok. Her şey telefonunuzda kalır. Eğilmek zor geliyorsa uygulama tahtayı sizin için eğer.
+İkinci bir indirme, hesap, reklam ya da internet yok. Her şey telefonunuzda kalır. Eğilmek zor geliyorsa uygulama tahtayı sizin için eğer. Ekran parlıyorsa ya da renkleri ayırmak zorsa güçlü renkleri açın.
 
 Türkçe ve İngilizce.
