@@ -235,7 +235,20 @@ g = sh(f'dumpsys gfxinfo {PKG}')
 print('\n'.join(re.findall(r'(?:Total frames|Janky frames|\d+th percentile|\d+th gpu percentile).*', g)[:14]))
 
 check('back to the list', lambda: (sh('input keyevent BACK'), time.sleep(0.8), find('^Level 14$'), shot('levels')))
-check('back to home', lambda: (sh('input keyevent BACK'), time.sleep(0.8), find(r'^Endless\.')))
+
+
+def back_home():
+    """After eight solved levels the menu brings up the phone's own question, with nothing of ours before it."""
+    sh('input keyevent BACK')
+    time.sleep(2)
+    shot('question')
+    tap(find("^Don.t allow$"))
+    time.sleep(1)
+    find(r'^Endless\.')
+    shot('home-later')
+
+
+check('the phone asks about reminders, once back at home', back_home)
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
