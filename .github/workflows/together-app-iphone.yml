@@ -16,7 +16,7 @@ concurrency:
 jobs:
   iphone:
     if: ${{ !github.event.repository.private }}
-    runs-on: macos-26-intel # The arm64 Macs were often out of reach. The script works on both.
+    runs-on: macos-26 # macos-26-intel is free too and easier to get, but several times slower.
     timeout-minutes: 90
     defaults: { run: { working-directory: together-app } }
     steps:

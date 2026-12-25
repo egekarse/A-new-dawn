@@ -116,6 +116,19 @@ class Phone:
         self.tap(self.find(p, **k))
         time.sleep(0.9)
 
+    def has(self, pattern):
+        return any(re.search(pattern, n[0]) for n in self.seen())
+
+    def step(self, press, then):
+        """Tap until the next screen is there. A busy Mac can lose a tap."""
+        for _ in range(4):
+            if self.has(press): self.tap(self.find(press))
+            try:
+                self.find(then, wait=6); time.sleep(0.5); return
+            except RuntimeError:
+                pass
+        raise RuntimeError(f'{press} does not lead to {then}')
+
     def drag(self, y0, y1):
         self.fingers([(0, self.w / 2, self.h * y0), (350, self.w / 2, self.h * y1), (500, self.w / 2, self.h * y1)])
         time.sleep(0.9)
@@ -155,7 +168,12 @@ def play(kind, port):
         except Exception as e:
             failed.append(f'{kind}: {name}'); print('FAIL', name, str(e)[:900], flush=True)
             p.shot('fail-' + re.sub(r'\W+', '-', name))
-            p.open()
+            try:
+                p.open()
+                # A guide that was not finished comes back at every start.
+                if p.has('^Skip$'): p.step('^Skip$', '^One phone. Two views.$')
+            except Exception as e:
+                print('could not start again:', str(e)[:300], flush=True)
 
     def sit():
         red, blue = p.find('seat-red', by=1), p.find('seat-blue', by=1)
@@ -175,10 +193,10 @@ def play(kind, port):
 
     def guide():
         time.sleep(1.5); p.shot('learn-1')
-        for i in (2, 3, 4):
-            p.tap_text('^Next$'); p.shot(f'learn-{i}')
-        p.tap_text('^Play a first game$'); p.shot('ready')
-        p.tap_text('^Close$'); home(); p.shot('home')
+        for i, title in ((2, '^Lay the phone flat'), (3, '^Now lean down low$'), (4, '^Can you both read it')):
+            p.step('^Next$', title); p.shot(f'learn-{i}')
+        p.step('^Play a first game$', '^Red: tap when ready$'); p.shot('ready')
+        p.step('^Close$', '^One phone. Two views.$'); p.shot('home')
     check('guide', guide)
 
     def daily():

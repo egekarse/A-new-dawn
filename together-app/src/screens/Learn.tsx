@@ -87,12 +87,12 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
 
   return (
     <View key={scale} style={{ flex: 1, flexDirection: wide ? 'row' : 'column', backgroundColor: t.bg }}>
-      <View style={{ width: paneW, height: paneH, backgroundColor: BOARD.bg, alignItems: 'center', justifyContent: 'center', paddingTop: step === 2 ? 0 : inset.top }}>
+      <View style={{ width: paneW, height: paneH, backgroundColor: BOARD.bg, alignItems: 'center', justifyContent: 'center', paddingTop: inset.top }}>
         {step === 0 && <Tilt size={art} />}
         {step === 1 && <Rise><Seats size={art + 30} ratio={width / height} red={s.red} blue={s.blue} /></Rise>}
         {step === 2 && (
           <Rise>
-            <TileArtView key={save.settings.lean} tile={{ red: 'open', blue: 'open' }} w={paneW - 24} h={paneH - (wide ? 24 : inset.top + 16)} stretch={STRETCH[save.settings.lean]} cover={0.1} pad={6} />
+            <TileArtView key={save.settings.lean} tile={{ red: 'open', blue: 'open' }} w={paneW - 24} h={paneH - inset.top - (wide ? 24 : 14)} stretch={STRETCH[save.settings.lean]} cover={0.1} pad={6} />
           </Rise>
         )}
         {step === 3 && (
