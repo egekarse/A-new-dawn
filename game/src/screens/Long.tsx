@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { blobsOf, newGame, points, STONE, type Game, type Pair } from '../engine/game';
-import { longDate, onTime, shift, streakOf } from '../days';
+import { goalOf, longDate, onTime, shift, streakOf } from '../days';
 import { hashSeed } from '../engine/rng';
 import { shapeKey } from '../engine/shape';
 import { fill, num, useLang, useStrings } from '../i18n';
@@ -67,6 +67,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const lang = useLang();
   const daily = mode === 'daily';
   const [day] = useState(() => past ?? openDay());
+  const goal = daily ? goalOf(day) : null;
   const slot = past ? 'past' : 'daily';
   const fresh = useCallback(() => newGame(mode, daily ? hashSeed(`daily ${day}`) : newSeed()), [mode, daily, day]);
   const [start] = useState(() => {
@@ -113,6 +114,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** The last seven days, today at the end. */
   const week = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
   const played = onTime(results);
+  const met = goal !== null && g.score >= goal;
   const firstTime = best === 0 && results.length === 0 && g.placed < 2;
   const lesson = useLesson(g);
 
@@ -150,7 +152,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               <Txt kind="number" style={{ flex: 1 }} accessibilityLabel={`${s.score} ${g.score}`}>
                 {num(g.score, lang)}
               </Txt>
-              <Txt kind="small">{daily ? fill(s.piecesLeft, { n: left }) : best > 0 ? fill(s.best, { n: num(Math.max(best, g.score), lang) }) : ''}</Txt>
+              <Txt kind="small">{daily ? [goal && (met ? s.goalMet : fill(s.goal, { n: goal })), fill(s.piecesLeft, { n: left })].filter(Boolean).join(' · ') : best > 0 ? fill(s.best, { n: num(Math.max(best, g.score), lang) }) : ''}</Txt>
             </>
           )}
         </View>
@@ -185,7 +187,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       {over && c.settled && (
         <Sheet>
           <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
-            {newBest ? s.newBest : past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
+            {newBest ? s.newBest : met ? s.goalBeaten : past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
           </Txt>
           <Txt kind="number" center style={{ fontSize: 64, lineHeight: 74 }}>
             {num(g.score, lang)}
@@ -197,8 +199,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: 4 }}>
             <Stat label={s.pairs} value={String(g.log.length)} />
-            <Stat label={s.biggest} value={String(top)} />
-            {daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
+            {goal ? <Stat label={s.goalLabel} value={num(goal, lang)} /> : <Stat label={s.biggest} value={String(top)} />}
+            {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
           </View>
           {daily && !past && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
           {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}

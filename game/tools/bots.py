@@ -3,8 +3,11 @@
 
 python3 tools/bots.py           endless games, about two minutes
 python3 tools/bots.py levels    how hard each level is, as log10 of the tries four solvers need
+python3 tools/bots.py goals     writes the goal of every daily game to src/data/goals.json, about one minute
 """
-import json, math, os, statistics, subprocess, sys, tempfile
+import datetime, json, math, os, statistics, subprocess, sys, tempfile
+
+from plays import daily_seed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TMP = tempfile.mkdtemp()
@@ -58,4 +61,20 @@ def levels():
         print(f'chapter {c // 15 + 1}: {statistics.mean(chapter):.2f}  |', ' '.join(f'{x:.1f}' for x in chapter))
 
 
-levels() if 'levels' in sys.argv else endless()
+def goals(first='2026-12-01', years=5):
+    """What a careful bot scores that day, in tens, kept between 140 and 260 so that no day is a gift or out of reach."""
+    exe = build('bots')
+    day = datetime.date.fromisoformat(first)
+    seeds = [str(daily_seed(str(day + datetime.timedelta(i)))) for i in range(years * 365)]
+    parts = [subprocess.Popen([exe, 'goals'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for _ in range(4)]
+    for i, p in enumerate(parts):
+        p.stdin.write('\n'.join(seeds[i::4]))
+        p.stdin.close()
+    out = [0] * len(seeds)
+    for i, p in enumerate(parts):
+        out[i::4] = [max(14, min(26, int(x) // 10)) for x in p.stdout.read().split()]
+    json.dump({'first': first, 'tens': out}, open(f'{HERE}/../src/data/goals.json', 'w'), separators=(',', ':'))
+    print(len(out), 'days, the middle goal is', statistics.median(out) * 10)
+
+
+{'levels': levels, 'goals': goals}.get(sys.argv[-1], endless)()

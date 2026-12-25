@@ -142,7 +142,7 @@ def daily(density):
     # Two buttons have this name; the lower one is in the panel.
     tap(max((n[2:] for n in nodes() if n[0] == 'Calendar'), key=lambda b: b[1]))
     time.sleep(1)
-    find(r'^\d+ \w+, ' + str(score) + '$')
+    find(r'^\d+ \w+, ' + str(score) + r'\b')
     shot('calendar')
     sh('input keyevent BACK')
     time.sleep(1)

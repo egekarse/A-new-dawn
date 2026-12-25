@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { dayKey, FIRST_DAY, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
+import { dayKey, FIRST_DAY, goalOf, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { useStore } from '../store';
 import { Btn, IconBtn } from '../ui/controls';
@@ -38,6 +38,8 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const paper = draw(cells);
   const wells = days.flatMap((day, i) => (day && can(day) && !time.has(day) ? [draw([at(i)])] : [])).join('');
   const late = days.flatMap((day, i) => (day && of(day)?.late ? [outline([at(i)], u, u * 0.1, u * 0.19, 0)] : [])).join('');
+  const met = (r: { day: string; score: number }) => r.score >= (goalOf(r.day) ?? Infinity);
+  const goal = goalOf(open);
   const shown = of(open);
   const streak = streakOf(results);
   return (
@@ -78,7 +80,7 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
               disabled={!can(day)}
               onPress={() => (r ? setOpen(day) : go(day === today ? { name: 'daily' } : { name: 'daily', day }))}
               accessibilityRole="button"
-              accessibilityLabel={`${longDate(day, lang)}, ${r ? `${num(r.score, lang)}${r.late ? `, ${s.dayLate}` : ''}` : s.dayOpen}`}
+              accessibilityLabel={`${longDate(day, lang)}, ${r ? `${num(r.score, lang)}${met(r) ? `, ${s.goalMet}` : ''}${r.late ? `, ${s.dayLate}` : ''}` : s.dayOpen}`}
               accessibilityState={{ disabled: !can(day), selected: !!mark }}
               style={({ pressed }) => ({ position: 'absolute', left: x * u, top: y * u, width: u, height: u, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : can(day) ? 1 : 0.45 })}
             >
@@ -88,6 +90,7 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
               <Txt kind="button" color={time.has(day) ? t.onPaper : t.ink}>
                 {Number(day.slice(8))}
               </Txt>
+              {r && met(r) && <View style={{ position: 'absolute', bottom: u * 0.14, width: 5, height: 5, borderRadius: 3, backgroundColor: time.has(day) ? t.onPaper : color }} />}
             </Pressable>
           );
         })}
@@ -100,6 +103,7 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
             </Txt>
             <Txt kind="title">{num(shown.score, lang)}</Txt>
           </View>
+          {goal && <Txt kind="small">{met(shown) ? `${s.goalMet} · ${goal}` : fill(s.goal, { n: goal })}</Txt>}
           {shown.used && shown.used.length > 0 && (
             <>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

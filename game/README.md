@@ -36,6 +36,7 @@ The same run plays the APK on an Android emulator, and a second one plays a buil
 | `src/days.ts` | Dates, days in a row and the calendar grid. |
 | `src/i18n.ts` | All text, English and Turkish. |
 | `src/data/levels.json` | The levels, each with one proven solution. |
+| `src/data/goals.json` | The goal of each daily game until late 2031, from `python3 tools/bots.py goals`. Run it again after changing the rules or the dealing. |
 | `tools/` | Generators for levels, sounds and icons, bots for the balance, the emulator test. None run at build time. |
 | `store/` | Store text, screenshots and privacy text. |
 

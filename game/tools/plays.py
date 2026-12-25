@@ -33,16 +33,21 @@ def cell_at(board, w, cell):
     return board[0] + (cell % w + 0.5) * u, board[1] + (cell // w + 0.5) * u
 
 
-def daily_game(day):
-    """The daily game of a day like 2026-12-25, played by tools/bots.cpp: moves (slot or -1 for a cut, kind, dealt, cells), score, pairs."""
+def daily_seed(day):
+    """Same as hashSeed in src/engine/rng.ts."""
     seed = 2166136261
     for c in 'daily ' + day:
         seed = ((seed ^ ord(c)) * 16777619) & 0xFFFFFFFF
+    return seed - 2**32 if seed >= 2**31 else seed
+
+
+def daily_game(day):
+    """The daily game of a day like 2026-12-25, played by tools/bots.cpp: moves (slot or -1 for a cut, kind, dealt, cells), score, pairs."""
     # On a Mac the plain g++ is clang, which lacks a header the bots use.
     gcc = next(c for c in ('g++-15', 'g++-14', 'g++-13', 'g++-12', 'g++') if shutil.which(c))
     bots = os.path.join(tempfile.mkdtemp(), 'bots')
     subprocess.run([gcc, '-O3', '-std=c++20', '-w', '-o', bots, os.path.join(HERE, 'bots.cpp')], check=True)
-    out = subprocess.run([bots, 'moves', str(seed - 2**32 if seed >= 2**31 else seed)], capture_output=True, text=True, check=True).stdout
+    out = subprocess.run([bots, 'moves', str(daily_seed(day))], capture_output=True, text=True, check=True).stdout
     *lines, end = out.strip().split('\n')
     moves = []
     for line in lines:

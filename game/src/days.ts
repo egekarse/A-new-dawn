@@ -1,4 +1,5 @@
 /** Days as text like 2026-12-25, and what follows from the list of daily results. */
+import goals from './data/goals.json';
 import type { DailyResult } from './store';
 
 /** The first day that can be played. */
@@ -18,6 +19,12 @@ export const shift = (day: string, by: number) => {
   d.setDate(d.getDate() + by);
   return dayKey(d);
 };
+
+/** The score to beat that day, or null after the last day in goals.json. `python3 tools/bots.py goals` writes more. */
+export function goalOf(day: string): number | null {
+  const tens = goals.tens[Math.round((dateOf(day).getTime() - dateOf(goals.first).getTime()) / 86_400_000)];
+  return tens ? tens * 10 : null;
+}
 
 const locale = (lang: string) => (lang === 'tr' ? 'tr-TR' : 'en-GB');
 export const longDate = (day: string, lang: string) => dateOf(day).toLocaleDateString(locale(lang), { day: 'numeric', month: 'long' });
