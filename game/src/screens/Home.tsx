@@ -77,13 +77,12 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const best = useStore((d) => d.best);
   const album = useStore((d) => d.album);
   const results = useStore((d) => d.results);
-  const line = useLanding(intro, 760, { y: 10 });
   const W = width - inset.left - inset.right;
   const H = height - inset.top - inset.bottom;
   const wide = W > H * 0.82;
   const gap = Math.max(16, Math.min(28, W * 0.045));
   const u = wide ? Math.min((H - 40) / 4, (W - gap * 3) / 2 / 4, 130) : Math.min((W - gap * 2) / 4, (H - 90) / 6.6, 130);
-  const lu = wide ? Math.min((W - gap * 3 - u * 4) / LOGO_W, H / 7, 60) : Math.min((u * 4) / LOGO_W, (H - 4 * u - 120) / LOGO_H, 60);
+  const lu = wide ? Math.min((W - gap * 3 - u * 4) / LOGO_W, H / 7, 60) : Math.min((u * 4) / LOGO_W, (H - 4 * u - 84) / LOGO_H, 60);
   const today = results.find((r) => r.day === dayKey());
   const streak = streakOf(results);
   const found = FAMILIES.flat().filter((k) => album[k]).length;
@@ -111,13 +110,8 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
           justifyContent: wide ? 'space-evenly' : 'space-between',
         }}
       >
-        <View style={{ flex: wide ? undefined : 1, justifyContent: 'center', gap: lu * 0.55 }}>
+        <View style={{ flex: wide ? undefined : 1, justifyContent: 'center' }}>
           <Logo u={lu} intro={intro} />
-          <Animated.View style={line}>
-            <Txt kind="title" style={{ fontSize: Math.max(18, lu * 0.72), lineHeight: Math.max(26, lu) }}>
-              {s.tagline}
-            </Txt>
-          </Animated.View>
         </View>
         <View style={{ width: 4 * u, height: 4 * u }}>
           <Tile big intro={intro} from={{ i: 0, x: -0.6 }} cells={LEVELS_AT} u={u} color={t.paper[3]!} label={first ? s.play : s.levels} note={fill(s.solvedOf, { n: solved.length, total: LEVELS.length })} text={[0, 0]} onPress={() => go(first ? { name: 'level', index: nextLevel(new Set()) } : { name: 'levels' })} />

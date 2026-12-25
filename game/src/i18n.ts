@@ -4,7 +4,6 @@ import type { NoteKey } from './remind/plan';
 import { getData, useStore } from './store';
 
 const en = {
-  tagline: 'Find the twin',
   play: 'Play',
   levels: 'Levels',
   endless: 'Endless',
@@ -254,7 +253,6 @@ const en = {
 };
 
 const tr: typeof en = {
-  tagline: 'Eşini bul',
   play: 'Oyna',
   levels: 'Bölümler',
   endless: 'Sonsuz',
