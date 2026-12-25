@@ -32,15 +32,16 @@ jobs:
         id: built
         with:
           path: game/built
-          key: tipatip-ios-${{ runner.arch }}-${{ hashFiles('game/src/**', 'game/assets/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
-      - name: Build for the simulator, unsigned
+          key: tipatip-ios-signed-${{ runner.arch }}-${{ hashFiles('game/src/**', 'game/assets/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
+      # Signed for this machine only, without any account. Without it the simulator refuses notifications and the keychain.
+      - name: Build for the simulator
         if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           npx expo prebuild -p ios
           scheme=$(basename ios/*.xcworkspace .xcworkspace)
           xcodebuild -workspace "ios/$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual COMPILER_INDEX_STORE_ENABLE=NO \
             > build.log 2>&1 || { grep -E 'error:|BUILD FAILED' build.log | head -40; tail -40 build.log; exit 1; }
           mkdir built && cp -R ios/build/Build/Products/Release-iphonesimulator/*.app built/
       - uses: actions/cache/save@v4

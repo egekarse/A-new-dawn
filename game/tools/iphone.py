@@ -239,6 +239,9 @@ def play(kind, port):
         for name in ('Endless', 'Shapes', 'Settings'):
             p.press(rf'^{name}\b')
             p.shot(name.lower())
+            if name == 'Endless':
+                # Only who has not met the rule in level 8 gets its card here.
+                lesson()
             p.press('^Home$' if name == 'Endless' else '^Back$')
     check('endless, shapes and settings', pages)
 
@@ -255,7 +258,12 @@ def play(kind, port):
         p.tap(*middle(min((n[2:] for n in screen if n[0] == 'On' and n[3] > top and n[4] > n[2]), key=lambda b: b[1])))
         time.sleep(2)
         p.shot('ask')
-        p.call('POST', p.session + '/alert/accept', {})
+        try:
+            p.call('POST', p.session + '/alert/accept', {})
+        except RuntimeError:
+            log = simctl('spawn', p.id, 'log', 'show', '--last', '1m', '--style', 'compact', '--predicate', 'process == "Tipatip" AND (subsystem CONTAINS "notification" OR subsystem CONTAINS[c] "react")').stdout
+            print('\n'.join(log.splitlines()[-25:]), flush=True)
+            raise RuntimeError(f'no question from the phone. There is: {[n[0] for n in p.nodes() if n[0]][:40]}')
         time.sleep(2)
         # Only shown once the phone has agreed.
         p.find('^Send one in 10')
