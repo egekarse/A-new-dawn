@@ -41,3 +41,9 @@ yarn-error.*
 /android
 web-app/
 answers.json
+
+# what the phone tests leave behind
+phone/
+iphone/
+built/
+build.log

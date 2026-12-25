@@ -2,7 +2,7 @@ name: İkilim
 
 on:
   push:
-    paths: ['together-app/**', '.github/workflows/together-app.yml', '!together-app/store/**', '!together-app/**/*.md', '!together-app/scripts/phone.py']
+    paths: ['together-app/**', '.github/workflows/together-app.yml', '!together-app/store/**', '!together-app/**/*.md', '!together-app/scripts/phone.py', '!together-app/scripts/iphone.py']
   workflow_dispatch:
 
 permissions:
