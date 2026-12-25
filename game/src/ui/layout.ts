@@ -21,7 +21,7 @@ const HEAD = 46;
 
 /**
  * Places everything on the game screen by hand, so the tray knows where the board is without measuring.
- * Tall screens stack; wide and nearly square ones (tablets, unfolded phones) put the tray beside the board.
+ * The tray goes below the board or beside it, whichever leaves the board larger.
  */
 export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number, rows: number, slots: number, infoMin: number, infoMax = infoMin): GameLayout {
   const side = Math.max(16, Math.min(28, W * 0.045));
@@ -29,13 +29,18 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
   const right = W - inset.right - side;
   const top = inset.top + 10;
   const bottom = H - inset.bottom - 10;
-  const wide = right - left > (bottom - top) * 0.82;
+  const w = right - left;
+  const h = bottom - top;
+  const free = h - HEAD - infoMin - GAP * 3;
+  // Below: the tray is 3 cells high at rest scale, plus air.
+  const below = Math.floor(Math.min(w / cols, 96, free / (rows + 2.1)));
+  // Beside: five header buttons, one of them wide, need this much.
+  const panelMin = 286;
+  const beside = Math.floor(Math.min(h / rows, (w - panelMin - 28) / cols, 96));
+  const wide = beside > below;
 
   if (!wide) {
-    const w = right - left;
-    const free = bottom - top - HEAD - infoMin - GAP * 3;
-    // The tray is 3 cells high at rest scale, plus air.
-    const u = Math.floor(Math.min(w / cols, 76, free / (rows + 2.1)));
+    const u = below;
     const bw = u * cols;
     const bh = u * rows;
     const trayH = Math.min(free - bh, u * 2.9);
@@ -58,15 +63,12 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
     };
   }
 
-  const h = bottom - top;
-  // Five header buttons, one of them wide, need this much.
-  const panelMin = 286;
-  const u = Math.floor(Math.min(h / rows, (right - left - panelMin - 28) / cols, 96));
+  const u = beside;
   const bw = u * cols;
   const bh = u * rows;
-  const panelW = Math.min(420, right - left - bw - 28);
+  const panelW = Math.min(420, w - bw - 28);
   const total = bw + 28 + panelW;
-  const x0 = left + (right - left - total) / 2;
+  const x0 = left + (w - total) / 2;
   const px = x0 + bw + 28;
   const y0 = top + (h - bh) / 2;
   const ph = Math.max(bh, Math.min(h, 420));
