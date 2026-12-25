@@ -16,7 +16,7 @@ failed = []
 
 
 def simctl(*a, **k):
-    return subprocess.run(['xcrun', 'simctl', *a], capture_output=True, text=True, timeout=240, **k)
+    return subprocess.run(['xcrun', 'simctl', *a], capture_output=True, text=True, timeout=900, **k)
 
 
 def newest(kind):
@@ -36,7 +36,10 @@ class Phone:
         version, self.name, self.id = newest(kind)
         print(f'== {self.name}, iOS {".".join(map(str, version))}', flush=True)
         simctl('boot', self.id)
+        t = time.time()
+        # The first start of a fresh simulator can take many minutes on a shared Mac.
         simctl('bootstatus', self.id, '-b')
+        print(f'started in {time.time() - t:.0f} s', flush=True)
         r = simctl('install', self.id, APP)
         assert not r.returncode, r.stderr
         run = glob.glob(f'{DRIVER}/Build/Products/*.xctestrun')[0]

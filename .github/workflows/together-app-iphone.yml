@@ -17,7 +17,7 @@ jobs:
   iphone:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 90
     defaults: { run: { working-directory: together-app } }
     steps:
       - uses: actions/checkout@v4
@@ -25,7 +25,7 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: together-app/package-lock.json }
       - run: npm ci
       # The built app is kept, so a change to the script alone does not build it again.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: built
         with:
           path: together-app/built
@@ -40,6 +40,9 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO \
             > build.log 2>&1 || { grep -E 'error:|BUILD FAILED' build.log | head -40; tail -40 build.log; exit 1; }
           mkdir built && cp -R ios/build/Build/Products/Release-iphonesimulator/*.app built/
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with: { path: together-app/built, key: '${{ steps.built.outputs.cache-primary-key }}' }
       # The open test driver that gives the script real touches, several at once.
       - name: Build the test driver
         run: |
