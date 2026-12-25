@@ -2,6 +2,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { Game } from './engine/game';
+import { NEW_WALLET, type Wallet } from './shop/rules';
 import type { ThemeName } from './ui/theme';
 
 export type Settings = {
@@ -26,6 +27,9 @@ export type DailyResult = {
   late?: boolean;
 };
 
+/** A level in progress. It waits, so that leaving costs nothing and does not start it over for free. */
+export type Attempt = { game: Game; past: Game[]; undos: number };
+
 export type Data = {
   v: 1;
   settings: Settings;
@@ -39,6 +43,9 @@ export type Data = {
   daily: { day: string; game: Game } | null;
   past: { day: string; game: Game } | null;
   results: DailyResult[];
+  /** Levels that were left half done, by index: the way so far and the undos left. */
+  open: Record<string, Attempt>;
+  wallet: Wallet;
   /** Tips the player has already seen. */
   seen: string[];
 };
@@ -53,6 +60,8 @@ const FRESH: Data = {
   daily: null,
   past: null,
   results: [],
+  open: {},
+  wallet: NEW_WALLET,
   seen: [],
 };
 
@@ -63,7 +72,13 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 
 function save() {
   timer = null;
-  AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
+  return AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
+}
+
+/** Saves without the usual short wait. */
+export function saveNow() {
+  if (timer) clearTimeout(timer);
+  return save();
 }
 
 export function flush() {
@@ -81,7 +96,7 @@ export async function load() {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
       const old = JSON.parse(raw) as Partial<Data>;
-      if (old.v === 1) data = { ...FRESH, ...old, settings: { ...FRESH.settings, ...old.settings } };
+      if (old.v === 1) data = { ...FRESH, ...old, settings: { ...FRESH.settings, ...old.settings }, wallet: { ...FRESH.wallet, ...old.wallet } };
     }
   } catch {
     // Unreadable save: start fresh rather than not start at all.
@@ -100,7 +115,7 @@ export function update(change: Partial<Data> | ((d: Data) => Partial<Data>)) {
 
 export const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) => update((d) => ({ settings: { ...d.settings, [k]: v } }));
 
-export const resetProgress = () => update({ ...FRESH, settings: data.settings });
+export const resetProgress = () => update({ ...FRESH, settings: data.settings, wallet: data.wallet });
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

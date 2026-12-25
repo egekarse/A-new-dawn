@@ -54,18 +54,21 @@ export const openDay = () => (day ??= dayKey());
 
 export function useGame({
   start,
+  history = [],
   undoDepth,
   label,
   onChange,
 }: {
   start: Game;
+  /** The moves before start, when a saved game goes on. */
+  history?: Game[];
   /** How many steps can be taken back. */
   undoDepth: number;
   label: (o: Outcome['pairs'][number]) => string;
   onChange?: (g: Game) => void;
 }) {
   const [game, setGame] = useState(() => kept?.game ?? start);
-  const [past, setPast] = useState<Game[]>(() => kept?.past ?? []);
+  const [past, setPast] = useState<Game[]>(() => kept?.past ?? history);
   useEffect(() => {
     kept = { game, past };
   }, [game, past]);

@@ -59,6 +59,7 @@ export function IconBtn({
   disabled,
   active,
   badge,
+  corner,
 }: {
   name: IconName;
   label: string;
@@ -66,12 +67,14 @@ export function IconBtn({
   disabled?: boolean;
   active?: boolean;
   badge?: string | number;
+  /** A small number on the corner, where a wide badge has no room. */
+  corner?: number;
 }) {
   const t = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={badge === undefined ? label : `${label}, ${badge}`}
+      accessibilityLabel={(badge ?? corner) === undefined ? label : `${label}, ${badge ?? corner}`}
       accessibilityState={{ disabled: !!disabled, selected: !!active }}
       disabled={disabled}
       onPress={onPress}
@@ -87,6 +90,13 @@ export function IconBtn({
         <Txt kind="button" color={active ? t.onPaper : t.ink} style={{ fontVariant: ['tabular-nums'] }}>
           {badge}
         </Txt>
+      )}
+      {corner !== undefined && (
+        <View style={{ position: 'absolute', right: -5, top: -5, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: t.ink }}>
+          <Txt kind="small" color={t.bg} maxFontSizeMultiplier={1} style={{ fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] }}>
+            {corner}
+          </Txt>
+        </View>
       )}
     </Pressable>
   );

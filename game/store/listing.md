@@ -6,7 +6,7 @@ Names and texts stay within the limits of both stores: name 30, Apple subtitle 3
 
 **Name:** Tipatip: Twin Shapes
 **Apple subtitle:** A calm shape matching puzzle
-**Google short text:** Build two matching shapes and they vanish. A calm block puzzle, no ads.
+**Google short text:** Build two matching shapes and they vanish. A calm block puzzle.
 **Apple keywords:** block,puzzle,polyomino,match,shape,logic,brain,offline,relax,twin,merge,calm
 
 **Full text**
@@ -26,13 +26,13 @@ The catch: every shape works only once per game. The easy ones run out quickly, 
 • Light, dim and dark. Phones, foldables and tablets.
 • English and Turkish.
 
-No ads, no account, no tracking. Works without internet.
+Free to play. Ads are rare, never interrupt a level, and can be removed for good. Endless and Daily never cost a life. No account. Works without internet.
 
 ## Türkçe
 
 **Ad:** Tıpatıp: Eş Şekiller
 **Apple alt başlığı:** Sakin bir şekil bulmacası
-**Google kısa açıklaması:** Aynı iki şekli kur, tahtadan kalksınlar. Reklamsız, sakin bir blok bulmaca.
+**Google kısa açıklaması:** Aynı iki şekli kur, tahtadan kalksınlar. Sakin bir blok bulmaca.
 **Apple anahtar kelimeleri:** blok,bulmaca,şekil,eşleştirme,zeka,mantık,çevrimdışı,sakin,ikiz,parça,oyun
 
 **Tam açıklama**
@@ -52,12 +52,12 @@ Bir parçayı tahtaya sürükle. Başka bir parçaya değerse ikisi tek ve daha 
 • Açık, loş ve koyu tema. Telefon, katlanabilir telefon ve tablet.
 • Türkçe ve İngilizce.
 
-Reklam yok, hesap yok, takip yok. İnternetsiz çalışır.
+Oynaması bedava. Reklam seyrek çıkar, bölümün ortasına hiç girmez ve kalıcı olarak kaldırılabilir. Sonsuz ve Günlük can götürmez. Hesap yok. İnternetsiz çalışır.
 
 ## Answers for the store forms
 
 - Category: Games, Puzzle. Second: Board (Apple).
-- Age rating: no violence, no chat, no purchases, no gambling. Expect 4+ and PEGI 3.
+- Age rating: no violence, no chat, no gambling. Contains ads and in-app purchases. Expect 4+ and PEGI 3.
 - Data safety (Google) and privacy label (Apple): no data collected, no data shared.
 - Ads: none. In-app purchases: none.
 - Encryption: none beyond the system's own (already set for Apple in `app.json`).

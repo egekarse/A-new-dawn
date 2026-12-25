@@ -83,7 +83,8 @@ export function HomeScreen({ go }: { go: Go }) {
   const daily = today ? (streak > 1 ? fill(s.streak, { n: streak }) : fill(s.dailyDone, { n: num(today.score, lang) })) : fill(s.dailyNew, { n: DAILY_PIECES });
 
   const settings: ReactNode = (
-    <View style={{ position: 'absolute', top: inset.top + 10, right: inset.right + gap, zIndex: 5 }}>
+    <View style={{ position: 'absolute', top: inset.top + 10, right: inset.right + gap, zIndex: 5, flexDirection: 'row', gap: 8 }}>
+      <IconBtn name="shop" label={s.shop} onPress={() => go({ name: 'shop' })} />
       <IconBtn name="settings" label={s.settings} onPress={() => go({ name: 'settings' })} />
     </View>
   );

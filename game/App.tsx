@@ -17,9 +17,12 @@ import { LevelScreen } from './src/screens/Level';
 import { LevelsScreen } from './src/screens/Levels';
 import { LongScreen } from './src/screens/Long';
 import { parentOf, type Route } from './src/screens/nav';
+import { ShopScreen } from './src/screens/Shop';
 import { SettingsScreen } from './src/screens/Settings';
 import { prepareSounds } from './src/sound';
 import { flush, load, useStore } from './src/store';
+import { billing } from './src/shop/billing';
+import { AdStage } from './src/ui/Goods';
 import { CalmContext } from './src/ui/motion';
 import { leaveGame } from './src/useGame';
 import { T, ThemeContext, THEMES } from './src/ui/theme';
@@ -48,6 +51,7 @@ function Screen({ route, go, calm }: { route: Route; go: (r: Route) => void; cal
       {(route.name === 'endless' || route.name === 'daily') && <LongScreen mode={route.name} past={route.name === 'daily' ? route.day : undefined} go={go} />}
       {route.name === 'days' && <DaysScreen start={route.day} go={go} />}
       {route.name === 'album' && <AlbumScreen go={go} />}
+      {route.name === 'shop' && <ShopScreen back={route.back} go={go} />}
       {route.name === 'settings' && <SettingsScreen go={go} />}
     </Animated.View>
   );
@@ -68,7 +72,10 @@ export default function App() {
 
   useEffect(() => {
     prepareSounds();
-    load().then(() => setLoaded(true));
+    load().then(() => {
+      setLoaded(true);
+      billing.start();
+    });
     const app = AppState.addEventListener('change', (s) => s !== 'active' && flush());
     return () => app.remove();
   }, []);
@@ -109,6 +116,7 @@ export default function App() {
                 return false;
               }}
             >
+              {ready && <AdStage />}
               {ready && <Screen key={`${scale} ${route.name} ${route.name === 'level' ? route.index : route.name === 'daily' ? route.day : ''}`} route={route} go={go} calm={calm} />}
             </View>
           </CalmContext.Provider>

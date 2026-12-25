@@ -1,5 +1,9 @@
 const { AndroidConfig, withAndroidManifest } = require('expo/config-plugins');
 
+/** Google's public test ids. Put the ids of your own AdMob apps here; they are not secret. */
+const TEST_PUBLISHER = '3940256099942544';
+const ADMOB_APP = { android: `ca-app-pub-${TEST_PUBLISHER}~3347511713`, ios: `ca-app-pub-${TEST_PUBLISHER}~1458002511` };
+
 /** Unfolding a phone changes its smallest width and density. Without this Android would restart the screen in mid-game. */
 const keepOnUnfold = (config) =>
   withAndroidManifest(config, (c) => {
@@ -10,8 +14,10 @@ const keepOnUnfold = (config) =>
   });
 
 module.exports = ({ config }) => {
-  // The store build ships without the internet permission, because the game never goes online.
-  // Development builds need it to reach Metro.
-  if (process.env.STORE_BUILD === '1') config.android.blockedPermissions.push('android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE');
+  if (process.env.STORE_BUILD === '1') {
+    if (Object.values(ADMOB_APP).some((id) => id.includes(TEST_PUBLISHER))) throw new Error('Set the AdMob app ids in app.config.js and the ad units in src/shop/ids.ts before a store build.');
+    if (process.env.EXPO_PUBLIC_TEST_SHOP === '1') throw new Error('A store build cannot have the test shop.');
+  }
+  config.plugins.push('expo-iap', ['react-native-google-mobile-ads', { androidAppId: ADMOB_APP.android, iosAppId: ADMOB_APP.ios, delayAppMeasurementInit: true }]);
   return keepOnUnfold(config);
 };

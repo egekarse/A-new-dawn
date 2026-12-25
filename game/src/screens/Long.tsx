@@ -6,6 +6,9 @@ import { hashSeed } from '../engine/rng';
 import { shapeKey } from '../engine/shape';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { getData, update, useStore } from '../store';
+import { ads } from '../shop/ads';
+import { GOAL_HINTS, LONG_GAME } from '../shop/rules';
+import { wallet } from '../shop/wallet';
 import { Btn, IconBtn, Sheet } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
@@ -95,13 +98,18 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
 
   useEffect(() => {
     if (!over || !c.settled) return;
+    if (!daily || joins) {
+      if (daily && g.score >= (goal ?? Infinity)) wallet.addHints(GOAL_HINTS);
+      wallet.finished(LONG_GAME);
+    }
     update((d) => {
       if (daily) return d.results.some((r) => r.day === day) ? {} : { results: [...d.results, { day, score: g.score, log: g.log, used: g.used, ...(past && { late: true }) }] };
       return { best: Math.max(d.best, g.score), endless: null };
     });
   }, [over, c.settled, daily, day, past, g.score, g.log, g.used]);
 
-  const again = () => {
+  const again = async () => {
+    if (over && wallet.adDue() && (await ads.show('interstitial'))) wallet.adShown();
     record.best = getData().best;
     c.restart(fresh());
     setSheet(null);
@@ -190,7 +198,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       {over && c.settled && (
         <Sheet>
           <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
-            {newBest ? s.newBest : met ? s.goalBeaten : past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
+            {newBest ? s.newBest : met ? `${s.goalBeaten} · ${fill(s.plusHints, { n: GOAL_HINTS })}` : past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
           </Txt>
           <Txt kind="number" center style={{ fontSize: 64, lineHeight: 74 }}>
             {num(g.score, lang)}

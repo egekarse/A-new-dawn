@@ -6,6 +6,8 @@ import { CHAPTERS, isOpen, nextLevel, PER_CHAPTER } from '../data/levels';
 import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
 import { Icon } from '../ui/Icon';
+import { FREE_LEVELS } from '../shop/rules';
+import { Lives } from '../ui/Goods';
 import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
 import { CHAPTER_PAPER, edgeOf, useTheme } from '../ui/theme';
@@ -89,7 +91,7 @@ export function LevelsScreen({ go }: { go: Go }) {
   const chapters = Array.from({ length: CHAPTERS }, (_, c) => c);
   const ch = Math.floor(next / PER_CHAPTER);
   return (
-    <Page title={s.levels} go={go} max={two ? COLS * u * 2 + 48 : COLS * u} offset={(two ? Math.floor(ch / 2) : ch) * (ROWS * u + 88)}>
+    <Page title={s.levels} go={go} right={next >= FREE_LEVELS && <Lives onPress={() => go({ name: 'shop', back: { name: 'levels' } })} />} max={two ? COLS * u * 2 + 48 : COLS * u} offset={(two ? Math.floor(ch / 2) : ch) * (ROWS * u + 88)}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 48 }}>
         {chapters.map((c) => (
           <Chapter key={c} ch={c} u={u} solved={solved} next={next} go={go} />

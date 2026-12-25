@@ -139,6 +139,7 @@ def daily(density):
     sh('input keyevent BACK')
     time.sleep(1)
     find('^Share$')
+    find('^Calendar$')
     # Two buttons have this name; the lower one is in the panel.
     tap(max((n[2:] for n in nodes() if n[0] == 'Calendar'), key=lambda b: b[1]))
     time.sleep(1)
@@ -211,6 +212,36 @@ check('back to home', lambda: (sh('input keyevent BACK'), time.sleep(0.8), find(
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
+
+
+def shop():
+    """Buys lives in the test shop and watches one of Google's test ads."""
+    tap(find('^Shop$'))
+    time.sleep(2)
+    shot('shop')
+    sh('input swipe 540 1800 540 700 300')
+    time.sleep(1)
+    tap(find(r'^Lives\. '))
+    find('^Thank you')
+    sh('input swipe 540 700 540 1900 300')
+    time.sleep(1)
+    find('^10 lives$')
+    tap(find('^Watch an ad for a hint$'))
+    time.sleep(12)
+    shot('ad')
+    top = sh('dumpsys activity activities | grep -E "ResumedActivity"')
+    print('on top during the ad:', top.strip()[:160], '| said:', [n[0] for n in nodes() if 'ad' in n[0]][:4])
+    # A test ad depends on Google's servers, so its absence is shown in the picture and the line above, but is no failure.
+    sh(f'am force-stop {PKG}')
+    sh(f'am start -W -n {PKG}/.MainActivity')
+    time.sleep(2)
+    tap(find('^Shop$'))
+    find('^10 lives$')
+    sh('input keyevent BACK')
+    time.sleep(1)
+
+
+check('shop, lives and an ad', shop)
 check('settings', lambda: (tap(find('^Settings$')), time.sleep(1), shot('settings'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('shapes', lambda: (tap(find(r'^Shapes\.')), time.sleep(1), shot('shapes'), sh('input keyevent BACK'), time.sleep(0.8)))
 

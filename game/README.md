@@ -8,7 +8,7 @@ A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 4. A pair of four squares or more earns a cut. Scissors remove one square.
 5. In Endless and Daily every fifth pair leaves a stone. Nothing sticks to it and it never goes away.
 
-150 levels, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, collects nothing, has no server.
+150 levels, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, has no account and no server. Free, with rare ads, lives and a shop.
 
 ## Run it
 
@@ -59,10 +59,19 @@ python3 tools/bots.py levels   # how hard each level is for solvers without the 
 
 With the rules as they are, random play lasts 26 pieces, a casual player 45 and a strong planner about 260. Among equally strong planners, one that waits for larger pairs scores about 28% more than one that always pairs at once. Without stones both would score the same, and a strong game would last 500 pieces. Run the bots again after a change to the rules, the board, the deal or the scissors. Levels rise in difficulty from chapter to chapter and inside each chapter from the second on.
 
+## Lives, ads and the shop
+
+All numbers are in `src/shop/rules.ts`, with tests. The first chapter is free of everything. From level 16 on an attempt has five undos and starting over costs a life; lives grow back every 20 minutes up to five. A level that is left waits as it is, so leaving neither costs a life nor saves one. Endless and Daily never cost a life. Hints are earned, watched for or bought.
+
+An ad between levels needs three finished levels and four minutes since the last one, eight a day at most, and never makes anyone wait. All other ads are by choice. `billing.native.ts` and `ads.native.ts` talk to the stores and to AdMob; the browser and builds with `EXPO_PUBLIC_TEST_SHOP=1` have a shop where nothing is charged. Purchases are not checked by a server, so a cheater can only cheat for themselves.
+
 ## Before a store release
 
 - Pick the final package name in `app.json` (`com.tipatip.game` is a placeholder). It cannot change after the first upload.
-- Set `STORE_BUILD=1` for store builds. It removes the internet permission.
+- Set `STORE_BUILD=1` for store builds. It stops the build while the test ad ids or the test shop are still in it.
+- AdMob: create an app for each platform with one rewarded and one interstitial unit. App ids go into `app.config.js`, units into `src/shop/ids.ts`. Turn on the consent message for Europe under Privacy & messaging.
+- Create the products from `PRODUCTS` in `src/shop/rules.ts` with the same ids in both stores: `unlimited` and `no_ads` are bought once (non-consumable), the others are consumable. The app shows the prices the stores report.
+- Answer the data safety and app privacy forms for AdMob, and publish `store/privacy.md` at a public address.
 - Create a release key, or let Expo or Google Play manage one.
 
 Icons in `src/ui/Icon.tsx` are from Lucide (ISC). The font is Gabarito (SIL OFL). Sounds are synthesised by `tools/sounds.py`.

@@ -1,8 +1,9 @@
 import Constants from 'expo-constants';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { fill, useStrings } from '../i18n';
 import { resetProgress, setSetting, useStore, type Settings } from '../store';
+import { ads } from '../shop/ads';
 import { Btn, Sheet } from '../ui/controls';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
@@ -42,6 +43,8 @@ export function SettingsScreen({ go }: { go: Go }) {
   const t = useTheme();
   const v = useStore((d) => d.settings);
   const [ask, setAsk] = useState(false);
+  const [choices, setChoices] = useState<(() => void) | null>(null);
+  useEffect(() => void ads.choices().then((f) => setChoices(() => f)), []);
   const flag = (label: string, k: 'sound' | 'haptics' | 'numbers' | 'calm' | 'taps') => (
     <Choice label={label} value={v[k]} options={[[true, s.on], [false, s.off]]} onPick={(x) => setSetting(k, x)} />
   );
@@ -70,6 +73,7 @@ export function SettingsScreen({ go }: { go: Go }) {
           {s.privacy}
         </Txt>
         <Txt style={{ marginBottom: 20 }}>{s.privacyBody}</Txt>
+        {choices && <Btn label={s.adChoices} quiet onPress={choices} style={{ marginBottom: 12 }} />}
         <Btn label={s.reset} quiet onPress={() => setAsk(true)} />
         <Txt kind="small" center style={{ marginTop: 20 }}>
           {fill('Tıpatıp {v}', { v: Constants.expoConfig?.version ?? '' })}

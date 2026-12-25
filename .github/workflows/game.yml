@@ -34,7 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      STORE_BUILD: '1'
+      # Purchases are free in this build, and the ads are Google's test ads.
+      EXPO_PUBLIC_TEST_SHOP: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

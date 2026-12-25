@@ -1,0 +1,85 @@
+/** AdMob. Asks for ads that do not follow people around, so iPhones need no tracking question; the consent form appears only where the law wants it. */
+import { Platform } from 'react-native';
+import mobileAds, { AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, InterstitialAd, MaxAdContentRating, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
+import type { AdKind, Ads } from './testAds';
+import { AD_UNITS } from './ids';
+
+const units = AD_UNITS[Platform.OS === 'ios' ? 'ios' : 'android'];
+const unit = (kind: AdKind) => (!__DEV__ && units[kind]) || (kind === 'rewarded' ? TestIds.REWARDED : TestIds.INTERSTITIAL);
+const OPTIONS = { requestNonPersonalizedAdsOnly: true };
+/** How long a player waits for an ad they asked for. */
+const PATIENCE = 8000;
+
+type Slot = { ad: RewardedAd | InterstitialAd; at: number; loaded: boolean };
+const slots: Partial<Record<AdKind, Slot>> = {};
+/** AdMob ads go stale after an hour. */
+const fresh = (s?: Slot) => !!s && Date.now() - s.at < 55 * 60_000;
+
+/** Both kinds of ad take the same listener, but TypeScript cannot see that through the union. */
+const on = (ad: RewardedAd | InterstitialAd, type: AdEventType, f: () => void) => (ad as InterstitialAd).addAdEventListener(type, f);
+
+let started: Promise<boolean> | null = null;
+function start(): Promise<boolean> {
+  started ??= (async () => {
+    // Without a network this fails; the choice from last time still counts.
+    const info = await AdsConsent.gatherConsent().catch(() => AdsConsent.getConsentInfo());
+    if (!info.canRequestAds) return false;
+    await mobileAds().setRequestConfiguration({ maxAdContentRating: MaxAdContentRating.PG });
+    await mobileAds().initialize();
+    return true;
+  })()
+    .catch(() => false)
+    .then((ok) => {
+      if (!ok) started = null;
+      return ok;
+    });
+  return started;
+}
+
+function load(kind: AdKind): Slot {
+  const old = slots[kind];
+  if (old && fresh(old)) return old;
+  const ad = kind === 'rewarded' ? RewardedAd.createForAdRequest(unit(kind), OPTIONS) : InterstitialAd.createForAdRequest(unit(kind), OPTIONS);
+  const slot: Slot = { ad, at: Date.now(), loaded: false };
+  slots[kind] = slot;
+  const ready = () => (slot.loaded = true);
+  if (ad instanceof RewardedAd) ad.addAdEventListener(RewardedAdEventType.LOADED, ready);
+  else ad.addAdEventListener(AdEventType.LOADED, ready);
+  on(ad, AdEventType.ERROR, () => {
+    if (slots[kind] === slot) delete slots[kind];
+  });
+  ad.load();
+  return slot;
+}
+
+async function loadedIn(slot: Slot, ms: number, kind: AdKind) {
+  for (const end = Date.now() + ms; !slot.loaded && slots[kind] === slot && Date.now() < end; ) await new Promise((r) => setTimeout(r, 150));
+  return slot.loaded;
+}
+
+export const ads: Ads = {
+  prepare: () => void start().then((ok) => ok && (load('rewarded'), load('interstitial'))),
+  show: async (kind) => {
+    // An ad between levels never makes anyone wait: it shows when it is ready or not at all.
+    if (kind === 'interstitial' && !slots.interstitial?.loaded) return ads.prepare(), false;
+    if (!(await start())) return false;
+    const slot = load(kind);
+    if (!(await loadedIn(slot, PATIENCE, kind))) return false;
+    return new Promise<boolean>((resolve) => {
+      let earned = kind === 'interstitial';
+      const end = (ok: boolean) => {
+        if (slots[kind] === slot) delete slots[kind];
+        load(kind);
+        resolve(ok);
+      };
+      if (slot.ad instanceof RewardedAd) slot.ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => (earned = true));
+      on(slot.ad, AdEventType.CLOSED, () => end(earned));
+      slot.ad.show().catch(() => end(false));
+    });
+  },
+  choices: async () => {
+    const info = await AdsConsent.getConsentInfo().catch(() => null);
+    if (info?.privacyOptionsRequirementStatus !== AdsConsentPrivacyOptionsRequirementStatus.REQUIRED) return null;
+    return () => void AdsConsent.showPrivacyOptionsForm().catch(() => {});
+  },
+};
