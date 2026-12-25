@@ -84,6 +84,15 @@ def solve(i, density):
         box = lambda name: next(n[2:] for n in screen if n[1].endswith(name))
         board = box('board')
         u = (board[2] - board[0]) / w
+        if kind == 'x':
+            # Scissors come on by themselves once no piece is left.
+            if any(tray):
+                tap(find('^Scissors'))
+                time.sleep(0.3)
+            c = cells[0]
+            sh(f'input tap {board[0] + (c % w + 0.5) * u:.0f} {board[1] + (c // w + 0.5) * u:.0f}')
+            time.sleep(1)
+            continue
         slot = tray.index(kind)
         tray[slot] = None
         at = [(c % w, c // w) for c in cells]
