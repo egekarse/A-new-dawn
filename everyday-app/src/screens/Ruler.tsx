@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PanResponder, Platform, View, useWindowDimensions } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 import { CARD_LONG, CARD_SHORT } from '../engine/hand';
@@ -57,7 +57,6 @@ function Slide({ px, onPx, max, height, tick, step, label, text, card }: {
   return (
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <View
-        {...pan.panHandlers}
         onLayout={(e) => setW(e.nativeEvent.layout.width)}
         accessible
         accessibilityRole="adjustable"
@@ -66,7 +65,7 @@ function Slide({ px, onPx, max, height, tick, step, label, text, card }: {
         {...browserSlider(px, max, text, onKey)}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => onPx(clamp(px + (e.nativeEvent.actionName === 'increment' ? tick : -tick)))}
-        style={[{ flex: 1, height, borderRadius: RADIUS.m, overflow: 'hidden', backgroundColor: c.surface }, web({ touchAction: 'none', cursor: 'ns-resize', userSelect: 'none' })]}>
+        style={[{ flex: 1, height, borderRadius: RADIUS.m, overflow: 'hidden', backgroundColor: c.surface }, web({ userSelect: 'none' })]}>
         <Svg width={w} height={height} pointerEvents="none">
           {card ? (
             <Rect x={Math.max(0, (w - card) / 2)} y={TOP} width={Math.min(w, card)} height={px} rx={Math.min(12, px / 4)} fill={c.wash} />
@@ -87,6 +86,8 @@ function Slide({ px, onPx, max, height, tick, step, label, text, card }: {
           <Line x1={w / 2 - 9} x2={w / 2 + 9} y1={y + 14} y2={y + 14} stroke={c.onTape} strokeWidth={2} strokeLinecap="round" />
           <Line x1={w / 2 - 9} x2={w / 2 + 9} y1={y + 20} y2={y + 20} stroke={c.onTape} strokeWidth={2} strokeLinecap="round" />
         </Svg>
+        {/* Only a band around the line takes the finger. Everywhere else the page still scrolls. */}
+        <View {...pan.panHandlers} testID="ruler-line" style={[{ position: 'absolute', left: 0, right: 0, top: y - 40, height: 88 }, web({ touchAction: 'none', cursor: 'ns-resize' })]} />
       </View>
       <View style={{ gap: 8 }}>
         <IconButton icon="chevron-up" label={t.ruler.less} bg={c.surface} onPress={() => onPx(clamp(px - step))} />
@@ -103,7 +104,7 @@ const browserSlider = (px: number, max: number, text: string, onKey: (e: never) 
     : {};
 
 /** Ruler on the screen. Asks for a bank card once per screen, because phones do not know their own size. */
-export function Ruler({ mm, onChange, height, body }: { mm: number; onChange: (mm: number) => void; height: number; body?: string }) {
+export function Ruler({ mm, onChange, height, body, children }: { mm: number; onChange: (mm: number) => void; height: number; body?: string; /** What to do with the length. Hidden until the screen has been matched. */ children?: ReactNode }) {
   const c = useTheme();
   const { t, f } = useEnv();
   const { wide } = useLayout();
@@ -136,6 +137,7 @@ export function Ruler({ mm, onChange, height, body }: { mm: number; onChange: (m
       <T kind="title" accessibilityLiveRegion="polite">{f.measure(fine)}</T>
       <Slide px={mm * scale} onPx={(px) => onChange(px / scale)} max={max} height={height} tick={scale} step={scale * (f.unit === 'cm' ? 0.5 : 25.4 / 16)} label={t.ruler.line} text={f.measure(fine)} />
       <Button kind="plain" title={t.ruler.redo} onPress={() => { setGuessed(scale); setMatching(true); }} />
+      {children}
     </View>
   );
 }

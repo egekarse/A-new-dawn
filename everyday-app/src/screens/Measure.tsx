@@ -88,7 +88,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
   const per = shown && mode !== 'ruler' ? shown.err / (result!.mm / (result!.count || 1)) : 0;
 
   const modes = (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} accessibilityRole="radiogroup">
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} accessibilityRole="radiogroup" accessibilityLabel={t.measure.ways}>
       {MODES.map((m) => {
         const on = m === mode;
         const fg = on ? c.ground : c.ink;
@@ -107,9 +107,12 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
       <View style={{ flex: 1, gap: 12 }}>
         {modes}
         <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 20, gap: 14, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
-          <Ruler mm={rulerMm} onChange={setRulerMm} height={wide ? 460 : short ? 340 : 440} />
+          <Ruler mm={rulerMm} onChange={setRulerMm} height={wide ? 460 : short ? 340 : 440}>
+            <View style={{ gap: 14 }}>
           {!onUse && <AgainstRow shown={shown} />}
           <Button title={onUse ? t.measure.use : t.common.save} icon="check" onPress={finish} />
+            </View>
+          </Ruler>
         </ScrollView>
       </View>
     );
@@ -152,6 +155,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
     </View>
   );
 
+  const saveBtn = <Button title={onUse ? t.measure.use : t.common.save} icon="check" disabled={!shown} onPress={finish} testID="measure-save" />;
   const controls = !needsHand && (
     <View style={{ gap: 14 }}>
       <View style={{ gap: 8 }}>
@@ -186,7 +190,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
             onPress={() => nav.open(<TapePage unit={mode} count={counts.reduce((a, b) => a + b, 0) / counts.length} expect={result!.mm} onTape={(m) => put({ taped: m })} />, { small: true })} />
         )}
       </View>
-      <Button title={onUse ? t.measure.use : t.common.save} icon="check" disabled={!shown} onPress={finish} testID="measure-save" />
+      {!beside && saveBtn}
     </View>
   );
 
@@ -197,6 +201,7 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
         <View style={{ flex: 1, flexDirection: 'row', gap: 20, paddingHorizontal: 20, paddingBottom: 20 }}>
           <View style={{ flex: 1.4 }}>{field}</View>
           {controls && (
+            <View style={{ flex: 1, gap: 14 }}>
             <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: 14 }}>
               {unit && isBody(mode) && height >= 480 ? (
                 <Tap onPress={() => nav.open(<HandPage />)} label={`${t.measure.yours[mode]}: ${f.len(unit.mm)}`} style={{ backgroundColor: c.surface, borderRadius: RADIUS.m, padding: 16, gap: 2 }}>
@@ -206,6 +211,8 @@ export function MeasureView({ onUse }: { onUse?: (m: Measure) => void }) {
               ) : <View />}
               {controls}
             </ScrollView>
+            {saveBtn}
+            </View>
           )}
         </View>
       ) : (

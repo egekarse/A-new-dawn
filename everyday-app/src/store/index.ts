@@ -8,7 +8,7 @@ const ASIDE = 'karis.unreadable';
 
 function firstState(): State {
   const l = getLocales()[0];
-  const us = l?.measurementSystem === 'us';
+  const us = l?.measurementSystem ? l.measurementSystem === 'us' : l?.regionCode === 'US'; // browsers do not say
   return initialState(us ? 'in' : 'cm', us ? 'letter' : 'a4');
 }
 

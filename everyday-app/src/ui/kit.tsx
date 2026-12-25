@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { type ReactNode, createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import {
   Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View,
   type AccessibilityRole, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
@@ -25,6 +25,9 @@ const TEXT = {
 
 export type TextKind = keyof typeof TEXT;
 
+/** A long word breaks rather than pushing its neighbours off the screen. */
+const LONG_WORDS = Platform.OS === 'web' ? ({ overflowWrap: 'anywhere' } as object) : null;
+
 export function T({ kind = 'body', color, style, center, ...rest }: TextProps & { kind?: TextKind; color?: string; center?: boolean }) {
   const c = useTheme();
   const heading = kind === 'title' || kind === 'head';
@@ -33,7 +36,7 @@ export function T({ kind = 'body', color, style, center, ...rest }: TextProps & 
       accessibilityRole={heading ? 'header' : undefined}
       maxFontSizeMultiplier={kind === 'huge' ? 1.2 : 1.6}
       {...rest}
-      style={[TEXT[kind], { color: color ?? c.ink }, center && { textAlign: 'center' }, style]}
+      style={[TEXT[kind], { color: color ?? c.ink }, LONG_WORDS, center && { textAlign: 'center' }, style]}
     />
   );
 }
@@ -82,7 +85,7 @@ export function Tap({ onPress, label, hint, role = 'button', state, disabled, st
   const to = (x: number) =>
     !calm && Animated.timing(v, { toValue: x, duration: x === 1 ? 160 : 80, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }).start();
   return (
-    <Animated.View style={[fill && { flex: 1 }, { transform: [{ scale: v }] }]}>
+    <Animated.View style={[fill && { flex: 1 }, { transform: [{ scale: v }] }]} {...choiceKeys(role, disabled ? undefined : onPress)}>
       <Pressable
         testID={testID}
         accessibilityRole={role}
@@ -103,6 +106,27 @@ export function Tap({ onPress, label, hint, role = 'button', state, disabled, st
       </Pressable>
     </Animated.View>
   );
+}
+
+/** In a browser: Space chooses, and arrows walk through a group of choices or tabs. */
+function choiceKeys(role: AccessibilityRole, onPress?: () => void): object {
+  if (Platform.OS !== 'web' || !onPress || !(role === 'radio' || role === 'switch' || role === 'tab')) return {};
+  return {
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.key === ' ') {
+        e.preventDefault();
+        return onPress();
+      }
+      const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      const el = e.target as HTMLElement;
+      const all = role === 'switch' ? [] : [...(el.closest('[role=radiogroup],[role=tablist]')?.querySelectorAll<HTMLElement>(`[role=${role}]`) ?? [])];
+      const next = by && all[(all.indexOf(el) + by + all.length) % all.length];
+      if (!next) return;
+      e.preventDefault();
+      next.focus();
+      next.click();
+    },
+  };
 }
 
 /** Styles only a browser understands. */
@@ -214,12 +238,17 @@ export function TextField({ label, value, onChange, hint, ...rest }: Omit<TextIn
   );
 }
 
+/** Which length fields hold something that is not a length. A page looks here before it saves. */
+export const Unreadable = createContext<Set<string>>(new Set());
+
 /** A length you type. Keeps what was typed, reports mm, and marks what it cannot read. */
-export function LengthField({ label, mm, onChange, big, onSubmit, testID }: {
-  label: string; mm: number | null; onChange: (mm: number | null) => void; big?: boolean; onSubmit?: () => void; testID?: string;
+export function LengthField({ label, mm, onChange, big, onSubmit, testID, autoFocus, group }: {
+  label: string; mm: number | null; onChange: (mm: number | null) => void; big?: boolean; onSubmit?: () => void; testID?: string; autoFocus?: boolean; /** Read out before the label, where the label alone is not enough. */ group?: string;
 }) {
   const c = useTheme();
-  const { f } = useEnv();
+  const { t, f } = useEnv();
+  const id = useId();
+  const unreadable = useContext(Unreadable);
   const [text, setText] = useState(mm ? f.num(mm) : '');
   const [focus, setFocus] = useState(false);
   const [tight, setTight] = useState(false);
@@ -234,13 +263,23 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID }: {
     }
   }, [mm, f]);
   const bad = text.trim() !== '' && f.parse(text) === null;
+  // Halfway through typing "32 1/2" is not a mistake yet, so the words wait a moment.
+  const [say, setSay] = useState(false);
+  useEffect(() => {
+    if (bad) unreadable.add(id);
+    else unreadable.delete(id);
+    const timer = bad ? setTimeout(() => setSay(true), 700) : undefined;
+    if (!bad) setSay(false);
+    return () => clearTimeout(timer);
+  }, [bad, text, id, unreadable]);
+  useEffect(() => () => void unreadable.delete(id), [id, unreadable]);
   return (
     <View style={{ gap: 6, flex: big ? 1 : undefined }}>
       <T kind="small" color={c.soft} numberOfLines={big ? 1 : undefined} adjustsFontSizeToFit={big} minimumFontScale={0.7}>{label}</T>
       <View onLayout={(e) => big && setTight(e.nativeEvent.layout.width < 100)} style={[s.lenBox, big && { minHeight: 56 }, { backgroundColor: c.sunk, borderColor: bad ? c.bad : focus ? c.link : 'transparent' }]}>
         <TextInput
           testID={testID}
-          accessibilityLabel={`${label}, ${f.sym}`}
+          accessibilityLabel={`${group ? `${group}: ` : ''}${label}, ${f.sym}`}
           aria-invalid={bad}
           value={text}
           selectTextOnFocus
@@ -249,7 +288,8 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID }: {
           keyboardType={f.unit === 'cm' ? 'decimal-pad' : Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'default'}
           returnKeyType="done"
           maxFontSizeMultiplier={1.3}
-          maxLength={9}
+          maxLength={14}
+          autoFocus={autoFocus}
           onSubmitEditing={onSubmit}
           onFocus={() => setFocus(true)}
           onBlur={() => setFocus(false)}
@@ -263,6 +303,7 @@ export function LengthField({ label, mm, onChange, big, onSubmit, testID }: {
         />
         {!tight && <T kind="small" color={c.soft}>{f.sym}</T>}
       </View>
+      {bad && say && !big && <T kind="small" color={c.bad} accessibilityLiveRegion="polite">{t.common.cantRead[f.unit]}</T>}
     </View>
   );
 }

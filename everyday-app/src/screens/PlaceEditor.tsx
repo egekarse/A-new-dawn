@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { tape } from '../engine/hand';
 import type { Field, Place, PlaceKind } from '../engine/types';
@@ -6,7 +6,7 @@ import { PLACE_FIELDS } from '../engine/types';
 import { newId } from '../store/model';
 import { update } from '../store';
 import { buzz, useEnv } from '../ui/env';
-import { Button, Choice, IconButton, LengthField, T, TextField, Toggle } from '../ui/kit';
+import { Button, Choice, IconButton, LengthField, T, TextField, Toggle, Unreadable } from '../ui/kit';
 import { Ask, Page, useGuard, useNav } from '../ui/panels';
 import { useTheme } from '../ui/theme';
 import { getState } from '../store';
@@ -19,6 +19,7 @@ export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { ki
   const c = useTheme();
   const { t } = useEnv();
   const nav = useNav();
+  const bad = useRef(new Set<string>());
   const [kind, setKind] = useState<PlaceKind>(place?.kind ?? seed?.kind ?? 'opening');
   const [name, setName] = useState(place?.name ?? '');
   const [m, setM] = useState<Place['m']>(place?.m ?? seed?.m ?? {});
@@ -32,6 +33,7 @@ export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { ki
   };
 
   const save = () => {
+    if (bad.current.size) return nav.toast(t.common.fixFirst);
     const fields = PLACE_FIELDS[kind] as readonly Field[];
     const p: Place = {
       id: place?.id ?? newId(), name: name.trim() || t.place.names[kind], kind, createdAt: place?.createdAt ?? Date.now(),
@@ -46,6 +48,7 @@ export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { ki
     buzz('done');
     onSaved?.();
     nav.close();
+    nav.toast(t.save.saved);
   };
   const remove = () => {
     update((s) => ({ places: s.places.filter((x) => x.id !== place!.id), way: s.way.filter((x) => x !== place!.id) }));
@@ -65,11 +68,12 @@ export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { ki
   const labels = t.place.fields[kind] as Record<string, string>;
   const shown = name.trim() || t.place.names[kind];
   return (
+    <Unreadable.Provider value={bad.current}>
     <Page title={place ? t.place.edit : t.place.new}
       right={place && <IconButton icon="trash" label={t.common.remove} color={c.bad} onPress={() => nav.open(
         <Ask title={`${t.common.remove}: ${place.name}?`} actions={[{ title: t.common.remove, kind: 'danger', onPress: remove }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />}
       footer={<Button title={t.common.save} icon="check" onPress={save} testID="place-save" />}>
-      <Choice label={t.place.new} value={kind} onChange={touch(pickKind)}
+      <Choice label={t.place.kind} value={kind} onChange={touch(pickKind)}
         options={(Object.keys(PLACE_FIELDS) as PlaceKind[]).map((k) => ({ key: k, title: t.place.kinds[k], icon: PLACE_ICON[k] }))} />
       <TextField label={t.common.name} value={name} onChange={touch(setName)} placeholder={t.place.names[kind]} maxLength={40} />
       <View style={{ gap: 16 }}>
@@ -89,5 +93,6 @@ export function PlacePage({ place, seed, onSaved }: { place?: Place; seed?: { ki
       )}
       <Toggle title={t.place.onWay} hint={t.place.onWayHint} value={way} onChange={touch(setWay)} />
     </Page>
+    </Unreadable.Provider>
   );
 }

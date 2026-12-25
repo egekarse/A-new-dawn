@@ -22,7 +22,15 @@ export type Format = ReturnType<typeof makeFormat>;
 
 export function makeFormat(u: LengthUnit, comma: boolean) {
   const sym = u === 'cm' ? 'cm' : 'in';
-  const len = (mm: number, decimals = 1) => `${number(mm, u, comma, decimals)} ${sym}`;
+  const len = (mm: number, decimals = 1): string => {
+    // Long lengths read better in the big unit: 144.5 m, 23 ft 4 in.
+    if (u === 'cm' && mm >= 10000) return `${number(mm / 100, u, comma, decimals + 1)} m`;
+    if (u === 'in' && mm >= 20 * 12 * IN) {
+      const all = Math.round(mm / IN);
+      return `${Math.floor(all / 12)} ft${all % 12 ? ` ${all % 12} in` : ''}`;
+    }
+    return `${number(mm, u, comma, decimals)} ${sym}`;
+  };
   return {
     unit: u,
     sym,
@@ -49,7 +57,7 @@ export function makeFormat(u: LengthUnit, comma: boolean) {
 }
 
 export function parseLength(text: string, u: LengthUnit, comma = false): number | null {
-  let s = text.trim().toLowerCase();
+  let s = text.trim().toLowerCase().replace(/[’‘′]/g, "'").replace(/[”“″]|''/g, '"').replace(/\b(inches|inch)\b/, 'in').replace(/\b(feet|foot)\b/, 'ft');
   // Where the comma marks decimals, 1.234 is one thousand two hundred and thirty-four.
   if (comma && /^\d{1,3}(\.\d{3})+(,|\D|$)/.test(s)) s = s.replace(/\./g, '');
   s = s.replace(',', '.');

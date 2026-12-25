@@ -19,7 +19,7 @@ export function StepPage({ placeId }: { placeId: string }) {
   const env = useEnv();
   const { t, f } = env;
   const nav = useNav();
-  const { width, wide } = useLayout();
+  const { width, wide, height } = useLayout();
   const place = useStore((s) => s.places.find((p) => p.id === placeId));
   const item = useStore((s) => s.draft);
   const [picked, setPicked] = useState<number | null>(null);
@@ -56,12 +56,16 @@ export function StepPage({ placeId }: { placeId: string }) {
         : { draft: { ...s.draft, [blur.field]: m } })} />);
   };
 
+  const banner = <Banner part={part} text={how} tight={tightFor(place)} />;
+  const tall = Math.hypot(item.h.mm, Math.min(item.w.mm, item.d.mm));
+
   return (
     <Page title={place.name} right={<IconButton icon="pencil" label={t.detail.editPlace} onPress={() => nav.open(<PlacePage place={place} />)} />}>
       {r.parts.length > 1 && (
         <Choice label={place.name} value={String(k)} onChange={(x) => setPicked(Number(x))}
           options={r.parts.map((p, i) => ({ key: String(i), title: partName(p), icon: p.margin < 0 ? 'circle-x' : p.low < 0 ? 'circle-question-mark' : 'circle-check' }))} />
       )}
+      {height < 440 && banner}
       <View>
         <MoveArt item={item} place={place} part={part} width={w} height={Math.min(320, w * 0.82)} label={`${t.a11y.drawing}. ${how}`} replayKey={replay} />
         <View style={{ position: 'absolute', right: 0, bottom: 0 }}>
@@ -69,7 +73,7 @@ export function StepPage({ placeId }: { placeId: string }) {
         </View>
       </View>
       <Appear k={`${k}${part.pose.move}`} style={{ gap: 16 }}>
-        <Banner part={part} text={how} tight={tightFor(place)} />
+        {height >= 440 && banner}
         <SpareBar part={part} />
       </Appear>
       {blur && (
@@ -79,6 +83,9 @@ export function StepPage({ placeId }: { placeId: string }) {
         </View>
       )}
       {fix && <T>{t.detail.fix[fix.side](f.len(fix.max))}</T>}
+      {part.stand && part.margin < 50 && <T>{t.detail.standUp(f.len(part.stand))}</T>}
+      {place.kind === 'spot' && !place.free && item.turn === 'any' && item.h.mm > Math.max(item.w.mm, item.d.mm) && tall >= 2300 && <T>{t.detail.raiseRoom(f.len(tall))}</T>}
+      {item.kind === 'mattress' && r.status !== 'fits' && <T>{t.detail.stiff}</T>}
       {light && <T>{checkStep(light, place).margin >= 0 ? t.detail.strippedOk : t.detail.strippedNo}</T>}
       {r.margin >= 0 && r.status !== 'unsure' && <T kind="small" color={c.soft}>{t.detail.allow}</T>}
       {place.kind === 'spot' && !!place.air && <T kind="small" color={c.soft}>{t.detail.air(f.len(place.air))}</T>}

@@ -93,6 +93,8 @@ export type PartResult = {
   low: number;
   high: number;
   pose: Pose;
+  /** Height it takes to stand it up inside, when it has to come in lying down. */
+  stand?: number;
 };
 
 export type StepResult = {

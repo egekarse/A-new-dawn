@@ -101,7 +101,7 @@ export function SetPage({ unit, onDone }: { unit: UnitKey; onDone?: () => void }
         <Appear style={{ gap: 18 }}>
           <Numbered n={1} text={t.hand.paperStep1(paper === 'a4' ? 'A4' : t.units.letter)} />
           <Numbered n={2} text={t.hand.paperStep2} />
-          <Ruler mm={past} onChange={setPast} height={Math.max(340, Math.min(tall - 150, 780))} body="" />
+          <Ruler mm={past} onChange={setPast} height={Math.max(340, Math.min(tall - 150, 780))} body="">
           {tries.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
               {tries.map((x, i) => (
@@ -116,6 +116,7 @@ export function SetPage({ unit, onDone }: { unit: UnitKey; onDone?: () => void }
           <T kind="small" color={spanOk ? c.soft : c.bad}>{spanOk ? t.hand.tryMore : t.hand.limits(f.len(lo), f.len(hi))}</T>
           <Button kind="quiet" title={`${t.hand.another} (${f.len(span)})`} disabled={!spanOk || tries.length >= 5} onPress={() => { setTries([...tries, span]); buzz(); }} />
           <Button title={t.hand.enough} icon="check" disabled={!spanOk && !tries.length} onPress={() => finish(unitFromTries('span', tries.length ? tries : [span]))} />
+          </Ruler>
         </Appear>
       )}
     </Page>
@@ -140,8 +141,8 @@ export function StartView() {
   const [step, setStep] = useState<'hello' | 'height' | 'guess'>('hello');
   const [height, setHeight] = useState<number | null>(null);
   const hand = useStore((s) => s.hand);
-  // "1,75" means metres and "5.9" means feet, even though the field says cm or in.
-  const real = height === null ? null : f.unit === 'cm' ? (height > 10 && height < 25 ? height * 100 : height) : height > 101 && height < 200 ? height * 12 : height;
+  // "1,75" means metres, even though the field says cm.
+  const real = height === null ? null : f.unit === 'cm' ? (height > 10 && height < 25 ? height * 100 : height) : height;
   const ok = real !== null && real >= 1000 && real <= 2300;
   const at = useRef(step);
   at.current = step;
@@ -177,7 +178,7 @@ export function StartView() {
           <>
             <T kind="title">{t.start.heightTitle}</T>
             <T color={c.soft}>{t.start.heightBody}</T>
-            <LengthField label={t.start.height} mm={height} onChange={setHeight} onSubmit={guess} testID="height" />
+            <LengthField label={t.start.height} mm={height} onChange={setHeight} onSubmit={guess} autoFocus testID="height" />
             {height !== null && !ok && <T kind="small" color={height > 300 ? c.bad : c.soft}>{t.hand.limits(f.len(1000), f.len(2300))}</T>}
             <Button title={t.common.next} disabled={!ok} onPress={guess} testID="height-next" />
             <Button kind="plain" title={t.common.back} onPress={() => setStep('hello')} />

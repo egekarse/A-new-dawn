@@ -86,7 +86,7 @@ export function keptSizes(s: Pick<State, 'places' | 'items' | 'notes'>): Kept[] 
 export function exampleHome(names: { door: string; lift: string; corner: string; niche: string; boot: string }): Place[] {
   const m = (o: Record<string, number>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tape(v)])) as Place['m'];
   return [
-    { id: 'ex-lift', name: names.lift, kind: 'lift', createdAt: 1, m: m({ dw: 1000, dh: 2100, w: 1100, d: 1400, h: 2300 }) },
+    { id: 'ex-lift', name: names.lift, kind: 'lift', createdAt: 1, m: m({ dw: 1000, dh: 2100, w: 1100, d: 1400, h: 2400 }) },
     { id: 'ex-door', name: names.door, kind: 'opening', createdAt: 2, m: { w: { mm: 860, err: 34, how: 'span', count: 4.25 }, h: tape(2030) } },
     { id: 'ex-corner', name: names.corner, kind: 'corner', createdAt: 3, m: m({ a: 1150, b: 1050, h: 2600 }) },
     { id: 'ex-niche', name: names.niche, kind: 'spot', createdAt: 4, air: 20, m: m({ w: 720, d: 700, h: 1950 }) },

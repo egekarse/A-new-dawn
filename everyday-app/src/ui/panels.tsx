@@ -38,10 +38,18 @@ export function PanelHost({ children }: { children: ReactNode }) {
   const ids = useRef(0);
   const guards = useRef(new Map<number, Guard>());
   const opened = useRef(0);
+  // For a moment after a panel closes nothing below it can be pressed, so a double tap does not fall through.
+  const [shield, setShield] = useState(0);
+  useEffect(() => {
+    if (!shield) return;
+    const id = setTimeout(() => setShield(0), 260);
+    return () => clearTimeout(id);
+  }, [shield]);
   const live = useRef<Entry[]>([]);
   live.current = stack;
 
   const close = useCallback(() => {
+    setShield((n) => n + 1);
     opened.current = 0;
     setStack((st) => {
       const top = [...st].reverse().find((e) => !e.closing);
@@ -79,8 +87,9 @@ export function PanelHost({ children }: { children: ReactNode }) {
       const f = (e: KeyboardEvent) => {
         if (e.key === 'Escape' && back()) e.preventDefault();
       };
-      window.addEventListener('keydown', f);
-      return () => window.removeEventListener('keydown', f);
+      // Before the text fields, which keep their keys to themselves.
+      window.addEventListener('keydown', f, true);
+      return () => window.removeEventListener('keydown', f, true);
     }
     const sub = BackHandler.addEventListener('hardwareBackPress', back);
     return () => sub.remove();
@@ -106,6 +115,7 @@ export function PanelHost({ children }: { children: ReactNode }) {
           </GuardContext.Provider>
         </BackContext.Provider>
       ))}
+      {shield > 0 && <View style={StyleSheet.absoluteFill} onStartShouldSetResponder={() => true} aria-hidden />}
       {note && <Toast key={note.id} text={note.text} onDone={() => setNote((n) => (n?.id === note.id ? null : n))} />}
     </NavContext.Provider>
   );

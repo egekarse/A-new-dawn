@@ -81,7 +81,7 @@ test('saving to a new place, asking before losing changes, and reading it back a
   eq(s.places.length, 1, 'kept'); eq(s.way.length, 1, 'stairs are on the way in');
   await id('tab-fit').click();
   ok(await p.getByText('Not measured yet').first().isVisible(), 'incomplete places say so');
-  await p.reload(); await p.waitForTimeout(700);
+  await p.waitForTimeout(600); await p.reload(); await p.waitForTimeout(700);
   await id('tab-book').click();
   ok(await p.getByRole('button', { name: /^Stairs/ }).isVisible(), 'still there after a restart');
 });
@@ -92,7 +92,7 @@ test('screen ruler: match a card, then measure', {}, async (p) => {
   await p.getByRole('radio', { name: 'Screen' }).click();
   const line = p.getByLabel('Blue line');
   const b = await line.boundingBox();
-  await p.mouse.move(b.x + 100, b.y + 200); await p.mouse.down(); await p.mouse.move(b.x + 100, b.y + 160, { steps: 5 }); await p.mouse.up();
+  const h = await id('ruler-line').boundingBox(); await p.mouse.move(h.x + 100, h.y + 40); await p.mouse.down(); await p.mouse.move(h.x + 100, h.y, { steps: 5 }); await p.mouse.up();
   await btn('It matches').click();
   const s = await saved();
   const px = Object.values(s.screens)[0];
@@ -193,6 +193,20 @@ test('comparing a new length with one kept at home', {}, async (p) => {
   await btn('Compare with a size you kept').waitFor();
 });
 
+test('nothing is lost or invented: fractions, kept things that change, and a double tap', { locale: 'en-US' }, async (p) => {
+  const { id, btn, start, settle, saved } = tools(p);
+  await start('5\'11'); eq((await saved()).settings.unit, 'in', 'an American browser starts in inches');
+  await p.getByRole('radio', { name: 'Screen' }).click(); eq(await btn(/^Save$/).count(), 0, 'no length to save before the card is matched');
+  await id('tab-book').click(); await btn('Add place').click(); await settle();
+  await p.getByLabel('Opening width, in').fill('32 1//2'); await id('place-save').click(); await p.getByText('One of the lengths cannot be read').waitFor(); await p.getByText('Type a length like 32.5 or 32 1/2').waitFor();
+  await p.getByLabel('Opening width, in').fill('32 1/2'); await p.getByLabel('Opening height, in').fill('80'); await id('place-save').dblclick(); await settle();
+  ok(await btn('Add thing').isVisible(), 'still on the notebook'); ok(Math.abs((await saved()).places[0].m.w.mm - 825.5) < 0.01, 'a fraction is read');
+  await id('tab-fit').click(); await btn('Save this thing').click(); await p.keyboard.type('Couch'); await p.keyboard.press('Enter'); await settle();
+  await id('tab-book').click(); await btn(/^Couch/).click(); await btn('Edit').click(); await settle(); await p.getByRole('dialog').getByLabel('Width, in', { exact: true }).fill('70'); await btn('Save').click(); await settle();
+  await id('tab-fit').click(); eq(await id('dim-w').inputValue(), '70', 'the fit screen follows');
+  await p.getByRole('radio', { name: 'Sofa' }).focus(); await p.keyboard.press('ArrowRight'); eq(await p.getByRole('radio', { name: 'Fridge' }).getAttribute('aria-checked'), 'true', 'arrows choose');
+});
+
 test('height in metres, and focus that goes in and comes back', {}, async (p) => {
   const { id, btn, settle, saved } = tools(p);
   await id('start-go').click(); await id('height').fill('1,75'); await id('height-next').click(); await id('start-skip').click();
@@ -291,7 +305,7 @@ for (const [w, h] of SIZES)
   const work = async () => {
     for (let t; (t = queue.shift()); ) {
       const { w = 390, h = 844, lang = 'en', before } = t.opts;
-      const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: lang === 'tr' ? 'tr-TR' : 'en-GB', reducedMotion: 'reduce' });
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: t.opts.locale ?? (lang === 'tr' ? 'tr-TR' : 'en-GB'), reducedMotion: 'reduce' });
       const p = await ctx.newPage();
       p.setDefaultTimeout(6000);
       const noise = [];

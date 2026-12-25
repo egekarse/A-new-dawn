@@ -1,6 +1,6 @@
 import type { Field, Item, Measure, PartResult, Place, Status, StepResult, Turn } from './types';
 import { PLACE_FIELDS } from './types';
-import { cornerFit, diagBelongs, flightFit, insideFit, squareFit, throughFit, type Fit, type V3 } from './solve';
+import { cornerFit, diagBelongs, enterFit, flightFit, insideFit, squareFit, throughFit, type Fit, type V3 } from './solve';
 
 /** Spare room under which a pass counts as tight. Fingers need some too. */
 export const TIGHT = 20;
@@ -17,10 +17,10 @@ function solve(place: Place, p: PlainPlace, i: Plain, turn: Turn): PartFit[] {
       return [{ part: 'through', ...throughFit(d, v('w'), v('h'), turn, i.diag) }];
     case 'lift':
     case 'boot':
-      return [
-        { part: 'through', ...throughFit(d, v('dw'), v('dh'), turn, i.diag) },
-        { part: 'inside', ...insideFit(d, [v('w'), v('h'), v('d')], turn) },
-      ];
+    {
+      const r = enterFit(d, v('dw'), v('dh'), [v('w'), v('h'), v('d')], turn, i.diag);
+      return [{ part: 'through', ...r.through }, { part: 'inside', ...r.inside }];
+    }
     case 'corner':
       return [{ part: 'turn', ...cornerFit(d, v('a'), v('b'), v('h'), turn) }];
     case 'stairs':
@@ -134,6 +134,7 @@ export function checkStep(item: Item, place: Place): StepResult {
     low: low1[k]!,
     high: high1[k]!,
     pose: n.pose,
+    ...(n.stand && { stand: n.stand }),
   }));
   const deciding = parts.reduce((b, p, k) => (p.margin < parts[b]!.margin ? k : b), 0);
   const low = Math.min(...parts.map((p) => p.low));

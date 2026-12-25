@@ -53,7 +53,8 @@ export function extents(R: Mat3, d: V3): V3 {
 
 const slack = (e: V3, c: V3) => Math.min(c[0] - e[0], c[1] - e[1], c[2] - e[2]);
 
-export type Fit = { margin: number; pose: Pose };
+/** `stand`: it goes in lying and has to be stood up inside, which takes this much height. */
+export type Fit = { margin: number; pose: Pose; stand?: number };
 
 /** Which way a square pose is described: standing, quarter turn, on its side, on its end. */
 function squareMove(perm: V3, d: V3, travel: boolean): Move {
@@ -216,6 +217,52 @@ export function insideFit(d: V3, c: V3, turn: Turn): Fit {
   return best!;
 }
 
+/**
+ * Through a door into a small closed space. Something that passes the door one way up and stands inside
+ * another way up has to be swung over in between, and its corner then needs more height than it does standing.
+ */
+export function enterFit(d: V3, w: number, h: number, c: V3, turn: Turn, diag?: number): { through: Fit; inside: Fit } {
+  const through = throughFit(d, w, h, turn, diag);
+  const inside = insideFit(d, c, turn);
+  // How well the door is passed with each side of the item pointing up.
+  const pass: V3 = [-Infinity, -Infinity, -Infinity];
+  const stay: ({ margin: number; perm: V3 } | null)[] = [null, null, null];
+  for (const s of SQUARE) {
+    if (!s.upright && turn !== 'any') continue;
+    const e = extents(permMatrix(s.perm), d);
+    const up = s.perm.indexOf(1) as 0 | 1 | 2;
+    pass[up] = Math.max(pass[up], Math.min(w - e[0], h - e[1]));
+    const m = slack(e, c);
+    if (!stay[up] || (stay[up]!.margin < COMFORT && m > stay[up]!.margin + 1)) stay[up] = { margin: m, perm: s.perm };
+  }
+  if (diag !== undefined && turn === 'any') pass[0] = Math.max(pass[0], Math.min(w - Math.max(diag, leastDiag(d[2], d[1])), h - d[0]));
+  const plain = Math.max(...pass);
+  let best: Fit | null = null;
+  // As it stands first, then on end or on its side. Comfortable is good enough, as everywhere here.
+  for (const up of [1, 0, 2] as const) {
+    const q = stay[up];
+    if (!q || (best && best.margin >= COMFORT)) continue;
+    let way = pass[up];
+    let stand: number | undefined;
+    for (const v of [0, 1, 2] as const) {
+      if (v === up) continue;
+      const need = Math.hypot(d[up], d[v]);
+      // A tipped pass through the door counts as coming in on any side.
+      const m = Math.min(through.margin > plain + 1 ? through.margin : pass[v], c[1] - need);
+      if (m > way) {
+        way = m;
+        stand = need;
+      }
+    }
+    const margin = Math.min(q.margin, way);
+    if (!best || margin > best.margin + 1) best = { margin, pose: pose(squareMove(q.perm, d, false), permMatrix(q.perm), 0, d), ...(stand && { stand }) };
+  }
+  // Leaning in a corner is past the high point of the swing already.
+  const free = inside.pose.move === 'lean' || inside.pose.move === 'cross';
+  if (free && inside.margin > best!.margin) best = inside;
+  return { through, inside: best! };
+}
+
 /** A sofa cannot be narrower than the triangle its depth and height make. */
 const leastDiag = (d: number, h: number) => (d * h) / Math.hypot(d, h);
 
@@ -329,6 +376,7 @@ const PITCH_DEG = Math.atan(PITCH) / RAD;
 /** Carry a box up a straight flight w wide with h of headroom above the steps. */
 export function flightFit(d: V3, w: number, h: number, turn: Turn): Fit {
   let best: Fit | null = null;
+  let along = 0;
   for (const s of SQUARE) {
     if (!s.upright && turn !== 'any') continue;
     const R = permMatrix(s.perm);
@@ -342,9 +390,14 @@ export function flightFit(d: V3, w: number, h: number, turn: Turn): Fit {
     const room = Math.max(level, sloped, leaned);
     const m = Math.min(w - e[0], room);
     const ang = level >= 0 || level === room ? 0 : sloped === room ? -Math.round(PITCH_DEG) : MAX_TILT;
-    const fit = { margin: m, pose: ang ? pose('tilt', mul(rot(0, ang), R), Math.abs(ang), d) : pose(squareMove(s.perm, d, true), R, 0, d) };
-    if (m >= COMFORT) return fit;
-    if (!best || m > best.margin + 1) best = fit;
+    const fit: Fit = { margin: m, pose: ang ? pose('tilt', mul(rot(0, ang), R), Math.abs(ang), d) : pose(squareMove(s.perm, d, true), R, 0, d) };
+    if (m >= COMFORT && !ang) return fit;
+    // When it has to follow the slope anyway, long side first is how people carry it.
+    const [now, then] = [Math.min(m, COMFORT), best ? Math.min(best.margin, COMFORT) : -Infinity];
+    if (now > then + 1 || (now > then - 1 && ang && e[2] > along + 1)) {
+      best = fit;
+      along = e[2];
+    }
   }
   return best!;
 }

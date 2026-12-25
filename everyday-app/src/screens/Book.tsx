@@ -7,7 +7,7 @@ import { isExample } from '../store/model';
 import { update, useStore } from '../store';
 import { useEnv, useLayout } from '../ui/env';
 import { Button, Icon, IconButton, T, TextField } from '../ui/kit';
-import { Ask, useNav } from '../ui/panels';
+import { Ask, useGuard, useNav } from '../ui/panels';
 import { useTheme } from '../ui/theme';
 import { ITEM_ICON, PLACE_ICON, Row, STATUS_ICON, useStatusLook } from './parts';
 import { PlacePage } from './PlaceEditor';
@@ -160,6 +160,8 @@ function NoteSheet({ note }: { note: Note }) {
   const nav = useNav();
   const [name, setName] = useState(note.name);
   const [lo, hi] = f.ends(note.m);
+  useGuard(name.trim() !== note.name && !!name.trim(), () => nav.open(
+    <Ask title={t.common.leaveTitle} actions={[{ title: t.common.keep, kind: 'main', onPress: save }, { title: t.common.discard, onPress: nav.close }]} />, { small: true }));
   const save = () => {
     update((s) => ({ notes: s.notes.map((n) => (n.id === note.id ? { ...n, name: name.trim() || n.name } : n)) }));
     nav.close();

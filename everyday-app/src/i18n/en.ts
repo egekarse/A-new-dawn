@@ -5,6 +5,7 @@ export const en = {
     undo: 'Undo', edit: 'Edit', later: 'Later', add: 'Add', share: 'Share', copy: 'Copy', copied: 'Copied', yes: 'Yes', no: 'No',
     settings: 'Settings', up: 'Move up', down: 'Move down', replay: 'Show it again', name: 'Name', menu: 'Sections',
     leaveTitle: 'Save your changes?', leaveBare: 'Leave without saving?', keep: 'Save', discard: "Don't save", leave: 'Leave',
+    cantRead: { cm: 'Type a length like 92.5', in: 'Type a length like 32.5 or 32 1/2' }, fixFirst: 'One of the lengths cannot be read. Fix it first.',
   },
   units: {
     span: 'Span', thumb: 'Thumb', pace: 'Step', paper: 'Paper', card: 'Card', ruler: 'Screen',
@@ -41,6 +42,7 @@ export const en = {
     forTarget: (field: string, name: string) => `${field}, ${name}`,
     use: 'Use this',
     yours: { span: 'Your span', thumb: 'Your thumb', pace: 'Your step' },
+    ways: 'Way of measuring',
     minusOne: 'Take one back',
   },
   against: {
@@ -70,6 +72,7 @@ export const en = {
     note: 'Just save the length', noteBody: 'It goes in your notebook',
     pickSide: 'Which measurement is it?',
     newPlace: 'New place', newThing: 'New thing',
+    unnamed: (day: string) => `Length, ${day}`,
     notePlaceholder: 'Kitchen window',
     saved: 'Saved', assign: 'Use it for a place or thing',
   },
@@ -134,6 +137,9 @@ export const en = {
       raise: (a: string) => `Lift one end about ${a} while you turn the corner.`,
     },
     noWay: 'No way of turning it gets it past here.',
+    standUp: (x: string) => `It goes in lying down. Standing it up inside takes a ceiling of ${x} or more.`,
+    raiseRoom: (x: string) => `If it arrives lying down, standing it up takes a ceiling of ${x} or more.`,
+    stiff: 'This counts the mattress as stiff. Many foam and spring mattresses bend, so a small miss may still pass.',
     noRoom: 'It is too big for this space.',
     parts: { through: 'Through the opening', inside: 'Inside', turn: 'Round the corner', flight: 'Up the stairs' },
     range: 'Spare room',
@@ -150,6 +156,7 @@ export const en = {
     allow: 'Leave a little extra for fingers, handles and the packaging.',
   },
   place: {
+    kind: 'Kind of place',
     new: 'New place', edit: 'Change place',
     kinds: { opening: 'Door or gap', lift: 'Lift', corner: 'Hallway corner', stairs: 'Stairs', spot: 'Spot at home', boot: 'Car boot', bag: 'Bag' },
     names: { opening: 'Front door', lift: 'Lift', corner: 'Hallway corner', stairs: 'Stairs', spot: 'Kitchen gap', boot: 'Car boot', bag: 'Cabin bag' },

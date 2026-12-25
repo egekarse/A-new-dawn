@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { bottleneck, stepFor, isComplete, largest } from '../engine/check';
+import { bottleneck, stepFor, isComplete, largest, stripped } from '../engine/check';
 import { listed } from '../engine/hand';
 import type { Item, ItemKind, Place, Status, StepResult } from '../engine/types';
 import { EXAMPLE_WAY, exampleHome, isExample, newId, TYPICAL, typicalItem } from '../store/model';
@@ -75,6 +75,8 @@ export function FitView() {
   }, [places, way, settled]);
   const wayResults = onWay.flatMap((p) => results.get(p.id) ?? []);
   const worst = bottleneck(wayResults);
+  const bare = worst?.status === 'no' ? stripped(settled) : null;
+  const bareOk = !!bare && onWay.filter(isComplete).every((p) => stepFor(bare, p).status !== 'no');
   // One unmeasured door is enough to not know, unless something else already stops it.
   const gap = onWay.find((p) => !isComplete(p));
 
@@ -147,7 +149,7 @@ export function FitView() {
     <View style={{ gap: 20 }}>
       {onWay.length > 0 && (
         <View style={{ gap: 8 }}>
-          {gap && worst?.status !== 'no' ? <Verdict status="unsure" title={t.fit.missing} sub={t.fit.first(gap.name)} /> : worst && <Verdict status={worst.status} title={verdict[worst.status]} sub={spareText(env, worst)} />}
+          {gap && worst?.status !== 'no' ? <Verdict status="unsure" title={t.fit.missing} sub={t.fit.first(gap.name)} /> : worst && <Verdict status={worst.status} title={verdict[worst.status]} sub={bareOk ? `${spareText(env, worst)}. ${t.detail.strippedOk}` : spareText(env, worst)} />}
           <T kind="small" color={c.soft} style={{ marginTop: 6 }}>{t.fit.way}</T>
           {onWay.map(line)}
           {!gap && <Button kind="plain" title={t.fit.limits} onPress={() => nav.open(<LimitsPage />)} />}

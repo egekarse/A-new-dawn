@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { diagBelongs } from '../engine/solve';
 import type { Item, ItemKind, Measure } from '../engine/types';
 import { newId, TYPICAL } from '../store/model';
 import { update } from '../store';
 import { buzz, useEnv } from '../ui/env';
-import { Button, Choice, IconButton, LengthField, T, TextField } from '../ui/kit';
+import { Button, Choice, IconButton, LengthField, T, TextField, Unreadable } from '../ui/kit';
 import { Ask, Page, useGuard, useNav } from '../ui/panels';
 import { useTheme } from '../ui/theme';
 import { ITEM_ICON, MeasureField } from './parts';
@@ -17,6 +17,7 @@ export function ThingPage({ item, seed, onSaved }: { item?: Item; seed?: Sides; 
   const c = useTheme();
   const { t } = useEnv();
   const nav = useNav();
+  const bad = useRef(new Set<string>());
   const [kind, setKind] = useState<ItemKind>(item?.kind ?? 'box');
   const [name, setName] = useState(item?.name ?? '');
   const [m, setM] = useState<Sides>(item ? { w: item.w, d: item.d, h: item.h } : (seed ?? {}));
@@ -37,15 +38,18 @@ export function ThingPage({ item, seed, onSaved }: { item?: Item; seed?: Sides; 
   };
   const save = () => {
     if (!ready) return;
+    if (bad.current.size) return nav.toast(t.common.fixFirst);
     const i = build();
-    update((s) => ({ items: item ? s.items.map((x) => (x.id === i.id ? i : x)) : [i, ...s.items] }));
+    update((s) => ({ items: item ? s.items.map((x) => (x.id === i.id ? i : x)) : [i, ...s.items], draft: s.draft.id === i.id ? i : s.draft }));
     buzz('done');
     onSaved?.();
     nav.close();
+    nav.toast(t.save.saved);
   };
   useGuard(dirty, () => nav.open(
     <Ask title={ready ? t.common.leaveTitle : t.common.leaveBare} actions={[...(ready ? [{ title: t.common.keep, kind: 'main' as const, onPress: save }] : []), { title: ready ? t.common.discard : t.common.leave, onPress: nav.close }, ...(ready ? [] : [{ title: t.common.cancel, onPress: () => {} }])]} />, { small: true }));
   return (
+    <Unreadable.Provider value={bad.current}>
     <Page title={item ? t.thing.edit : t.thing.new}
       right={item && <IconButton icon="trash" label={t.common.remove} color={c.bad} onPress={() => nav.open(
         <Ask title={`${t.common.remove}: ${item.name}?`} actions={[{ title: t.common.remove, kind: 'danger', onPress: () => { update((s) => ({ items: s.items.filter((x) => x.id !== item.id) })); nav.close(); } }, { title: t.common.cancel, onPress: () => {} }]} />, { small: true })} />}
@@ -58,6 +62,7 @@ export function ThingPage({ item, seed, onSaved }: { item?: Item; seed?: Sides; 
       ))}
       <CarryFields kind={kind} turn={turn} onTurn={touch(setTurn)} diag={diag} sides={m} onDiag={touch(setDiag)} strip={strip} onStrip={touch(setStrip)} />
     </Page>
+    </Unreadable.Provider>
   );
 }
 
@@ -86,7 +91,7 @@ export function CarryFields({ kind, turn, onTurn, diag, onDiag, sides, strip, on
         <T kind="small" color={c.soft}>{t.fit.stripHint}</T>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           {(['w', 'd', 'h'] as const).map((k) => (
-            <LengthField key={k} big label={t.fit.size[k]} mm={strip[k] || null} onChange={(mm) => onStrip({ ...strip, [k]: mm ?? 0 })} />
+            <LengthField key={k} big group={t.fit.strip} label={t.fit.size[k]} mm={strip[k] || null} onChange={(mm) => onStrip({ ...strip, [k]: mm ?? 0 })} />
           ))}
         </View>
       </View>

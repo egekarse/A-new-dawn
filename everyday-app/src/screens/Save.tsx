@@ -17,7 +17,7 @@ type Step = { at: 'what' } | { at: 'place' } | { at: 'thing' } | { at: 'note' } 
 /** After measuring: say what it was. */
 export function SavePage({ measure, onSaved, assign }: { measure: Measure; onSaved: () => void; assign?: boolean }) {
   const c = useTheme();
-  const { t, f } = useEnv();
+  const { t, f, lang } = useEnv();
   const nav = useNav();
   const places = useStore((s) => s.places);
   const items = useStore((s) => s.items);
@@ -54,12 +54,12 @@ export function SavePage({ measure, onSaved, assign }: { measure: Measure; onSav
       nav.open(<ThingPage seed={{ [side]: measure }} onSaved={onSaved} />);
     } else {
       const id = step.item.id;
-      update((s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, [side]: measure } : i)) }));
+      update((s) => ({ items: s.items.map((i) => (i.id === id ? { ...i, [side]: measure } : i)), draft: s.draft.id === id ? { ...s.draft, [side]: measure } : s.draft }));
       done();
     }
   };
   const keepNote = () => {
-    update((s) => ({ notes: [{ id: newId(), name: name.trim() || t.save.notePlaceholder, m: measure, createdAt: Date.now() }, ...s.notes] }));
+    update((s) => ({ notes: [{ id: newId(), name: name.trim() || t.save.unnamed(new Date().toLocaleDateString(lang, { day: 'numeric', month: 'short' })), m: measure, createdAt: Date.now() }, ...s.notes] }));
     done();
   };
 

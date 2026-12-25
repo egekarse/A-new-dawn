@@ -7,6 +7,7 @@ export const tr: Strings = {
     undo: 'Geri al', edit: 'Düzenle', later: 'Sonra', add: 'Ekle', share: 'Paylaş', copy: 'Kopyala', copied: 'Kopyalandı', yes: 'Evet', no: 'Hayır',
     settings: 'Ayarlar', up: 'Yukarı taşı', down: 'Aşağı taşı', replay: 'Yeniden göster', name: 'Ad', menu: 'Bölümler',
     leaveTitle: 'Değişiklikler kaydedilsin mi?', leaveBare: 'Kaydetmeden çıkılsın mı?', keep: 'Kaydet', discard: 'Kaydetme', leave: 'Çık',
+    cantRead: { cm: '92,5 gibi bir uzunluk yaz', in: '32,5 ya da 32 1/2 gibi bir uzunluk yaz' }, fixFirst: 'Uzunluklardan biri okunamıyor. Önce onu düzelt.',
   },
   units: {
     span: 'Karış', thumb: 'Parmak', pace: 'Adım', paper: 'Kâğıt', card: 'Kart', ruler: 'Ekran',
@@ -43,6 +44,7 @@ export const tr: Strings = {
     forTarget: (field, name) => `${name}: ${field}`,
     use: 'Bunu kullan',
     yours: { span: 'Senin karışın', thumb: 'Senin parmağın', pace: 'Senin adımın' },
+    ways: 'Ölçme yolu',
     minusOne: 'Birini geri al',
   },
   against: {
@@ -72,6 +74,7 @@ export const tr: Strings = {
     note: 'Sadece ölçüyü kaydet', noteBody: 'Defterine yazılır',
     pickSide: 'Hangi ölçüsü?',
     newPlace: 'Yeni yer', newThing: 'Yeni eşya',
+    unnamed: (day) => `Uzunluk, ${day}`,
     notePlaceholder: 'Mutfak penceresi',
     saved: 'Kaydedildi', assign: 'Bir yer ya da eşya için kullan',
   },
@@ -136,6 +139,9 @@ export const tr: Strings = {
       raise: (a) => `Köşeyi dönerken bir ucunu yaklaşık ${a} kaldır.`,
     },
     noWay: 'Nasıl çevirirsen çevir buradan geçmez.',
+    standUp: (x) => `İçeri yatık girer. İçeride dikleştirmek için tavan en az ${x} olmalı.`,
+    raiseRoom: (x) => `Eve yatık gelirse dikleştirmek için tavan en az ${x} olmalı.`,
+    stiff: 'Yatak sert sayılarak hesaplandı. Çoğu yatak biraz esner, az farkla sığmıyorsa yine de geçebilir.',
     noRoom: 'Bu yer için fazla büyük.',
     parts: { through: 'Girişten geçerken', inside: 'İçeride', turn: 'Köşeyi dönerken', flight: 'Merdiveni çıkarken' },
     range: 'Kalan pay',
@@ -152,6 +158,7 @@ export const tr: Strings = {
     allow: 'Parmaklar, kulplar ve ambalaj için biraz daha pay bırak.',
   },
   place: {
+    kind: 'Yer türü',
     new: 'Yeni yer', edit: 'Yeri düzenle',
     kinds: { opening: 'Kapı ya da geçit', lift: 'Asansör', corner: 'Koridor köşesi', stairs: 'Merdiven', spot: 'Evde bir yer', boot: 'Bagaj', bag: 'Çanta' },
     names: { opening: 'Dış kapı', lift: 'Asansör', corner: 'Koridor köşesi', stairs: 'Merdiven', spot: 'Mutfak boşluğu', boot: 'Bagaj', bag: 'Kabin çantası' },
