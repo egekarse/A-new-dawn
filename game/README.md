@@ -1,6 +1,6 @@
 # Tıpatıp
 
-A block puzzle where shapes cancel out. *İkiz* is Turkish for twin.
+A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 
 1. Pieces that touch become one shape.
 2. Two shapes that match leave the board. Turned and mirrored copies match too.
