@@ -165,9 +165,10 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     game.locked = false;
     setShut(false); setMarks(startMarks(run.rounds[i])); setTrail([]); setReveal(null); setNote('');
     setAt(i);
-    if (run.mode === 'daily') { game.seats = { red: false, blue: false }; setSeats({ red: false, blue: false }); setBeat(0); setPhase('ready'); }
+    // The edges turn into ready buttons here, so an edge still held would never be let go.
+    if (run.mode === 'daily') { game.holder = null; lean.stopAnimation(); lean.setValue(0); setLooking(null); game.seats = { red: false, blue: false }; setSeats({ red: false, blue: false }); setBeat(0); setPhase('ready'); }
     else setPhase('play');
-  }, [game, run]);
+  }, [game, run, lean]);
 
   const finishRound = (wait: number) => {
     game.locked = true;
@@ -327,7 +328,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   const touches = useScreenTouches((now, kind, mouse, changed) => {
     if (kind === 'down' && !setup && !paused && now.length > 1 && changed.some((f) => f.x < left + 48 && f.y < top)) { setPaused(true); return; }
     if (tilts && !setup) {
-      const holder = kind === 'down' && !paused ? changed.find(edgeAt) : undefined;
+      const holder = kind === 'down' && !paused && !shut ? changed.find(edgeAt) : undefined;
       if (holder && game.holder === null) { game.holder = holder.id; look(edgeAt(holder)); return; }
       if (game.holder !== null && !now.some((f) => f.id === game.holder)) { game.holder = null; look(null); }
     }

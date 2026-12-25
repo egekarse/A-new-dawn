@@ -131,7 +131,12 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
               })}
             </View>
           ))}
-          <Button label={step < last ? s.next : first ? s.learn.start : s.done} onPress={() => (step < last ? setStep(step + 1) : onDone())} />
+          <Button label={step < last ? s.next : first ? s.learn.start : s.done} onPress={() => {
+            if (step === last) { onDone(); return; }
+            // The stretch may have changed, so the reading check starts afresh.
+            if (step + 1 === last) { setQuiz(makeQuiz()); setRead({ red: false, blue: false }); setHint(''); }
+            setStep(step + 1);
+          }} />
         </View>
       </View>
     </View>
