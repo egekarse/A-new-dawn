@@ -176,10 +176,11 @@ export const TrayPiece = memo(function TrayPiece({
       'worklet';
       if (held.value !== 1) return;
       held.value = 0.5;
+      // Lands where the preview was, also when a quick flick ends before the piece has fully risen.
+      const x = (cx + e.absoluteX - downX.value - pw / 2 - board.x) / u;
+      const y = (cy + e.absoluteY - downY.value - lift - ph / 2 - board.y) / u;
       ty.value -= lift * raise.value;
       raise.value = 0;
-      const x = (cx + tx.value - pw / 2 - board.x) / u;
-      const y = (cy + ty.value - ph / 2 - board.y) / u;
       scheduleOnRN(drop, e.canceled ? -99 : x, y);
     },
   });
