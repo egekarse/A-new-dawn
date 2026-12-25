@@ -211,7 +211,7 @@ mem = re.search(r'TOTAL PSS:\s+(\d+)', sh(f'dumpsys meminfo {PKG}'))
 print('memory MB:', int(mem[1]) // 1024 if mem else '?')
 log = adb('logcat', '-d')
 open(f'{OUT}/logcat.txt', 'w').write(log)
-bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|ReactNativeJS.*(Error|Warn)|ANR in ' + PKG, l)]
+bad = [l for l in log.splitlines() if re.search(r'Process: PKG|>>> PKG|ReactNativeJS.*(Error|Warn)|ANR in PKG'.replace('PKG', PKG), l)]
 print('crashes and script errors:', len(bad), *bad[:10], sep='\n')
 if failed:
     pid = sh(f'pidof {PKG}').strip()
