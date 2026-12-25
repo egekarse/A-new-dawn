@@ -4,7 +4,7 @@ import { blobsOf, fit, pieceCells, place, preview, snip, status, type Game, type
 import { feel } from './feel';
 import { play } from './sound';
 import { pairSound } from './soundFiles';
-import { update } from './store';
+import { dayKey, update } from './store';
 import { MEET_MS, PAIR_MS, type Fx } from './ui/Board';
 import type { Landing } from './ui/Tray';
 
@@ -43,9 +43,13 @@ export function aimAt(g: Game, slot: number, cell: number): { at: Landing; cells
 
 /** The game on screen. It outlives the screen itself when an unfolded phone has the screen built again. */
 let kept: { game: Game; past: Game[] } | null = null;
+let day: string | null = null;
 export const leaveGame = () => {
   kept = null;
+  day = null;
 };
+/** The day this game began. A game that runs past midnight still belongs to it. */
+export const openDay = () => (day ??= dayKey());
 
 export function useGame({
   start,

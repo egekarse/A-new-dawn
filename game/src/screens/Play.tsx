@@ -7,7 +7,7 @@ import { hashSeed } from '../engine/rng';
 import { shapeKey } from '../engine/shape';
 import { chapterOf, LEVELS } from '../data/levels';
 import { fill, num, useLang, useStrings } from '../i18n';
-import { dayKey, getData, streakOf, update, useStore } from '../store';
+import { getData, streakOf, update, useStore } from '../store';
 import { Board } from '../ui/Board';
 import { Btn, IconBtn, Sheet } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
@@ -17,7 +17,7 @@ import { Txt } from '../ui/text';
 import { paperFor, useTheme } from '../ui/theme';
 import { useTaps } from '../ui/motion';
 import { Demo, newMotion, PieceFace, TrayPiece, type Motion } from '../ui/Tray';
-import { useGame } from '../useGame';
+import { openDay, useGame } from '../useGame';
 import type { Go } from './nav';
 
 const newSeed = () => (Date.now() ^ (Math.random() * 2 ** 31)) | 0;
@@ -271,8 +271,7 @@ export function LongScreen({ mode, go }: { mode: 'endless' | 'daily'; go: Go }) 
   const t = useTheme();
   const lang = useLang();
   const daily = mode === 'daily';
-  // Fixed on entry, so a game that runs past midnight still belongs to the day it began.
-  const [day] = useState(() => dayKey());
+  const [day] = useState(openDay);
   const fresh = useCallback(() => newGame(mode, daily ? hashSeed(`daily ${day}`) : newSeed()), [mode, daily, day]);
   const [start] = useState(() => {
     const d = getData();
