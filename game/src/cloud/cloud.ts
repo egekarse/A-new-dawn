@@ -1,0 +1,4 @@
+/** The browser keeps everything to itself. Phones use cloud.native.ts. */
+import type { Cloud } from './types';
+
+export const cloud: Cloud = { state: async () => 'none', signIn: async () => false, sync: async () => false, clear: async () => false, start: () => {} };

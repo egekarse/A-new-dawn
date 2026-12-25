@@ -23,7 +23,10 @@ import { prepareSounds } from './src/sound';
 import { flush, load, useStore } from './src/store';
 import { billing } from './src/shop/billing';
 import { offer } from './src/shop/offer';
+import { cloud } from './src/cloud/cloud';
+import { remind } from './src/remind/remind';
 import { AdStage } from './src/ui/Goods';
+import { Opening } from './src/ui/Opening';
 import { CalmContext, COME, GO } from './src/ui/motion';
 import { leaveGame } from './src/useGame';
 import { ThemeContext, THEMES } from './src/ui/theme';
@@ -35,6 +38,8 @@ const touch = { x: 0, y: 0 };
 
 /** The open screen. Kept outside React, so it survives when Android rebuilds the window. */
 let place: Route = { name: 'home' };
+/** True once the opening has run. A window that is built again does not repeat it. */
+let started = false;
 
 /** How deep a screen lies. Going deeper comes towards you, going back moves away, and the next level comes from the side. */
 const depth = (r: Route): number => {
@@ -45,17 +50,19 @@ type Way = 'in' | 'out' | 'on';
 const wayTo = (a: Route, b: Route): Way => (a.name === 'level' && b.name === 'level' ? 'on' : depth(b) < depth(a) ? 'out' : 'in');
 const keyOf = (r: Route) => `${r.name} ${r.name === 'level' ? r.index : r.name === 'daily' ? r.day : ''}`;
 
-const Screen = memo(function Screen({ route, way, leaving, go, calm }: { route: Route; way: Way; leaving: boolean; go: (r: Route) => void; calm: boolean }) {
+const Screen = memo(function Screen({ route, way, leaving, first, go, calm }: { route: Route; way: Way; leaving: boolean; /** The screen the game starts with. */ first: boolean; go: (r: Route) => void; calm: boolean }) {
   const { width, height } = useWindowDimensions();
   const [from] = useState(() => ({ x: touch.x || width / 2, y: touch.y || height / 2 }));
   /** 0 before it comes, 1 while it is here, 2 once it has gone. */
-  const v = useSharedValue(0);
+  const v = useSharedValue(first ? 1 : 0);
   useEffect(() => {
+    if (first && !leaving) return;
     v.value = leaving ? withTiming(2, { ...GO, duration: 130 }) : withDelay(way === 'on' ? 90 : 50, withTiming(1, COME));
-  }, [v, way, leaving]);
+  }, [v, way, leaving, first]);
   const style = useAnimatedStyle(() => {
     const k = v.value;
-    const opacity = k < 1 ? k : 2 - k;
+    // iOS does not feel a touch on something fully clear.
+    const opacity = k < 1 ? Math.max(0.02, k) : 2 - k;
     if (calm) return { opacity };
     if (way === 'on') return { opacity, transform: [{ translateX: (1 - k) * 56 }] };
     return { opacity, transform: [{ scale: way === 'in' ? 0.93 + 0.07 * k : 1.05 - 0.05 * k }] };
@@ -67,7 +74,7 @@ const Screen = memo(function Screen({ route, way, leaving, go, calm }: { route: 
       accessibilityElementsHidden={leaving}
       importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}
     >
-      {route.name === 'home' && <HomeScreen go={go} />}
+      {route.name === 'home' && <HomeScreen go={go} intro={first && !started} />}
       {route.name === 'levels' && <LevelsScreen go={go} />}
       {route.name === 'level' && <LevelScreen index={route.index} go={go} />}
       {(route.name === 'endless' || route.name === 'daily') && <LongScreen mode={route.name} past={route.name === 'daily' ? route.day : undefined} go={go} />}
@@ -85,6 +92,11 @@ export default function App() {
   /** The open screen and, for a moment, the one before it. */
   const [show, setShow] = useState<{ id: number; route: Route; way: Way; before: { id: number; route: Route } | null }>({ id: 0, route: place, way: 'in', before: null });
   const { route } = show;
+  const [opening, setOpening] = useState(() => !started && place.name === 'home');
+  const opened = useCallback(() => {
+    started = true;
+    setOpening(false);
+  }, []);
   const scheme = useColorScheme();
   // Unfolding can change how many pixels a point has. Text and drawings keep the old number, so the screen is built again.
   const { scale } = useWindowDimensions();
@@ -100,10 +112,19 @@ export default function App() {
       setLoaded(true);
       billing.start();
       offer.begun();
+      remind.sync();
+      cloud.start();
     });
     const app = AppState.addEventListener('change', (s) => {
-      if (s === 'active') return offer.open();
-      if (s === 'background') offer.leave();
+      if (s === 'active') {
+        cloud.sync();
+        return offer.open();
+      }
+      if (s === 'background') {
+        offer.leave();
+        remind.sync();
+        cloud.sync();
+      }
       flush();
     });
     return () => app.remove();
@@ -126,6 +147,7 @@ export default function App() {
     const id = setTimeout(() => setShow((o) => (o.id === show.id ? { ...o, before: null } : o)), GO.duration + 20);
     return () => clearTimeout(id);
   }, [show.id, show.before]);
+  useEffect(() => (ready ? remind.onTap((to) => go({ name: to })) : undefined), [ready, go]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       const up = parentOf(route);
@@ -151,8 +173,9 @@ export default function App() {
               }}
             >
               {ready && <AdStage />}
+              {ready && opening && <Opening onDone={opened} />}
               {ready &&
-                [show.before, show].map((q) => q && <Screen key={`${scale} ${q.id}`} route={q.route} way={show.way} leaving={q.id !== show.id} go={go} calm={calm} />)}
+                [show.before, show].map((q) => q && <Screen key={`${scale} ${q.id}`} route={q.route} way={show.way} leaving={q.id !== show.id} first={q.id === 0} go={go} calm={calm} />)}
             </View>
           </CalmContext.Provider>
         </ThemeContext.Provider>

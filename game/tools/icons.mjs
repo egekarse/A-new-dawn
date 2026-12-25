@@ -26,6 +26,8 @@ const save = (name, o) => writeFileSync(new URL(`../assets/${name}.png`, import.
 save('icon', { size: 1024, share: 0.66, bg: BLUE });
 save('android-icon-foreground', { size: 1024, share: 0.42 });
 save('android-icon-monochrome', { size: 1024, share: 0.42, mono: '#FFFFFF' });
+// Android shows only the outline of this one, in the status bar.
+save('notification-icon', { size: 96, share: 0.86, mono: '#FFFFFF' });
 save('splash-icon', { size: 512, share: 0.8 });
 save('favicon', { size: 96, share: 0.8, bg: BLUE });
 save('store-icon-512', { size: 512, share: 0.66, bg: BLUE });

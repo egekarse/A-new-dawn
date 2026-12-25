@@ -35,6 +35,7 @@ The same run plays the APK on an Android emulator, and a second one plays a buil
 | `src/store.ts` | Everything that is saved, as one JSON document on the device. |
 | `src/days.ts` | Dates, days in a row and the calendar grid. |
 | `src/i18n.ts` | All text, English and Turkish. |
+| `src/remind/`, `src/cloud/` | Reminders, and saving to the player's own account. |
 | `src/data/levels.json` | The levels, each with one proven solution. |
 | `src/data/goals.json` | The goal of each daily game until late 2031, from `python3 tools/bots.py goals`. Run it again after changing the rules or the dealing. |
 | `tools/` | Generators for levels, sounds and icons, bots for the balance, the emulator test. None run at build time. |
@@ -63,13 +64,28 @@ With the rules as they are, random play lasts 26 pieces, a casual player 45 and 
 
 All numbers are in `src/shop/rules.ts`, with tests. The first chapter is free of everything. From level 16 on failing a level takes a life at that moment, and so does starting over halfway; undoing the failure or starting again after it costs nothing more, and without a life no level can be played. An attempt has five undos. Lives grow back every 15 minutes up to five. A level that is left waits as it is, so leaving neither costs a life nor saves one. Endless and Daily never cost a life. Hints are earned, watched for or bought.
 
-An ad between levels needs three finished levels and four minutes since the last one, eight a day at most, and never makes anyone wait. All other ads are by choice. The Ultimate pack is on sale for 24 hours at a time. The first offer comes after two days and 20 solved levels, the next ones 7, 14 and then every 30 days after the last one ended. It comes up once, on the home screen, when the game is opened after at least four hours away, and never for someone who has removed the ads. `billing.native.ts` and `ads.native.ts` talk to the stores and to AdMob; the browser and builds with `EXPO_PUBLIC_TEST_SHOP=1` have a shop where nothing is charged. Purchases are not checked by a server, so a cheater can only cheat for themselves.
+An ad between levels needs three finished levels and four minutes since the last one, eight a day at most, and never makes anyone wait. All other ads are by choice. The Ultimate pack is on sale for 24 hours at a time. The first offer comes after two days and 20 solved levels, the next ones 2, 3 and then every 5 days after the last one ended. Only this pack holds hours of unlimited lives. It comes up once, on the home screen, when the game is opened after at least four hours away, and never for someone who has removed the ads. `billing.native.ts` and `ads.native.ts` talk to the stores and to AdMob; the browser and builds with `EXPO_PUBLIC_TEST_SHOP=1` have a shop where nothing is charged. Purchases are not checked by a server, so a cheater can only cheat for themselves.
+
+## Reminders
+
+`src/remind/plan.ts` decides what is sent and when, with tests: two a day at random times between 10:00 and 21:30 local time, for the next 14 days, and one shortly before an open Ultimate offer ends. The phone's own scheduler sends them, so there is no push server. Everything is planned again whenever the game is opened or left, which also takes back what is no longer true. The game asks once someone has solved eight levels, a second time a week later, and never again. Reminders and offers have a switch each, because Apple wants consent for promotions (guideline 4.5.4).
+
+## Saving to the player's account
+
+`modules/cloud-save` keeps one small text in the player's iCloud key-value store or in Google Play Games' saved games. No server, no cost, no account of ours. `src/cloud/merge.ts` joins two devices without losing a purchase. Nothing crosses between iPhone and Android; that would need a server and real accounts, with account deletion in the app and on the web.
+
+## Showing the rules
+
+The first level is guided step by step in `Level.tsx`. Every new rule has a card with a small moving board in `src/data/lessons.ts`, shown once.
 
 ## Before a store release
 
+- Play Games: in the Play Console, set up Play Games Services for the app, add the credentials for its signing keys, turn on saved games and put the project id into `PLAY_GAMES_ID` in `app.config.js`. Until then Android shows no sign-in and saves only on the device. Try it on a real phone with a tester account; no emulator run covers it.
+- iCloud: turn on iCloud with key-value storage for the app id at Apple. The entitlement is already in `app.config.js`.
+
 - Pick the final package name in `app.json` (`com.tipatip.game` is a placeholder). It cannot change after the first upload.
-- Set `STORE_BUILD=1` for store builds. It stops the build while the test ad ids or the test shop are still in it.
-- AdMob: create an app for each platform with one rewarded and one interstitial unit. App ids go into `app.config.js`, units into `src/shop/ids.ts`. Turn on the consent message for Europe under Privacy & messaging.
+- Set `STORE_BUILD=1` for store builds. Only then are the live AdMob ids used; every other build shows Google's test ads. It also refuses to include the test shop.
+- AdMob: the ids are in (`app.config.js` and `src/shop/ids.ts`). Turn on the consent message for Europe under Privacy & messaging.
 - Create the products from `PRODUCTS` in `src/shop/rules.ts` with the same ids in both stores: `ultimate` and `no_ads` are bought once (non-consumable), the others are consumable. The app shows the prices the stores report.
 - Answer the data safety and app privacy forms for AdMob, and publish `store/privacy.md` at a public address.
 - Create a release key, or let Expo or Google Play manage one.

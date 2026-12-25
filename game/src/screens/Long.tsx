@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { blobsOf, newGame, points, STONE, type Game, type Pair } from '../engine/game';
+import { blobsOf, newGame, points, status, STONE, type Game, type Pair } from '../engine/game';
+import { knows, type LessonId } from '../data/lessons';
 import { goalOf, longDate, onTime, shift, streakOf } from '../days';
 import { hashSeed } from '../engine/rng';
 import { shapeKey } from '../engine/shape';
@@ -10,6 +11,7 @@ import { ads } from '../shop/ads';
 import { GOAL_HINTS, LONG_GAME } from '../shop/rules';
 import { wallet } from '../shop/wallet';
 import { Btn, IconBtn, Sheet } from '../ui/controls';
+import { LessonCard } from '../ui/Lesson';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
 import { BAR_H, GoalBar } from '../ui/GoalBar';
@@ -41,7 +43,7 @@ type Lesson = 'usedNow' | 'growIt' | 'cutEarned' | 'stoneLeft';
 const stones = (g: Game) => g.cells.filter((c) => c === STONE).length;
 
 /** Explains a rule in the moment it first matters, twice at most, and only until the next move. */
-function useLesson(g: Game): Lesson | null {
+function useLesson(g: Game, show: (id: LessonId) => void): Lesson | null {
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const before = useRef(g);
   useEffect(() => {
@@ -53,6 +55,13 @@ function useLesson(g: Game): Lesson | null {
     }
     const outlined = (x: Game) => [...blobsOf(x).values()].filter((b) => x.used.includes(shapeKey(points(x, b)))).length;
     const seen = getData().seen;
+    // The first stone and the first cut have a card of their own, once the pair is gone.
+    const card = stones(g) > stones(old) ? 'fifth' : g.snips > old.snips ? 'cut' : null;
+    if (card && status(g) === 'playing' && !knows(card, getData())) {
+      setLesson(null);
+      const id = setTimeout(() => show(card), 1400);
+      return () => clearTimeout(id);
+    }
     const due: [Lesson, boolean][] = [
       ['stoneLeft', stones(g) > stones(old)],
       ['usedNow', g.used.length > old.used.length],
@@ -62,7 +71,7 @@ function useLesson(g: Game): Lesson | null {
     const next = due.find(([k, now]) => now && seen.filter((q) => q === k).length < 2)?.[0] ?? null;
     if (next) update((d) => ({ seen: [...d.seen, next] }));
     setLesson(next);
-  }, [g]);
+  }, [g, show]);
   return lesson;
 }
 
@@ -129,7 +138,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** What the bar under the score fills up to. */
   const target = daily ? (goal ?? 0) : record.best;
   const firstTime = best === 0 && results.length === 0 && g.placed < 2;
-  const lesson = useLesson(g);
+  const [card, setCard] = useState<LessonId | null>(() => (g.placed === 0 && !knows('once', getData()) ? 'once' : null));
+  const lesson = useLesson(g, setCard);
 
   return (
     <View style={{ flex: 1 }}>
@@ -173,6 +183,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
         <ShapeStrip g={g} width={layout.info.w} height={Math.max(36, Math.min(92, layout.info.h - 60 - BAR_H))} onPress={() => setSheet('used')} />
       </View>
       <Table c={c} layout={layout} />
+      <Presence>{card && <LessonCard id={card} onClose={() => setCard(null)} />}</Presence>
       <Presence>
         {sheet === 'used' && (
           <Sheet onClose={() => setSheet(null)}>

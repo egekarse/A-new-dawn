@@ -25,8 +25,8 @@ export const OFFER_MS = DAY;
 /** The first offer waits until someone has had time to like the game and knows what a life is worth. */
 const OFFER_AGE = 2 * DAY;
 const OFFER_LEVELS = 20;
-/** Rest between offers. It grows, so that whoever does not want it hears of it less and less. */
-const OFFER_RESTS = [7 * DAY, 14 * DAY, 30 * DAY];
+/** Rest between the end of one offer and the next. The last one repeats. */
+const OFFER_RESTS = [2 * DAY, 3 * DAY, 5 * DAY];
 /** Away for at least this long makes the next start a new visit. Closing and opening again does not. */
 export const AWAY_MS = 4 * HOUR;
 
@@ -75,8 +75,8 @@ export const PRODUCTS: readonly Product[] = [
   // Only on sale during an offer. Costs less than Big pack and No ads together, which hold a little less.
   { id: 'ultimate', once: true, lives: 50, hints: 50, hours: 24, usd: '$6.99', try: '₺199,99' },
   // Offered a single time, but sold as a consumable, because it holds lives and hints.
-  { id: 'starter', once: false, lives: 15, hints: 15, hours: 24, usd: '$1.99', try: '₺49,99' },
-  { id: 'big_pack', once: false, lives: 40, hints: 40, hours: 24, usd: '$4.99', try: '₺129,99' },
+  { id: 'starter', once: false, lives: 15, hints: 15, usd: '$1.99', try: '₺49,99' },
+  { id: 'big_pack', once: false, lives: 40, hints: 40, usd: '$4.99', try: '₺129,99' },
   { id: 'no_ads', once: true, usd: '$3.99', try: '₺99,99' },
   { id: 'lives_10', once: false, lives: 10, usd: '$0.99', try: '₺29,99' },
   { id: 'hints_15', once: false, hints: 15, usd: '$1.99', try: '₺49,99' },

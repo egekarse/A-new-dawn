@@ -1,6 +1,7 @@
 /** Everything that must survive a restart, in one JSON document on the device. */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import type { Link } from './cloud/merge';
 import type { Game } from './engine/game';
 import { NEW_WALLET, type Wallet } from './shop/rules';
 import type { ThemeName } from './ui/theme';
@@ -14,6 +15,11 @@ export type Settings = {
   calm: boolean;
   /** Place pieces with taps instead of dragging. */
   taps: boolean;
+  /** Reminders to play, and word of an offer that ends. Both off until the player agrees. */
+  remind: boolean;
+  offers: boolean;
+  /** Keep a copy in the player's own iCloud or Google Play Games account. */
+  cloud: boolean;
 };
 
 export type DailyResult = {
@@ -47,13 +53,18 @@ export type Data = {
   /** Levels that were left half done, by index: the way so far and the undos left. */
   open: Record<string, Attempt>;
   wallet: Wallet;
+  /** The books for saving to the cloud. null until that happened for the first time. */
+  link: Link | null;
+  /** How often and when we asked whether to send reminders. */
+  asks: number;
+  askedAt: number;
   /** Tips the player has already seen. */
   seen: string[];
 };
 
 const FRESH: Data = {
   v: 1,
-  settings: { theme: 'system', lang: 'system', sound: true, haptics: true, numbers: false, calm: false, taps: false },
+  settings: { theme: 'system', lang: 'system', sound: true, haptics: true, numbers: false, calm: false, taps: false, remind: false, offers: false, cloud: true },
   solved: [],
   album: {},
   best: 0,
@@ -63,6 +74,9 @@ const FRESH: Data = {
   results: [],
   open: {},
   wallet: NEW_WALLET,
+  link: null,
+  asks: 0,
+  askedAt: 0,
   seen: [],
 };
 
@@ -116,7 +130,8 @@ export function update(change: Partial<Data> | ((d: Data) => Partial<Data>)) {
 
 export const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) => update((d) => ({ settings: { ...d.settings, [k]: v } }));
 
-export const resetProgress = () => update({ ...FRESH, settings: data.settings, wallet: data.wallet });
+/** The higher epoch tells the cloud and other devices that the older progress is meant to be gone. */
+export const resetProgress = () => update({ ...FRESH, link: data.link && { ...data.link, epoch: data.link.epoch + 1 }, settings: data.settings, wallet: data.wallet, asks: data.asks, askedAt: data.askedAt });
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

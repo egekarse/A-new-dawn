@@ -10,6 +10,7 @@ let opened = 0;
 let taken = 0;
 /** Before the save is read there is nothing to go by, and writing would overwrite it. */
 let ready = false;
+let coming = false;
 let asked = false;
 const listeners = new Set<() => void>();
 const set = (at: number) => {
@@ -48,14 +49,18 @@ export const offer = {
   async due(): Promise<boolean> {
     if (!opened || opened === taken) return false;
     taken = opened;
+    coming = false;
     // A player who has gone on to something else is not called back.
     if (Date.now() - opened > 8000) return false;
     const force = asked;
     asked = false;
     const now = Date.now();
     if (!force && !offerDue(getData().wallet, getData().solved.length, now)) return false;
+    coming = true;
     return !!(await billing.prices())?.ultimate;
   },
+  /** This visit begins with the offer, or did a moment ago. */
+  coming: () => coming && Date.now() - taken < 60_000,
   start: () => update((d) => ({ wallet: startOffer(d.wallet, Date.now()) })),
 };
 

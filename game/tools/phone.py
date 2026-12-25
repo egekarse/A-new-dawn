@@ -82,10 +82,25 @@ def cut(screen, w, cell):
     time.sleep(1)
 
 
+def lesson(must=False):
+    """A new rule comes with a card once. Looks at it and sends it away."""
+    time.sleep(0.6)
+    try:
+        ok = find('^Got it$', wait=6 if must else 0)
+    except RuntimeError:
+        if must:
+            raise
+        return
+    shot('lesson')
+    tap(ok)
+    time.sleep(0.6)
+
+
 def solve(i, density):
     level = LEVELS[i]
     w = level['b'].index('/')
     tray = list(level['p'])
+    lesson()
     for kind, *cells in level['a']:
         screen = nodes()
         if kind == 'x':
@@ -119,8 +134,9 @@ def daily(density):
         if counting and restarted and not stone:
             # The counter has started again, so the first stone is down.
             stone = True
-            time.sleep(1)
+            time.sleep(1.5)
             shot('stone')
+            lesson(must=True)
     time.sleep(2)
     shot('daily-over')
     find(f'^{score}$')
@@ -248,6 +264,47 @@ def shop():
 
 check('shop, lives and an ad', shop)
 check('settings', lambda: (tap(find('^Settings$')), time.sleep(1), shot('settings'), sh('input keyevent BACK'), time.sleep(0.8)))
+
+
+def reminders():
+    """Agrees to reminders, gets one on the home screen of the phone and opens the game with it."""
+    tap(find('^Settings$'))
+    time.sleep(1)
+    for _ in range(6):
+        if any(n[0] == 'Reminders' and n[5] < 1900 for n in nodes()):
+            break
+        sh('input swipe 540 1700 540 1100 400')
+        time.sleep(0.8)
+    screen = nodes()
+    y = next(n[3] for n in screen if n[0] == 'Reminders')
+    tap(min((n[2:] for n in screen if n[0] == 'On' and n[3] >= y), key=lambda b: b[1]))
+    time.sleep(1.5)
+    shot('ask')
+    tap(find('^Allow$'))
+    time.sleep(2)
+    planned = len(re.findall(rf'RTC_WAKEUP #\d+: Alarm.*{PKG}', sh('dumpsys alarm')))
+    print('reminders planned:', planned)
+    if planned < 20:
+        raise RuntimeError('too few reminders')
+    tap(find('^Send one in 10'))
+    sh('input keyevent HOME')
+    for _ in range(12):
+        time.sleep(5)
+        if 'pieces are ready' in sh('dumpsys notification --noredact'):
+            break
+    sh('cmd statusbar expand-notifications')
+    time.sleep(2)
+    shot('reminder')
+    tap(find('pieces are ready'))
+    time.sleep(3)
+    shot('reminder-opened')
+    find('^Calendar$')
+    sh('input keyevent BACK')
+    time.sleep(1)
+    find(r'^Endless\.')
+
+
+check('a reminder', reminders)
 check('shapes', lambda: (tap(find(r'^Shapes\.')), time.sleep(1), shot('shapes'), sh('input keyevent BACK'), time.sleep(0.8)))
 
 

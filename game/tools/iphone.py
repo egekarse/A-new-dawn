@@ -161,6 +161,15 @@ def play(kind, port):
     # The simulators are slow on a shared Mac, so the iPad plays the short version.
     many = 12 if kind == 'iPhone' else 3
 
+    def lesson(must=False):
+        """A new rule comes with a card once."""
+        time.sleep(0.6)
+        if must:
+            p.find('^Got it$')
+        if any(n[0] == 'Got it' for n in p.nodes()):
+            p.shot('lesson')
+            p.press('^Got it$')
+
     def levels():
         p.shot('home')
         p.press(r'^(Play|Levels)\.')
@@ -168,6 +177,7 @@ def play(kind, port):
             level = LEVELS[i]
             w = level['b'].index('/')
             tray = list(level['p'])
+            lesson()
             for kind_, *cells in level['a']:
                 screen = p.nodes()
                 if kind_ == 'x':
@@ -207,8 +217,9 @@ def play(kind, port):
             counting |= not restarted
             if counting and restarted and not stone:
                 stone = True
-                time.sleep(1)
+                time.sleep(1.5)
                 p.shot('stone')
+                lesson(must=True)
         time.sleep(2)
         p.shot('daily-over')
         p.find(f'^{score}$')
@@ -230,6 +241,28 @@ def play(kind, port):
             p.shot(name.lower())
             p.press('^Home$' if name == 'Endless' else '^Back$')
     check('endless, shapes and settings', pages)
+
+    def reminders():
+        p.press('^Settings')
+        for _ in range(5):
+            y = p.find('^Reminders$')
+            if y[3] < 500:
+                break
+            p.finger(200, 560, (400, 200, 260), (300, 200, 260))
+            time.sleep(0.8)
+        screen = p.nodes()
+        top = max(n[3] for n in screen if n[0] == 'Reminders')
+        p.tap(*middle(min((n[2:] for n in screen if n[0] == 'On' and n[3] > top and n[4] > n[2]), key=lambda b: b[1])))
+        time.sleep(2)
+        p.shot('ask')
+        p.call('POST', p.session + '/alert/accept', {})
+        time.sleep(2)
+        # Only shown once the phone has agreed.
+        p.find('^Send one in 10')
+        p.find('^Save to iCloud$')
+        p.shot('reminders')
+        p.open()
+    check('reminders and iCloud', reminders)
 
     def turkish():
         simctl('ui', p.id, 'appearance', 'dark')

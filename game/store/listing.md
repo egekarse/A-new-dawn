@@ -26,7 +26,7 @@ The catch: every shape works only once per game. The easy ones run out quickly, 
 • Light, dim and dark. Phones, foldables and tablets.
 • English and Turkish.
 
-Free to play. Ads are rare, never interrupt a level, and can be removed for good. Endless and Daily never cost a life. No account. Works without internet.
+Free to play. Ads are rare, never interrupt a level, and can be removed for good. Endless and Daily never cost a life. No account needed. Works without internet.
 
 ## Türkçe
 
@@ -52,12 +52,13 @@ Bir parçayı tahtaya sürükle. Başka bir parçaya değerse ikisi tek ve daha 
 • Açık, loş ve koyu tema. Telefon, katlanabilir telefon ve tablet.
 • Türkçe ve İngilizce.
 
-Oynaması bedava. Reklam seyrek çıkar, bölümün ortasına hiç girmez ve kalıcı olarak kaldırılabilir. Sonsuz ve Günlük can götürmez. Hesap yok. İnternetsiz çalışır.
+Oynaması bedava. Reklam seyrek çıkar, bölümün ortasına hiç girmez ve kalıcı olarak kaldırılabilir. Sonsuz ve Günlük can götürmez. Hesap açman gerekmez. İnternetsiz çalışır.
 
 ## Answers for the store forms
 
 - Category: Games, Puzzle. Second: Board (Apple).
 - Age rating: no violence, no chat, no gambling. Contains ads and in-app purchases. Expect 4+ and PEGI 3.
-- Data safety (Google) and privacy label (Apple): no data collected, no data shared.
-- Ads: none. In-app purchases: none.
+- Data safety (Google) and privacy label (Apple): declare what AdMob collects (device id, rough location, interaction with ads), as its own help pages list it. The game itself collects nothing: saves go to the player's own iCloud or Play Games account.
+- Account creation: none, so neither store needs a page for deleting accounts.
+- Ads: yes, AdMob. In-app purchases: yes.
 - Encryption: none beyond the system's own (already set for Apple in `app.json`).

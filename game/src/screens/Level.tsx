@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { chapterOf, LEVELS, PER_CHAPTER } from '../data/levels';
+import { knows, LESSON_AT } from '../data/lessons';
 import { levelGame } from '../engine/game';
 import { hintFor, type Step } from '../engine/hint';
 import { fill, useStrings } from '../i18n';
@@ -13,6 +14,7 @@ import { Btn, IconBtn, Sheet, Swap } from '../ui/controls';
 import { clock, Count, Lives, useBuy, usePrices, WatchBtn } from '../ui/Goods';
 import { Glyph } from '../ui/Glyph';
 import { Icon } from '../ui/Icon';
+import { LessonCard } from '../ui/Lesson';
 import type { Rect } from '../ui/layout';
 import { Presence, useCalm } from '../ui/motion';
 import { Strip } from '../ui/Strip';
@@ -21,6 +23,18 @@ import { CHAPTER_PAPER, T, useTheme } from '../ui/theme';
 import { useGame } from '../useGame';
 import type { Go } from './nav';
 import { Scissors, Table, useFrame } from './Table';
+
+/** Three dots under the words of the first level. */
+function Steps({ at }: { at: number }) {
+  const t = useTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={{ width: i === at ? 22 : 8, height: 8, borderRadius: 4, backgroundColor: i <= at ? t.accent : t.line }} />
+      ))}
+    </View>
+  );
+}
 
 /** Takes the place of the empty tray: how far the chapter is, and the way on. The board above stays in view. */
 function Won({ index, rect, isNew, gift, go }: { index: number; rect: Rect; isNew: boolean; gift: boolean; go: Go }) {
@@ -269,9 +283,24 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     }, 30);
   };
 
-  const demo = index === 0 && c.past.length === 0 ? hintFor(level, start, [])!.step : null;
+  /** The first two levels show their first move. The very first one goes step by step: look, drag, let go. */
+  const guided = index === 0 && !before;
+  const fresh = c.past.length === 0;
+  const [looked, setLooked] = useState(!guided || !fresh);
+  useEffect(() => {
+    if (looked) return;
+    const id = setTimeout(() => setLooked(true), 2200);
+    return () => clearTimeout(id);
+  }, [looked]);
+  const look = !looked && fresh && !c.hover;
+  const demo = index < 2 && !before && fresh && !look ? hintFor(level, start, [])!.step : null;
+  const step = look ? 'look' : c.hover?.twin ? 'drop' : c.hover ? 'near' : 'drag';
+  const [lesson, setLesson] = useState(() => {
+    const id = LESSON_AT[index + 1];
+    return id && !before && !knows(id, getData()) ? id : null;
+  });
   const tip = s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
-  const line = c.hover?.tooLate ? s.already : c.cutting && !tip ? s.snipHere : tip;
+  const line = c.hover?.tooLate ? s.already : c.cutting && !tip ? s.snipHere : guided && fresh ? s.guide[step] : tip;
 
   const toShop = () => go({ name: 'shop', back: { name: 'level', index } });
 
@@ -301,9 +330,9 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
           )}
         </View>
         {won ? (
-          c.settled && (last || star) ? (
+          c.settled && (last || star || guided) ? (
             <Swap id="note">
-              <Txt style={{ marginTop: 2 }}>{last ? s.wonLastBody : s.inOneGo}</Txt>
+              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : s.inOneGo}</Txt>
             </Swap>
           ) : null
         ) : level.u?.length && !tip && !c.hover?.tooLate ? (
@@ -313,16 +342,26 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
               <Glyph key={k} shape={k} size={40} cell={11} look="used" />
             ))}
           </View>
+        ) : guided && fresh ? (
+          <>
+            <Swap id={step}>
+              <Txt style={{ marginTop: 2 }} numberOfLines={2}>
+                {line}
+              </Txt>
+            </Swap>
+            <Steps at={step === 'look' ? 0 : step === 'drop' ? 2 : 1} />
+          </>
         ) : line ? (
           <Txt style={{ marginTop: 2 }} numberOfLines={2}>
             {line}
           </Txt>
         ) : null}
       </View>
-      <Table c={c} layout={layout} hint={hint} demo={demo} finished={pairs} />
+      <Table c={c} layout={layout} hint={look ? { kind: 'x', cells: start.cells.flatMap((q, i) => (q > 0 ? [i] : [])) } : hint} demo={demo} finished={pairs} />
       {won && c.settled && <Won index={index} rect={layout.tray} isNew={!before} gift={whole} go={go} />}
       <Presence>{failed && c.settled && (lost || !limited) && <Failed beside={layout.wide ? layout.head : true} title={c.game.tray.some(Boolean) ? s.lost : s.lostLevel} limited={limited} undo={undo} startOver={startOver} toShop={toShop} go={go} />}</Presence>
-      {limited && !won && !failed && <NoLives toShop={toShop} go={go} />}
+      {limited && !lesson && !won && !failed && <NoLives toShop={toShop} go={go} />}
+      <Presence>{lesson && <LessonCard id={lesson} onClose={() => setLesson(null)} />}</Presence>
       <Presence>
         {sheet === 'restart' && (
           <Sheet onClose={() => setSheet(null)}>

@@ -8,7 +8,9 @@ import { dayKey, streakOf } from '../days';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { useStore } from '../store';
 import { Blob, bounds, PAD } from '../ui/Blob';
+import { AskReminders } from '../ui/AskReminders';
 import { IconBtn } from '../ui/controls';
+import { useLanding } from '../ui/intro';
 import { Logo, LOGO_H, LOGO_W } from '../ui/Logo';
 import { Offer } from '../ui/Offer';
 import { Txt } from '../ui/text';
@@ -22,18 +24,20 @@ const ENDLESS_AT: Cell[] = [[3, 0], [3, 1], [3, 2], [2, 2]];
 const DAILY_AT: Cell[] = [[0, 2], [1, 2], [0, 3]];
 const SHAPES_AT: Cell[] = [[1, 3], [2, 3], [3, 3]];
 
-function Tile({ cells, u, color, label, note, text, big, onPress }: { cells: Cell[]; u: number; color: string; label: string; note: string; text: Cell; big?: boolean; onPress: () => void }) {
+function Tile({ cells, u, color, label, note, text, big, intro, from, onPress }: { cells: Cell[]; u: number; color: string; label: string; note: string; text: Cell; big?: boolean; intro: boolean; /** Order and side for the first start. */ from: { i: number; x?: number; y?: number }; onPress: () => void }) {
   const t = useTheme();
   const b = bounds(cells);
   const down = useSharedValue(0);
   const move = useAnimatedStyle(() => ({ transform: [{ scale: 1 - down.value * 0.03 }] }));
+  const land = useLanding(intro, 620 + from.i * 80, { x: (from.x ?? 0) * u, y: (from.y ?? 0) * u });
   const press = {
     onPress,
     onPressIn: () => (down.value = withTiming(1, { duration: 80 })),
     onPressOut: () => (down.value = withTiming(0, { duration: 160 })),
   };
   return (
-    <Animated.View style={[{ position: 'absolute', left: b.x * u, top: b.y * u, width: b.w * u, height: b.h * u }, move]} pointerEvents="box-none">
+    <Animated.View style={[{ position: 'absolute', left: b.x * u, top: b.y * u, width: b.w * u, height: b.h * u }, land]} pointerEvents="box-none">
+    <Animated.View style={move} pointerEvents="box-none">
       <View style={{ position: 'absolute', left: -PAD * u, top: -PAD * u }} pointerEvents="none">
         <Blob cells={cells} u={u} color={color} />
       </View>
@@ -59,10 +63,11 @@ function Tile({ cells, u, color, label, note, text, big, onPress }: { cells: Cel
         </Txt>
       </View>
     </Animated.View>
+    </Animated.View>
   );
 }
 
-export function HomeScreen({ go }: { go: Go }) {
+export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const lang = useLang();
@@ -72,6 +77,7 @@ export function HomeScreen({ go }: { go: Go }) {
   const best = useStore((d) => d.best);
   const album = useStore((d) => d.album);
   const results = useStore((d) => d.results);
+  const line = useLanding(intro, 760, { y: 10 });
   const W = width - inset.left - inset.right;
   const H = height - inset.top - inset.bottom;
   const wide = W > H * 0.82;
@@ -106,19 +112,22 @@ export function HomeScreen({ go }: { go: Go }) {
         }}
       >
         <View style={{ flex: wide ? undefined : 1, justifyContent: 'center', gap: lu * 0.55 }}>
-          <Logo u={lu} />
-          <Txt kind="title" style={{ fontSize: Math.max(18, lu * 0.72), lineHeight: Math.max(26, lu) }}>
-            {s.tagline}
-          </Txt>
+          <Logo u={lu} intro={intro} />
+          <Animated.View style={line}>
+            <Txt kind="title" style={{ fontSize: Math.max(18, lu * 0.72), lineHeight: Math.max(26, lu) }}>
+              {s.tagline}
+            </Txt>
+          </Animated.View>
         </View>
         <View style={{ width: 4 * u, height: 4 * u }}>
-          <Tile big cells={LEVELS_AT} u={u} color={t.paper[3]!} label={first ? s.play : s.levels} note={fill(s.solvedOf, { n: solved.length, total: LEVELS.length })} text={[0, 0]} onPress={() => go(first ? { name: 'level', index: nextLevel(new Set()) } : { name: 'levels' })} />
-          <Tile cells={ENDLESS_AT} u={u} color={t.paper[1]!} label={s.endless} note={best ? fill(s.best, { n: num(best, lang) }) : s.bestNone} text={[2, 2]} onPress={() => go({ name: 'endless' })} />
-          <Tile cells={DAILY_AT} u={u} color={t.paper[5]!} label={s.daily} note={daily} text={[0, 2]} onPress={() => go({ name: today ? 'days' : 'daily' })} />
-          <Tile cells={SHAPES_AT} u={u} color={t.paper[4]!} label={s.shapes} note={fill(s.found, { n: found, total: ALBUM_TOTAL })} text={[1, 3]} onPress={() => go({ name: 'album' })} />
+          <Tile big intro={intro} from={{ i: 0, x: -0.6 }} cells={LEVELS_AT} u={u} color={t.paper[3]!} label={first ? s.play : s.levels} note={fill(s.solvedOf, { n: solved.length, total: LEVELS.length })} text={[0, 0]} onPress={() => go(first ? { name: 'level', index: nextLevel(new Set()) } : { name: 'levels' })} />
+          <Tile intro={intro} from={{ i: 1, x: 0.6 }} cells={ENDLESS_AT} u={u} color={t.paper[1]!} label={s.endless} note={best ? fill(s.best, { n: num(best, lang) }) : s.bestNone} text={[2, 2]} onPress={() => go({ name: 'endless' })} />
+          <Tile intro={intro} from={{ i: 2, y: 0.6 }} cells={DAILY_AT} u={u} color={t.paper[5]!} label={s.daily} note={daily} text={[0, 2]} onPress={() => go({ name: today ? 'days' : 'daily' })} />
+          <Tile intro={intro} from={{ i: 3, y: 0.6 }} cells={SHAPES_AT} u={u} color={t.paper[4]!} label={s.shapes} note={fill(s.found, { n: found, total: ALBUM_TOTAL })} text={[1, 3]} onPress={() => go({ name: 'album' })} />
         </View>
       </View>
       <Offer />
+      <AskReminders />
     </View>
   );
 }

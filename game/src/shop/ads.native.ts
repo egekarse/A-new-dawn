@@ -1,11 +1,13 @@
 /** AdMob. Asks for ads that do not follow people around, so iPhones need no tracking question; the consent form appears only where the law wants it. */
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import mobileAds, { AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, InterstitialAd, MaxAdContentRating, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
 import type { AdKind, Ads } from './testAds';
-import { AD_UNITS } from './ids';
+import { AD_UNITS, TEST_SHOP } from './ids';
 
 const units = AD_UNITS[Platform.OS === 'ios' ? 'ios' : 'android'];
-const unit = (kind: AdKind) => (!__DEV__ && units[kind]) || (kind === 'rewarded' ? TestIds.REWARDED : TestIds.INTERSTITIAL);
+const live = !__DEV__ && !TEST_SHOP && Constants.expoConfig?.extra?.liveAds === true;
+const unit = (kind: AdKind) => (live && units[kind]) || (kind === 'rewarded' ? TestIds.REWARDED : TestIds.INTERSTITIAL);
 const OPTIONS = { requestNonPersonalizedAdsOnly: true };
 /** How long a player waits for an ad they asked for. */
 const PATIENCE = 8000;

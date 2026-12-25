@@ -1,5 +1,7 @@
 import { getLocales } from 'expo-localization';
-import { useStore } from './store';
+import type { LessonId } from './data/lessons';
+import type { NoteKey } from './remind/plan';
+import { getData, useStore } from './store';
 
 const en = {
   tagline: 'Find the twin',
@@ -44,6 +46,60 @@ const en = {
   offerBuy: 'Get it',
   offerEnds: 'On sale for another {t}',
   offerTry: 'Show the Ultimate offer (test)',
+  remind: 'Reminders',
+  remindOffers: 'News of an offer that ends',
+  remindNote: 'Up to two reminders a day, never at night.',
+  remindBlocked: 'Notifications are off for this app in your phone settings.',
+  phoneSettings: 'Open phone settings',
+  remindTry: 'Send one in 10 seconds (test)',
+  askRemind: 'Shall we remind you?',
+  askRemindBody: 'Up to two short reminders a day, and a word when your Ultimate offer is about to end. You can turn off either one in the settings.',
+  askYes: 'Yes, please',
+  /** Title and text of each reminder. n and t are filled in by remind.native.ts. */
+  notes: {
+    daily: ['Today’s 40 pieces are ready', 'Everyone gets the same ones. What will you score?'],
+    daily2: ['A new daily game is waiting', 'One game, one goal. Shall we?'],
+    streak: ['{n} days in a row', 'Play today’s game to keep it going.'],
+    lives: ['Your lives are back', 'Level {n} is waiting for you.'],
+    level: ['Level {n} misses you', 'Its twins are still looking for each other.'],
+    best: ['Your best is {n}', 'Is today the day you beat it?'],
+    album: ['{n} shapes are still missing', 'Maybe one of them turns up today.'],
+    coffee: ['A cup of coffee, a bit of paper', 'Just enough time for one level.'],
+    where: ['Where is the twin of this shape?', 'Only you can find it.'],
+    turn: ['Turn it, flip it, match it', 'A small break for a busy head.'],
+    scissors: ['The scissors are sharp', 'Cut one square and two twins may appear.'],
+    twins: ['Two shapes, exactly alike', 'They are on the board. Can you see them?'],
+    fingers: ['One level, then on with the day', 'You know you want to.'],
+    break: ['Stuck on a level?', 'A fresh look often does it.'],
+    offer: ['Your Ultimate offer is about to end', '50 lives, 50 hints and no ads between levels. On sale until {t}.'],
+  } as Record<NoteKey, [string, string]>,
+  newRule: 'New',
+  gotIt: 'Got it',
+  lessons: {
+    turn: ['Turn the piece', 'Tap a piece to turn it. Then drag it into place.'],
+    mirror: ['Any direction', 'Twins may be turned or mirrored. They are still the same shape.'],
+    once: ['Each shape only once', 'An outlined shape has paired already and will not pair again. Make it bigger.'],
+    cut: ['Scissors', 'Tap a square to cut it out. One shape can become two twins.'],
+    lives: ['Lives', 'From here on, failing a level costs a life. One comes back every 15 minutes.'],
+    stone: ['Stones', 'Nothing sticks to stone. Shapes on both sides of it stay apart.'],
+    order: ['One after the other', 'The pieces go down from left to right. The pale ones wait for their turn.'],
+    fifth: ['Every fifth pair leaves a stone', 'It stays on the board. The dots above count down to the next one.'],
+  } as Record<LessonId, [string, string]>,
+  /** The very first level, step by step. */
+  guide: {
+    look: 'Two shapes, almost the same.',
+    drag: 'Drag the piece to the smaller one.',
+    near: 'Right next to the small shape.',
+    drop: 'Exactly alike! Let go.',
+    done: 'When twins meet, both disappear.',
+  },
+  cloudApple: 'Save to iCloud',
+  cloudGoogle: 'Save to Google Play Games',
+  cloudSignIn: 'Sign in with Google Play',
+  cloudAppleNote: 'Your progress, lives and hints follow your Apple account to a new iPhone or iPad. There is nothing to sign in to.',
+  cloudGoogleNote: 'Your progress, lives and hints follow your Google Play account to a new Android phone.',
+  cloudClear: 'Delete the cloud copy',
+  cloudCleared: 'The cloud copy is deleted and saving is off. Your progress on this device stays.',
   notNow: 'Not now',
   owned: 'Yours',
   bought: 'Thank you. It is yours.',
@@ -51,7 +107,7 @@ const en = {
   restore: 'Restore purchases',
   restored: 'Your purchases are back.',
   shopClosed: 'The store cannot be reached right now.',
-  shopNote: 'Lives and hints are kept on this device. Ultimate and No ads come back with your store account.',
+  shopNote: 'Ultimate and No ads always come back with your store account.',
   testShop: 'Test shop. Nothing is charged.',
   back: 'Back',
   close: 'Close',
@@ -139,7 +195,7 @@ const en = {
   ],
   privacy: 'Privacy',
   privacyBody:
-    'There is no account. Your progress is saved on this device only, and it goes when you delete the app. Ads come from Google AdMob, which sees a device id and your rough location to show and count them. We ask for ads that are not based on your interests. Purchases go through your app store; we never see your payment details.',
+    'There is no account. We have no server: your progress is saved on this device and, unless you turn that off, in your own iCloud or Google Play Games account. Reminders are planned on this device. Ads come from Google AdMob, which sees a device id and your rough location to show and count them. We ask for ads that are not based on your interests. Purchases go through your app store; we never see your payment details.',
   reset: 'Delete progress',
   resetAsk: 'Delete all levels, scores and shapes on this device?',
   cancel: 'Cancel',
@@ -241,13 +297,65 @@ const tr: typeof en = {
   offerBuy: 'Satın al',
   offerEnds: '{t} sonra satıştan kalkacak',
   offerTry: 'Ultimate teklifini göster (deneme)',
+  remind: 'Hatırlatmalar',
+  remindOffers: 'Biten teklifi haber ver',
+  remindNote: 'Günde en çok iki hatırlatma, gece asla.',
+  remindBlocked: 'Bu uygulamanın bildirimleri telefon ayarlarında kapalı.',
+  phoneSettings: 'Telefon ayarlarını aç',
+  remindTry: '10 saniye sonra bir tane gönder (deneme)',
+  askRemind: 'Sana hatırlatalım mı?',
+  askRemindBody: 'Günde en çok iki kısa hatırlatma, bir de Ultimate teklifin bitmek üzereyken haber. İkisini de ayarlardan kapatabilirsin.',
+  askYes: 'Olur, haber ver',
+  notes: {
+    daily: ['Bugünün 40 parçası hazır', 'Herkese aynı parçalar geliyor. Sen kaç puan yaparsın?'],
+    daily2: ['Yeni günlük oyun seni bekliyor', 'Tek oyun, tek hedef. Var mısın?'],
+    streak: ['{n} gündür aralıksız oynuyorsun', 'Bugünün oyununu da oyna, serin bozulmasın.'],
+    lives: ['Canların doldu', '{n}. bölüm seni bekliyor.'],
+    level: ['{n}. bölüm seni özledi', 'Eşler hâlâ birbirini arıyor.'],
+    best: ['Rekorun {n}', 'Bugün geçer misin?'],
+    album: ['Albümünde {n} şekil eksik', 'Belki biri bugün çıkar.'],
+    coffee: ['Bir fincan kahve, bir parça kâğıt', 'Tam bir bölümlük vakit.'],
+    where: ['Bu şeklin eşi nerede?', 'Bulmak sana kaldı.'],
+    turn: ['Döndür, çevir, eşleştir', 'Yorgun kafaya küçük bir mola.'],
+    scissors: ['Makas bilendi', 'Bir kare kes, belki iki eş ortaya çıkar.'],
+    twins: ['İki şekil, tıpatıp aynı', 'İkisi de tahtada. Görebiliyor musun?'],
+    fingers: ['Bir bölüm çöz, güne devam et', 'Canın çekti, biliyoruz.'],
+    break: ['Bir bölümde mi takıldın?', 'Bazen ara verip yeniden bakmak yeter.'],
+    offer: ['Ultimate teklifin bitmek üzere', '50 can, 50 ipucu ve bölüm aralarında sıfır reklam. Son saat {t}.'],
+  },
+  newRule: 'Yeni',
+  gotIt: 'Anladım',
+  lessons: {
+    turn: ['Parçayı döndür', 'Döndürmek için parçaya dokun. Sonra yerine sürükle.'],
+    mirror: ['Yönü fark etmez', 'Eşler dönük ya da aynadaki gibi ters olabilir. Yine aynı şekildir.'],
+    once: ['Her şekil bir kez', 'Çizgili şekil daha önce eşleşti, bir daha eşleşmez. Onu büyüt.'],
+    cut: ['Makas', 'Bir kareye dokun ve kes. Tek şekilden iki eş çıkabilir.'],
+    lives: ['Canlar', 'Bundan sonra başaramadığın bölüm bir can götürür. Her 15 dakikada bir can geri gelir.'],
+    stone: ['Taşlar', 'Taşa hiçbir şey yapışmaz. İki yanındaki şekiller ayrı kalır.'],
+    order: ['Sırayla', 'Parçalar soldan sağa sırayla konur. Soluk olanlar sırasını bekler.'],
+    fifth: ['Her beşinci çift bir taş bırakır', 'Taş tahtada kalır. Yukarıdaki noktalar sıradaki taşa kadar sayar.'],
+  },
+  guide: {
+    look: 'İki şekil, neredeyse aynı.',
+    drag: 'Parçayı küçük olana sürükle.',
+    near: 'Küçük şeklin hemen yanına.',
+    drop: 'Tıpatıp aynı oldu! Bırak.',
+    done: 'Eşler buluşunca ikisi de kaybolur.',
+  },
+  cloudApple: 'iCloud’a kaydet',
+  cloudGoogle: 'Google Play Games’e kaydet',
+  cloudSignIn: 'Google Play ile giriş yap',
+  cloudAppleNote: 'İlerlemen, canların ve ipuçların Apple hesabınla yeni iPhone ya da iPad’ine gelir. Ayrıca giriş yapman gerekmez.',
+  cloudGoogleNote: 'İlerlemen, canların ve ipuçların Google Play hesabınla yeni Android telefonuna gelir.',
+  cloudClear: 'Buluttaki kopyayı sil',
+  cloudCleared: 'Buluttaki kopya silindi, kayıt kapandı. Bu cihazdaki ilerlemen duruyor.',
   notNow: 'Şimdi değil',
   bought: 'Teşekkürler, artık senin.',
   buyFailed: 'Olmadı. Senden para alınmadı.',
   restore: 'Satın alınanları geri yükle',
   restored: 'Satın aldıkların geri geldi.',
   shopClosed: 'Mağazaya şu an ulaşılamıyor.',
-  shopNote: 'Can ve ipuçları bu cihazda durur. Ultimate ve Reklamsız, mağaza hesabınla geri gelir.',
+  shopNote: 'Ultimate ve Reklamsız her zaman mağaza hesabınla geri gelir.',
   testShop: 'Deneme mağazası. Senden para alınmaz.',
   back: 'Geri',
   close: 'Kapat',
@@ -335,7 +443,7 @@ const tr: typeof en = {
   ],
   privacy: 'Gizlilik',
   privacyBody:
-    'Hesap yok. İlerlemen yalnızca bu cihazda durur ve uygulamayı silince silinir. Reklamlar Google AdMob\'dan gelir; AdMob onları göstermek ve saymak için cihaz kimliğini ve yaklaşık konumunu görür. İlgi alanlarına dayanmayan reklamlar istiyoruz. Satın almalar uygulama mağazandan geçer, ödeme bilgilerini hiç görmeyiz.',
+    'Hesap yok. Sunucumuz da yok: ilerlemen bu cihazda ve kapatmadıysan kendi iCloud ya da Google Play Games hesabında durur. Hatırlatmalar bu cihazda planlanır. Reklamlar Google AdMob\'dan gelir; AdMob onları göstermek ve saymak için cihaz kimliğini ve yaklaşık konumunu görür. İlgi alanlarına dayanmayan reklamlar istiyoruz. Satın almalar uygulama mağazandan geçer, ödeme bilgilerini hiç görmeyiz.',
   reset: 'İlerlemeyi sil',
   resetAsk: 'Bu cihazdaki tüm bölümler, puanlar ve şekiller silinsin mi?',
   cancel: 'Vazgeç',
@@ -400,6 +508,12 @@ const phoneLang = (): Lang => (getLocales()[0]?.languageCode === 'tr' ? 'tr' : '
 export const useLang = (): Lang => {
   const lang = useStore((s) => s.settings.lang);
   return lang === 'system' ? phoneLang() : lang;
+};
+/** The strings outside of React. */
+export const stringsNow = (): { s: Strings; lang: Lang } => {
+  const set = getData().settings.lang;
+  const lang = set === 'system' ? phoneLang() : set;
+  return { s: lang === 'tr' ? tr : en, lang };
 };
 export const useStrings = (): Strings => (useLang() === 'tr' ? tr : en);
 
