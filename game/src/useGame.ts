@@ -77,8 +77,8 @@ export function useGame({
   const aim = useRef<{ at: Landing; cells: number[] } | null>(null);
   /** Set once the last animation is through. */
   const [settled, setSettled] = useState(true);
-  // With no pieces left to place, the scissors are the only tool, so they are always in hand.
-  const cutting = wantsCut || (game.snips > 0 && game.cells.some((c) => c > 0) && !game.tray.some(Boolean));
+  // In a level with no pieces left the scissors are the only tool, so they are always in hand.
+  const cutting = wantsCut || (game.mode === 'level' && game.snips > 0 && game.cells.some((c) => c > 0) && !game.tray.some(Boolean));
   const live = useRef(game);
   const fxId = useRef(0);
   const shown = useRef<Preview | null>(null);

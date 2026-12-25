@@ -164,7 +164,8 @@ def daily(density):
     sh('input keyevent BACK')
     time.sleep(1)
     find('^Share$')
-    tap(find('^Home$'))
+    # The bar at the bottom of the phone is called Home as well; the button is the largest.
+    tap(max((n[2:] for n in nodes() if n[0] == 'Home'), key=lambda b: (b[2] - b[0]) * (b[3] - b[1])))
     time.sleep(1)
 
 
