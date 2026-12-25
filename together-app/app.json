@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "İkilim",
+    "slug": "ikilim",
+    "scheme": "ikilim",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#14100C",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.ikilim",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false, "CFBundleAllowMixedLocalizations": true }
+    },
+    "android": {
+      "package": "app.ikilim",
+      "adaptiveIcon": {
+        "backgroundColor": "#14100C",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "blockedPermissions": ["android.permission.RECORD_AUDIO", "android.permission.MODIFY_AUDIO_SETTINGS", "android.permission.WRITE_SETTINGS", "android.permission.INTERNET", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW", "android.permission.FOREGROUND_SERVICE", "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"]
+    },
+    "web": { "favicon": "./assets/favicon.png", "bundler": "metro", "name": "İkilim", "backgroundColor": "#14100C" },
+    "plugins": [
+      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false }],
+      "expo-font",
+      ["expo-localization", { "supportedLocales": { "ios": ["en", "tr"], "android": ["en", "tr"] } }],
+      "expo-sharing",
+      ["expo-splash-screen", { "backgroundColor": "#14100C", "image": "./assets/splash-icon.png", "imageWidth": 160 }]
+    ]
+  }
+}
