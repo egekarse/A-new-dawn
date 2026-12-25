@@ -27,6 +27,11 @@ describe('kilim', () => {
 });
 
 describe('save', () => {
+  it('keeps the chosen board and falls back to auto', () => {
+    expect(readSave(JSON.stringify({ settings: { board: 'light' } })).settings.board).toBe('light');
+    expect(readSave(JSON.stringify({ settings: { board: 'pink' } })).settings.board).toBe('auto');
+  });
+
   it('survives rubbish', () => {
     for (const x of [null, '', '{', '[]', '3', '"a"', '{"settings":7,"bands":[1,{}],"words":[],"best":null}']) expect(readSave(x).v).toBe(1);
     expect(readSave('{"bands":[{"bad":1}],"words":{"goz":"ufo","x":3}}')).toMatchObject({ bands: [], words: { goz: 'ufo' } });

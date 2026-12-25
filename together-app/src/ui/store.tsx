@@ -6,7 +6,7 @@ import { Lang, STRINGS, Strings } from '../core/i18n';
 import type { Band } from '../core/kilim';
 import { EMPTY, Finished, SaveData, Settings, damaged, finish, readSave } from '../core/save';
 import { setFeel } from './feel';
-import { BOARD, BoardContext, STRONG, THEMES, ThemeContext } from './theme';
+import { BOARD, BoardContext, LIGHT_BOARD, THEMES, ThemeContext } from './theme';
 
 const KEY = 'ikilim.save';
 
@@ -65,6 +65,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const lang: Lang = save?.settings.lang ?? (locale === 'tr' ? 'tr' : 'en');
   const choice = save?.settings.theme ?? 'system';
   const theme = THEMES[choice === 'system' ? (scheme === 'dark' ? 'dark' : 'light') : choice];
+  // Phones turn light by day, which is when windows shine on the glass.
+  const board = save?.settings.board ?? 'auto';
+  const light = board === 'auto' ? theme.name === 'light' : board === 'light';
 
   useEffect(() => {
     if (save) setFeel(save.settings.sound, save.settings.haptics);
@@ -97,7 +100,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   if (!store) return null;
   return (
     <ThemeContext.Provider value={theme}>
-      <BoardContext.Provider value={save?.settings.strong ? STRONG : BOARD}>
+      <BoardContext.Provider value={light ? LIGHT_BOARD : BOARD}>
         <Ctx.Provider value={store}>{children}</Ctx.Provider>
       </BoardContext.Provider>
     </ThemeContext.Provider>

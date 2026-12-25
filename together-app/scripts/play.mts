@@ -150,8 +150,8 @@ const cases: Record<string, () => Promise<void>> = {
     await g.p.click('text=Next'); await g.p.waitForTimeout(400); await g.shot('learn2');
     await g.p.click('text=Next'); await g.p.waitForTimeout(400); await g.shot('learn3');
     await g.p.click('text=Next'); await g.p.waitForTimeout(400); await g.shot('learn4');
-    // Try the numbers until both are right. A wrong one makes the colours stronger and brings new numbers.
-    const strong = () => g.p.evaluate(() => JSON.parse(localStorage.getItem('ikilim.save') ?? '{}').settings?.strong === true);
+    // Try the numbers until both are right. A wrong one brings a light board, or a gentler stretch, and brings new numbers.
+    const eased = () => g.p.evaluate(() => { const s = JSON.parse(localStorage.getItem('ikilim.save') ?? '{}').settings; return s?.board === 'light' || s?.lean === 0; });
     let tries = 0;
     // Math.random is fixed here, so the numbers come back the same and a wrong one stays wrong.
     const wrong = new Set<string>();
@@ -165,7 +165,7 @@ const cases: Record<string, () => Promise<void>> = {
     }
     await g.p.waitForTimeout(300); await g.shot('learn4-done');
     check(await g.p.isVisible('text=You are ready'), `first: both can read after ${tries} tries`);
-    check(tries === 2 || (await strong()), 'first: a wrong number turns on the strong colours');
+    check(tries === 2 || (await eased()), 'first: a wrong number makes the pictures easier to read');
     await g.p.click('text=Play a first game');
     await play(g, makeRun('match', 0, SEED), 'first', { shots: true, slip: true });
     await g.p.fill('[data-testid=word]', 'şaşkın İğne'); await g.p.waitForTimeout(200); await g.shot('naming'); await g.p.click('text=Save'); await g.p.waitForTimeout(300); await g.shot('named');
@@ -179,6 +179,12 @@ const cases: Record<string, () => Promise<void>> = {
   },
   async trail() { const g = await open('trail', { tight: 1 }); await g.p.click('[data-testid=mode-trail]'); await play(g, makeRun('trail', 1, SEED), 'trail', { shots: true, slip: true }); await g.ctx.close(); },
   async thread() { const g = await open('thread', { tight: 1, lang: 'tr', theme: 'dim' }); await g.shot('home'); await g.p.click('[data-testid=mode-thread]'); await play(g, makeRun('thread', 1, SEED), 'thread', { shots: true, slip: true }); await g.ctx.close(); },
+  /** What the last screen offers after each kind of game. */
+  async after() {
+    const g = await open('after', { tight: 0 }); await g.p.click('[data-testid=mode-thread]'); await play(g, makeRun('thread', 0, SEED), 'after', {}); await g.shot('clean');
+    await g.p.click('text=Try Medium'); await g.p.waitForSelector('[data-testid=seat-red]'); await g.p.waitForTimeout(300);
+    check(await g.p.evaluate(() => JSON.parse(localStorage.getItem('ikilim.save')!).settings.tight === 1), 'after: a clean game offers the next level'); await g.ctx.close();
+  },
   async race() { const g = await open('race', { tight: 1, theme: 'dark' }); await g.shot('home'); await g.p.click('[data-testid=mode-race]'); await play(g, makeRun('race', 1, SEED), 'race', { shots: true, slip: true }); await g.ctx.close(); },
   async daily() {
     const g = await open('daily', { lang: 'tr' }); await g.p.click('[data-testid=daily]');
@@ -206,6 +212,31 @@ const cases: Record<string, () => Promise<void>> = {
     await g.p.waitForSelector('[data-testid=reopen]', { timeout: 7000 }); check(!(await g.p.$('[data-testid=board]')), 'looks: the board closes'); await g.p.waitForTimeout(300); await g.shot('closed');
     await g.p.touchscreen.tap(120, 200); await g.p.waitForSelector('[data-testid=board]'); await g.p.waitForTimeout(300);
     check(!(await g.p.textContent('body')).includes('Aynı değil'), 'looks: opening does not choose a tile'); await g.ctx.close();
+  },
+  /** Every way out of being stuck: help in each mode, a found knot that stays marked, a light board from the pause screen. */
+  async stuck() {
+    for (const mode of ['match', 'trail', 'thread', 'race'] as const) {
+      const g = await open(`stuck-${mode}`, { tight: 1, theme: 'dark', lang: mode === 'trail' ? 'tr' : 'en' }); const run = makeRun(mode, 1, SEED); const r = run.rounds[0];
+      await g.p.click(`[data-testid=mode-${mode}]`); await sit(g.p, 'red'); await sit(g.p, 'blue'); await g.p.waitForSelector('[data-testid=board]'); await g.p.waitForTimeout(500);
+      const at = async (k: number) => (await g.p.$$eval('[data-testid=board] > div', (d: HTMLElement[]) => d.map((x) => { const b = x.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })))[k];
+      if (r.kind === 'match') { await g.touch('touchStart', [await at(0), await at(1)]); await g.p.waitForTimeout(100); check((await g.p.textContent('body')).includes('Two different tiles'), 'stuck: two different tiles are pointed out'); await g.shot('differ'); await g.touch('touchEnd', []); }
+      if (r.kind === 'thread') for (let n = 0; n < 3; n++) {
+        // Walk the way until a knot lies beside it, and step into that one.
+        const shut = (k: number) => r.tiles[k]?.red === 'knot' || r.tiles[k]?.blue === 'knot';
+        const beside = (q: number) => [q - r.cols, q + r.cols, q % r.cols ? q - 1 : -1, (q + 1) % r.cols ? q + 1 : -1].filter((m) => m >= 0 && m < r.tiles.length && shut(m));
+        const all = r.path.flatMap((q, k) => beside(q).map((m) => [k, m])).filter(([, m], i, a) => a.findIndex((z) => z[1] === m) === i);
+        if (!all[n]) break;
+        await g.touch('touchStart', [await at(r.path[0])]); for (const k of r.path.slice(1, all[n][0] + 1)) await g.touch('touchMove', [await at(k)]);
+        await g.touch('touchMove', [await at(all[n][1])]); await g.touch('touchEnd', []); await g.p.waitForTimeout(1100);
+        if (n === 2) { await g.shot('knots'); check(await g.p.isVisible('[data-testid=stuck]'), 'stuck: help shows itself after three snags'); }
+      }
+      await g.p.click(`[aria-label=${mode === 'trail' ? 'Duraklatıldı' : 'Paused'}]`); await g.p.waitForTimeout(350); await g.shot('paused');
+      if (mode === 'match') { await g.p.click('text=Light board'); await g.p.waitForTimeout(100); await g.shot('paused-light'); }
+      await g.p.click('[data-testid=help]'); await g.p.waitForTimeout(600); await g.shot('helped');
+      if (r.kind === 'trail') { await g.touch('touchStart', [await at(r.order[1])]); await g.touch('touchEnd', []); await g.p.waitForTimeout(200); await g.shot('helped-on'); }
+      if (r.kind === 'thread') { const half = r.path.slice(Math.ceil(r.path.length / 2) - 1); await g.touch('touchStart', [await at(half[0])]); for (const k of half.slice(1)) await g.touch('touchMove', [await at(k)]); await g.touch('touchEnd', []); await g.p.waitForTimeout(1600); check(await g.p.getAttribute('[role=progressbar]', 'aria-label') === '2 of 4', 'stuck: the drawn half can be finished'); }
+      await g.ctx.close();
+    }
   },
   async note() {
     const g = await open('note', { lang: 'tr' }); await g.p.click('[data-testid=open-note]'); await g.p.waitForTimeout(400); await g.shot('empty');

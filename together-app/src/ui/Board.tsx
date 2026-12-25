@@ -20,7 +20,7 @@ export const TileArtView = memo(function TileArtView({ tile, w, h, stretch, cove
   );
 });
 
-export type Mark = 'none' | 'touch' | 'good' | 'bad' | 'done';
+export type Mark = 'none' | 'touch' | 'good' | 'bad' | 'done' | 'knot';
 
 const TileView = memo(function TileView({ tile, w, h, weave, mark, delay, reduced }: { tile: Tile; w: number; h: number; weave: Weave; mark: Mark; delay: number; reduced: boolean }) {
   const BOARD = useBoard();
@@ -37,15 +37,18 @@ const TileView = memo(function TileView({ tile, w, h, weave, mark, delay, reduce
   const ring = mark === 'touch' || mark === 'good' ? BOARD.gold : mark === 'bad' ? BOARD.both : BOARD.line;
   return (
     <Animated.View style={{
-      width: w, height: h, backgroundColor: BOARD.tile, borderRadius: 3,
-      opacity: Animated.multiply(inn, mark === 'done' ? 0.22 : 1),
+      width: w, height: h, backgroundColor: mark === 'good' || mark === 'touch' ? BOARD.lit : BOARD.tile, borderRadius: 3,
+      opacity: Animated.multiply(inn, mark === 'done' ? 0.22 : mark === 'knot' ? 0.45 : 1),
       transform: [
         { translateX: shake.interpolate({ inputRange: [0, 0.2, 0.4, 0.6, 0.8, 1], outputRange: [0, -7, 7, -5, 4, 0] }) },
         { scale: inn.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) },
       ],
     }}>
-      <TileArtView tile={tile} w={w} h={h} {...weave} />
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 3, borderWidth: mark === 'none' || mark === 'done' ? 1 : 4, borderColor: ring }]} />
+      {/* A knot they have run into is shown to both from then on. */}
+      {mark === 'knot'
+        ? <Svg width={w} height={h}><Path d={`M${w * 0.2} ${h * 0.2}L${w * 0.8} ${h * 0.8}M${w * 0.8} ${h * 0.2}L${w * 0.2} ${h * 0.8}`} stroke={BOARD.both} strokeWidth={Math.min(w, h) * 0.16} /></Svg>
+        : <TileArtView tile={tile} w={w} h={h} {...weave} />}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 3, borderWidth: mark === 'none' || mark === 'done' || mark === 'knot' ? 1 : 4, borderColor: ring }]} />
     </Animated.View>
   );
 });

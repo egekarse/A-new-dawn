@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Keyboard, KeyboardAvoidingView, Platform, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { clock } from '../core/i18n';
-import { dayNumber } from '../core/levels';
+import { Mode, RunMode, Tightness, dayNumber } from '../core/levels';
 import { MOTIFS } from '../core/motifs';
 import type { Finished } from '../core/save';
 import { BandView, Fringe, bandHeight } from '../ui/Band';
@@ -12,7 +12,7 @@ import { Button, Motif, Rise, Txt } from '../ui/parts';
 import { useStore } from '../ui/store';
 import { TYPE, useTheme } from '../ui/theme';
 
-export function Result({ result, onAgain, onHome }: { result: Finished; onAgain: () => void; onHome: () => void }) {
+export function Result({ result, onAgain, onHome }: { result: Finished; onAgain: (mode: RunMode, tight: Tightness) => void; onHome: () => void }) {
   const t = useTheme();
   const { s, save, setWord, reduced } = useStore();
   const { width, scale } = useWindowDimensions();
@@ -34,6 +34,10 @@ export function Result({ result, onAgain, onHome }: { result: Finished; onAgain:
   const then = (next: () => void) => () => { if (!saved) keep(); next(); };
   useBack(then(onHome));
 
+  // What to offer next: a step up after a clean game, and another way to play after the daily set.
+  const up = band.mode !== 'race' && band.mode !== 'daily' && band.snags === 0 && band.tight < 2 ? ((band.tight + 1) as Tightness) : null;
+  const other = (['race', 'trail', 'thread', 'match'] as Mode[])[dayNumber(band.day) % 4];
+  const off = result.before !== null && !result.isBest ? Math.round((band.ms - result.before) / 1000) : 0;
   const race = band.score;
   const title = race ? (race[0] > race[1] ? s.redWins : s.blueWins) : s.resultTitle;
 
@@ -56,7 +60,7 @@ export function Result({ result, onAgain, onHome }: { result: Finished; onAgain:
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 18, rowGap: 2 }}>
           <Txt testID="figure" style={[TYPE.hero, { color: t.ink, fontVariant: ['tabular-nums'] }]}>{race ? `${race[0]}–${race[1]}` : clock(band.ms)}</Txt>
           {!race && <Txt color={t.soft}>{s.snags(band.snags)}</Txt>}
-          {result.isBest ? <Txt kind="label" color={t.red}>{s.best}</Txt> : result.before !== null && <Txt color={t.soft}>{s.bestWas(clock(result.before))}</Txt>}
+          {result.isBest ? <Txt kind="label" color={t.red}>{s.best}</Txt> : result.before !== null && <Txt color={t.soft}>{off > 0 && off <= 15 ? s.nearBest(off) : s.bestWas(clock(result.before))}</Txt>}
         </View>
 
         {ask && (
@@ -78,7 +82,12 @@ export function Result({ result, onAgain, onHome }: { result: Finished; onAgain:
         <View style={{ gap: 10 }}>
           {band.mode === 'daily' ? (
             <Button icon="share" label={copied ? s.copied : s.share} onPress={() => shareText(s.shareDaily(dayNumber(band.day), clock(band.ms), band.snags)).then((r) => r === 'copied' && setCopied(true))} />
-          ) : <Button label={s.again} icon="go" onPress={then(onAgain)} />}
+          ) : up !== null ? <Button label={s.tryNext(s.tight[up])} icon="go" onPress={then(() => onAgain(band.mode, up))} /> : (
+            <Button label={race ? s.rematch : s.again} icon="go" onPress={then(() => onAgain(band.mode, band.tight))} />
+          )}
+          {race && <Txt kind="small" color={t.soft} style={{ textAlign: 'center' }}>{s.swap}</Txt>}
+          {band.mode === 'daily' && <Button tone="plain" label={s.oneMore(s.modes[other].name)} onPress={then(() => onAgain(other, save.settings.tight))} />}
+          {up !== null && <Button tone="plain" label={s.again} onPress={then(() => onAgain(band.mode, band.tight))} />}
           <Button tone="plain" label={s.home} onPress={then(onHome)} />
         </View>
       </View>

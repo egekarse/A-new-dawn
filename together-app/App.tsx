@@ -17,7 +17,7 @@ import { Words } from './src/screens/Words';
 import { useBack } from './src/ui/back';
 import { warmUp } from './src/ui/feel';
 import { StoreProvider, useStore } from './src/ui/store';
-import { SPEED, useTheme } from './src/ui/theme';
+import { LIGHT_BOARD, SPEED, useBoard, useTheme } from './src/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -31,7 +31,8 @@ const newRun = (mode: RunMode, tight: 0 | 1 | 2) =>
 
 function Shell() {
   const t = useTheme();
-  const { save, learned, addBand, reduced } = useStore();
+  const board = useBoard();
+  const { save, set, learned, addBand, reduced } = useStore();
   const [stack, setStack] = useState<Route[]>([{ at: save.learned ? 'home' : 'learn' }]);
   const top = stack[stack.length - 1];
   const { width, height } = useWindowDimensions();
@@ -44,13 +45,16 @@ function Shell() {
   const push = (r: Route) => go([...stack, r]);
   const back = useCallback(() => { if (stack.length > 1) go(stack.slice(0, -1)); }, [stack, go]);
   const home = () => go([{ at: 'home' }]);
-  const play = (mode: RunMode) => go([{ at: 'home' }, { at: 'game', run: newRun(mode, save.settings.tight) }]);
+  const play = (mode: RunMode, tight = save.settings.tight) => {
+    if (tight !== save.settings.tight) set({ tight });
+    go([{ at: 'home' }, { at: 'game', run: newRun(mode, tight) }]);
+  };
 
   useBack(() => { if (stack.length < 2) return false; back(); });
 
   let screen: React.ReactNode;
   switch (top.at) {
-    case 'home': screen = <Home onPlay={play} onOpen={(p) => push({ at: p })} />; break;
+    case 'home': screen = <Home onPlay={(m) => play(m)} onOpen={(p) => push({ at: p })} />; break;
     case 'learn': {
       const first = !save.learned;
       screen = <Learn first={first} onDone={() => { learned(); if (first) play('match'); else back(); }} onClose={() => { learned(); if (first) home(); else back(); }} />;
@@ -61,7 +65,7 @@ function Shell() {
       screen = <Game run={run} onLeave={home} onDone={(band) => go([{ at: 'home' }, { at: 'result', result: addBand(band), run }])} />;
       break;
     }
-    case 'result': screen = <Result result={top.result} onAgain={() => play(top.run.mode)} onHome={home} />; break;
+    case 'result': screen = <Result result={top.result} onAgain={play} onHome={home} />; break;
     case 'kilim': screen = <Kilim onBack={back} />; break;
     case 'note': screen = <Note onBack={back} />; break;
     case 'words': screen = <Words onBack={back} />; break;
@@ -70,9 +74,9 @@ function Shell() {
   }
 
   const key = top.at === 'game' ? `game-${top.run.seed}` : `${top.at}-${stack.length}`;
-  const dark = top.at === 'game' || top.at === 'learn' || top.at === 'home' || t.name !== 'light';
+  const dark = top.at === 'game' || top.at === 'learn' ? board !== LIGHT_BOARD : top.at === 'home' || t.name !== 'light';
   return (
-    <View style={{ flex: 1, backgroundColor: top.at === 'game' ? '#14100C' : t.bg, overflow: 'hidden' }}
+    <View style={{ flex: 1, backgroundColor: top.at === 'game' ? board.bg : t.bg, overflow: 'hidden' }}
       onTouchStart={(e) => { touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}
       {...(Platform.OS === 'web' ? { onMouseDown: (e: { nativeEvent: { pageX: number; pageY: number } }) => { touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; } } : {})}>
       <StatusBar style={dark ? 'light' : 'dark'} />

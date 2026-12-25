@@ -13,11 +13,11 @@ export const THEMES: Record<Theme['name'], Theme> = {
   dark: { name: 'dark', bg: '#120E0A', card: '#1E1813', line: '#352B22', ink: '#F4EADA', soft: '#AD9C89', red: '#EF6A54', blue: '#7EA9EA', gold: '#E9AE3B', onGold: '#1A130D', press: '#2A221B' },
 };
 
-/** The board is always dark, so that both colours stay bright when seen from low down. */
-export const BOARD = { bg: '#14100C', tile: '#1C1712', line: '#3A3028', red: '#E8492F', blue: '#4583E0', both: '#FCF3E0', cross: '#D99A33', gold: '#F0B43C', text: '#F4EADA', soft: '#B5A48F' };
+/** The dark board is the look of the app: the best in the evening, when nothing shines on the glass. `lit` lies behind a marked tile. */
+export const BOARD = { bg: '#14100C', tile: '#1C1712', line: '#3A3028', red: '#E8492F', blue: '#4583E0', both: '#FCF3E0', cross: '#D99A33', gold: '#F0B43C', text: '#F4EADA', soft: '#B5A48F', lit: '#1C1712' };
 
-/** For glare and for people who find the colours hard to tell apart: brighter, on pure black. */
-export const STRONG: typeof BOARD = { ...BOARD, bg: '#000000', tile: '#000000', line: '#4A4038', red: '#FF6A3D', blue: '#59A8FF', both: '#FFFFFF' };
+/** At a low angle glass is half a mirror. Dark pictures on a bright board keep about twice the contrast under a reflection (docs/research.md). */
+export const LIGHT_BOARD: typeof BOARD = { bg: '#F3ECDF', tile: '#FFFFFF', line: '#CDBFA8', red: '#CF3418', blue: '#1B4796', both: '#120D09', cross: '#D08A1E', gold: '#A05F00', text: '#221811', soft: '#6B5A49', lit: '#FFDC80' };
 export const BoardContext = createContext(BOARD);
 export const useBoard = () => useContext(BoardContext);
 

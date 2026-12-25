@@ -231,13 +231,22 @@ def play(kind, port):
     check('progress survives a restart', kilim)
 
     def tilt():
-        lower(); p.tap_text('^Settings$'); p.shot('settings'); p.drag(0.75, 0.4); p.tap_text('^Tilt it for me'); p.tap_text('^Back$')
+        lower(); p.tap_text('^Settings$'); p.shot('settings'); 
+        for _ in range(4):
+            if p.find('^Tilt it for me')[3] < p.h * 0.93: break
+            p.drag(0.75, 0.4)
+        p.tap_text('^Tilt it for me'); p.tap_text('^Back$')
         p.open(); p.tap_text('^Match\\.'); b = sit()
         for side, x, y in (('red', middle(b)[0], b[3] + 28), ('blue', b[2] + 28, middle(b)[1])):
             hold = threading.Thread(target=p.fingers, args=([(0, x, y), (4000, x, y)],))
             hold.start(); time.sleep(2); p.shot(f'tilt-{side}'); hold.join(); time.sleep(0.5)
         leave()
     check('tilting help', tilt)
+
+    def helped():
+        p.tap_text('^Thread\\.'); sit(); p.tap_text('^Paused$'); p.shot('paused-help')
+        p.tap_text('^Dark board$'); p.tap_text('^Draw half of the way'); p.shot('helped'); leave()
+    check('help and dark board from the pause screen', helped)
 
     def turkish():
         p.open('-AppleLanguages', '(tr)', '-AppleLocale', 'tr_TR'); p.find('^Tek telefon. İki bakış.$'); p.shot('tr-home')

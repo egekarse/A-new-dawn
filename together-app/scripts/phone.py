@@ -318,7 +318,9 @@ check('progress survives a restart, kilim is shared', kilim)
 def tilt():
     """Settings, then the help for people who cannot lean: hold an edge and the board tips."""
     lower(); tap_text('^Settings$'); shot('settings')
-    sh(f'input swipe {hand.w // 2} {hand.h * 0.75:.0f} {hand.w // 2} {hand.h * 0.4:.0f} 300'); time.sleep(0.6)
+    for _ in range(4):
+        sh(f'input swipe {hand.w // 2} {hand.h * 0.75:.0f} {hand.w // 2} {hand.h * 0.4:.0f} 300'); time.sleep(0.6)
+        if any(re.search('^Tilt it for me', n[0]) and n[5] < hand.h * 0.93 for n in nodes()): break
     tap_text('^Tilt it for me')
     sh('input keyevent BACK'); time.sleep(0.9)
     sh(f'input swipe {hand.w // 2} {hand.h * 0.4:.0f} {hand.w // 2} {hand.h * 0.8:.0f} 300'); time.sleep(0.8)
@@ -329,6 +331,17 @@ def tilt():
 
 
 check('tilting help', tilt)
+
+
+def helped():
+    """Help and the light board, both from the pause screen."""
+    tap_text('^Thread\\.'); sit(hand)
+    sh('input keyevent BACK'); time.sleep(0.8); shot('paused-help')
+    tap_text('^Light board$'); tap_text('^Draw half of the way'); shot('helped')
+    sh('input keyevent BACK'); time.sleep(0.5); sh('input keyevent BACK'); time.sleep(0.8); at_home()
+
+
+check('help and light board from the pause screen', helped)
 
 
 def fold():

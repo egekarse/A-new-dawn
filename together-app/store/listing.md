@@ -35,7 +35,7 @@ YOUR OWN WORDS
 Is that a scorpion or an angry ant? Name what you saw, and build a dictionary only you two speak. Learn what Anatolian weavers call the old motifs.
 
 ONE PHONE IS ENOUGH
-No second download, no account, no ads, no connection needed. Everything stays on your phone. If leaning is hard, the app can tilt the board for you. If the screen shines or colours are hard to tell apart, switch on strong colours.
+No second download, no account, no ads, no connection needed. Everything stays on your phone. If leaning is hard, the app can tilt the board for you. If a window or lamp shines on the screen, switch to the light board. And if you two get stuck, the game can lend a hand.
 
 In English and Turkish.
 
@@ -71,6 +71,6 @@ KENDİ SÖZLÜĞÜNÜZ
 O bir akrep mi, kızgın bir karınca mı? Gördüğünüze ad verin, yalnızca ikinizin bildiği bir sözlük kurun. Eski motiflere Anadolu dokumacılarının ne dediğini öğrenin.
 
 TEK TELEFON YETER
-İkinci bir indirme, hesap, reklam ya da internet yok. Her şey telefonunuzda kalır. Eğilmek zor geliyorsa uygulama tahtayı sizin için eğer. Ekran parlıyorsa ya da renkleri ayırmak zorsa güçlü renkleri açın.
+İkinci bir indirme, hesap, reklam ya da internet yok. Her şey telefonunuzda kalır. Eğilmek zor geliyorsa uygulama tahtayı sizin için eğer. Ekrana pencere ya da lamba yansıyorsa açık tahtaya geçin. Takılırsanız oyun size bir ipucu verir.
 
 Türkçe ve İngilizce.

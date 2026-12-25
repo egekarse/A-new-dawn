@@ -43,7 +43,7 @@ async function shots(lang: 'en' | 'tr') {
   const p = await c.newPage();
   await p.addInitScript(([l, b, w]: [string, Band[], Record<string, string>]) => {
     Math.random = () => 0.127685;
-    localStorage['ikilim.save'] = JSON.stringify({ v: 1, learned: true, settings: { lang: l, theme: 'light', tight: 0 }, bands: b, met: Object.keys(w), words: w, best: { 'match-0': 58000, 'trail-0': 31000, 'thread-0': 44000 }, daily: {} });
+    localStorage['ikilim.save'] = JSON.stringify({ v: 1, learned: true, settings: { lang: l, theme: 'light', board: 'dark', tight: 0 }, bands: b, met: Object.keys(w), words: w, best: { 'match-0': 58000, 'trail-0': 31000, 'thread-0': 44000 }, daily: {} });
   }, [lang, bands, WORDS[lang]]);
   await p.goto(url);
   await p.waitForSelector('[data-testid=daily]');

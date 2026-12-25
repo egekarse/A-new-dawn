@@ -9,7 +9,7 @@ import { useBack } from '../ui/back';
 import { Tilt } from '../ui/Tilt';
 import { Button, IconButton, Rise, Segments, Txt } from '../ui/parts';
 import { useStore } from '../ui/store';
-import { useBoard, useTheme } from '../ui/theme';
+import { LIGHT_BOARD, useBoard, useTheme } from '../ui/theme';
 
 type Quiz = { red: number; blue: number; redRow: number[]; blueRow: number[] };
 const upTo = (n: number) => Math.floor(Math.random() * n);
@@ -74,10 +74,11 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
       return;
     }
     feel('snag');
-    // The first miss makes the colours stronger. Later ones make the pictures easier to read from higher up.
-    const { strong, lean } = save.settings;
-    setHint([s.learn.checkNo, !strong ? s.learn.checkStrong : lean > 0 ? s.learn.checkLean : ''].join(' ').trim());
-    if (!strong) set({ strong: true });
+    // The first miss turns the board light. Later ones make the pictures easier to read from higher up.
+    const { lean } = save.settings;
+    const dark = BOARD !== LIGHT_BOARD;
+    setHint([s.learn.checkNo, dark ? s.learn.checkLight : lean > 0 ? s.learn.checkLean : ''].join(' ').trim());
+    if (dark) set({ board: 'light' });
     else if (lean > 0) set({ lean: (lean - 1) as 0 | 1 | 2 });
     // A new pair, so that the right number cannot be found by trying them all.
     setQuiz(makeQuiz());
@@ -95,7 +96,7 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
           </Rise>
         )}
         {step === 3 && (
-          <Rise key={`${quiz.red}${quiz.blue}${save.settings.strong}`}>
+          <Rise key={`${quiz.red}${quiz.blue}${BOARD.bg}`}>
             <TileArtView tile={{ red: `d${quiz.red}`, blue: `d${quiz.blue}` }} w={Math.min(paneW - 60, 420)} h={paneH - inset.top - (wide ? 60 : 24)} stretch={STRETCH[save.settings.lean]} cover={0} pad={6} />
           </Rise>
         )}

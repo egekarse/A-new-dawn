@@ -19,7 +19,7 @@ The name joins *iki* (two) and *kilim*, and sounds like *ikilem* (dilemma).
 
 There are three levels. On Hard both pictures share one colour, so only the angle tells them apart. In Match past Easy the board closes after a few seconds and a tap opens it again, so studying it from above does not pay.
 
-The guide ends with a reading check: each player taps the number they see. A wrong one turns on stronger colours, and after that a gentler stretch. Both are in Settings too.
+The guide ends with a reading check: each player taps the number they see. A wrong one turns the board light, which reads better under a reflection, and after that makes the stretch gentler. Both are in Settings and on the pause screen too. The pause screen also has help for a pair that is stuck.
 
 ## Run it
 

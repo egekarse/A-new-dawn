@@ -1,7 +1,7 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import * as Brightness from 'expo-brightness';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
+import { Animated, AppState, Easing, Platform, Pressable, ScrollView, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { clock, nameOf } from '../core/i18n';
@@ -12,13 +12,16 @@ import { gridFor } from '../core/weave';
 import { Board, Finger, Grid, Mark, OnFingers, TileArtView, tileAt, tileCentre, useScreenTouches } from '../ui/Board';
 import { useBack } from '../ui/back';
 import { feel } from '../ui/feel';
-import { Button, IconButton, Motif, Rise, Txt } from '../ui/parts';
+import { Button, IconButton, Motif, Rise, Segments, Txt } from '../ui/parts';
 import { useStore } from '../ui/store';
-import { BOARD, SPEED, useBoard } from '../ui/theme';
+import { LIGHT_BOARD, SPEED, useBoard } from '../ui/theme';
 
 type Phase = 'ready' | 'beats' | 'play' | 'reveal';
 type Reveal = { kind: 'both'; motif: string } | { kind: 'wrong'; red: string; blue: string } | { kind: 'point'; side: 'red' | 'blue'; motif: string };
 const PENALTY = 5000;
+/** After this long on one round, or this many snags in it, the way to get help shows itself. */
+const STUCK_MS = 60000;
+const STUCK_SNAGS = 3;
 /** The tile a trail has reached is gold, and the ones before it fade. */
 const trailMarks = (round: TrailRound, steps: number): Record<number, Mark> =>
   Object.fromEntries(round.order.slice(0, steps + 1).map((tile, k) => [tile, k === steps ? 'good' : 'done']));
@@ -39,7 +42,7 @@ function Facing({ side, width, height, children }: { side: 'red' | 'blue'; width
 
 export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => void; onLeave: () => void }) {
   const BOARD = useBoard();
-  const { s, save, reduced } = useStore();
+  const { s, save, set, reduced } = useStore();
   const { width, height, scale } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const [at, setAt] = useState(0);
@@ -67,6 +70,10 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   const [score, setScore] = useState<[number, number]>([0, 0]);
   const [snags, setSnags] = useState(0);
   const [shown, setShown] = useState(0);
+  // Help: wrong tiles that have been hidden, and knots the line has run into.
+  const [hidden, setHidden] = useState<number[]>([]);
+  const [knots, setKnots] = useState<number[]>([]);
+  const [begun, setBegun] = useState({ ms: 0, snags: 0 });
   // In Match past Easy the board closes after a few seconds, and anyone may open it again.
   const lookFor = round.kind === 'match' ? LOOK_FOR[run.tight] * 1000 : 0;
   const [shut, setShut] = useState(false);
@@ -164,6 +171,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     game.lift = true;
     game.locked = false;
     setShut(false); setMarks(startMarks(run.rounds[i])); setTrail([]); setReveal(null); setNote('');
+    setHidden([]); setKnots([]); setBegun({ ms: game.spent, snags: game.snags });
     setAt(i);
     // The edges turn into ready buttons here, so an edge still held would never be let go.
     if (run.mode === 'daily') { game.holder = null; lean.stopAnimation(); lean.setValue(0); setLooking(null); game.seats = { red: false, blue: false }; setSeats({ red: false, blue: false }); setBeat(0); setPhase('ready'); }
@@ -189,7 +197,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   const snag = () => { feel('snag'); game.snags += 1; setSnags(game.snags); };
 
   const choose = (i: number) => {
-    if (round.kind !== 'match') return;
+    if (round.kind !== 'match' || hidden.includes(i)) return;
     const t = round.tiles[i];
     game.locked = true;
     if (i === round.answer) {
@@ -221,7 +229,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
       const both = on.find((i, k) => on.indexOf(i) !== k);
       if (both !== undefined) { setNote(''); choose(both); return; }
       setMarks((m) => (Object.keys(m).join() === [...on].sort((a, b) => a - b).join() ? m : Object.fromEntries(on.map((i) => [i, 'touch' as Mark]))));
-      setNote(on.length === 1 ? s.waitOther : '');
+      setNote(on.length === 1 ? s.waitOther : on.length > 1 ? s.differ : '');
       return;
     }
 
@@ -242,12 +250,13 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   };
 
   const trailTap = (round: TrailRound, tile: number) => {
-      if (game.locked || round.order.slice(0, game.steps + 1).includes(tile)) return;
+      if (game.locked || hidden.includes(tile) || round.order.slice(0, game.steps + 1).includes(tile)) return;
       if (round.order[game.steps + 1] === tile) {
         game.steps += 1;
         const over = game.steps === round.order.length - 1;
         feel(over ? 'good' : 'step');
         setMarks(trailMarks(round, game.steps));
+        setHidden([]);
         if (over) finishRound(750);
       } else {
         snag();
@@ -258,6 +267,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   };
 
   const raceTap = (round: RaceRound, tile: number) => {
+      if (hidden.includes(tile)) return;
       const side = tile === round.redAt ? 'red' : tile === round.blueAt ? 'blue' : null;
       if (!side) {
         feel('snag');
@@ -286,7 +296,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
       game.trail = [start];
     } else if (tile === path[path.length - 1]) return true;
     else if (tile === path[path.length - 2]) game.trail = path.slice(0, -1);
-    else if (path.includes(tile) || !neighbours(path[path.length - 1], round.cols, round.rows).includes(tile)) return false;
+    else if (path.includes(tile) || knots.includes(tile) || !neighbours(path[path.length - 1], round.cols, round.rows).includes(tile)) return false;
     else {
       const t = round.tiles[tile];
       if (t.red === 'knot' || t.blue === 'knot') {
@@ -295,7 +305,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
         setTrail([...path, tile]);
         setMarks({ [tile]: 'bad' });
         setNote(s.startAgain);
-        later(900, () => { game.trail = []; game.locked = false; setTrail([]); setMarks({}); setNote(''); });
+        later(900, () => { game.trail = []; game.locked = false; setTrail([]); setMarks({}); setNote(''); setKnots((k) => [...k, tile]); });
         game.drawer = null;
         return false;
       }
@@ -307,6 +317,28 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     return true;
   };
 
+  const canHelp = round.kind === 'thread' ? game.trail.length < Math.ceil(round.path.length / 2) : !hidden.length;
+  /** Hides part of the wrong tiles, or draws half of the way. It costs as much as a snag, but not in a race. */
+  const help = () => {
+    if (round.kind === 'thread') {
+      game.trail = round.path.slice(0, Math.ceil(round.path.length / 2));
+      setTrail(game.trail);
+    } else {
+      const keep = round.kind === 'match' ? [round.answer] : round.kind === 'race' ? [round.redAt, round.blueAt] : round.order.slice(0, game.steps + 2);
+      const wrong = round.tiles.map((_, i) => i).filter((i) => !keep.includes(i));
+      // From a shuffled list that stays the same, so that asking twice tells nothing more.
+      const order = wrong.map((i) => [(i * 7919 + run.seed) % 101, i]).sort((a, b) => a[0] - b[0]).map(([, i]) => i);
+      setHidden(order.slice(0, Math.max(1, Math.floor(wrong.length * 0.6))));
+    }
+    if (run.mode !== 'race') { game.snags += 1; setSnags(game.snags); }
+    feel('step');
+    setPaused(false);
+  };
+  const stuck = phase === 'play' && canHelp && (shown - begun.ms > STUCK_MS || snags - begun.snags >= STUCK_SNAGS);
+  const allMarks = useMemo<Record<number, Mark>>(() => ({
+    ...Object.fromEntries(hidden.map((i) => [i, 'done' as Mark])), ...Object.fromEntries(knots.map((i) => [i, 'knot' as Mark])), ...marks,
+  }), [hidden, knots, marks]);
+
   // Space around the board: red's edge below, blue's edge on the right.
   const arrows = round.kind === 'thread' ? 26 : 0;
   const grid: Grid = useMemo(() => {
@@ -315,7 +347,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     return { ...g, w: area.w, h, gap: 6 };
   }, [round, area.w, area.h, arrows]);
   const kind = round.kind;
-  const weave = useMemo(() => ({ stretch: STRETCH[save.settings.lean], cover: save.settings.strong ? 0 : COVER[run.tight], oneYarn: ONE_YARN[run.tight] }), [save.settings.lean, save.settings.strong, run.tight]);
+  const weave = useMemo(() => ({ stretch: STRETCH[save.settings.lean], cover: COVER[run.tight], oneYarn: ONE_YARN[run.tight] }), [save.settings.lean, run.tight]);
 
   const setup = phase === 'ready' || phase === 'beats';
   const extra = [tilts && s.holdEdge, ONE_YARN[run.tight] && s.oneYarn, lookFor > 0 && s.looks(lookFor / 1000)].filter(Boolean).join(' ');
@@ -364,7 +396,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
           style={[st.abs, place, { padding: 6 }]}>
           <View style={{ flex: 1, borderRadius: 4, backgroundColor: on ? colour : 'transparent', borderWidth: 2.5, borderColor: colour, overflow: 'hidden' }}>
             <Facing side={side} width={w - 17} height={h - 17}>
-              <Txt kind="label" color={BOARD.text} numberOfLines={1} adjustsFontSizeToFit>{on ? s.ready : s.sit(s[side])}</Txt>
+              <Txt kind="label" color={on ? BOARD.bg : BOARD.text} numberOfLines={1} adjustsFontSizeToFit>{on ? s.ready : s.sit(s[side])}</Txt>
             </Facing>
           </View>
         </Pressable>
@@ -412,6 +444,11 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
         <View style={{ flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center' }} accessible accessibilityRole="progressbar" accessibilityLabel={s.round(at + 1, run.rounds.length)}>
           {run.mode !== 'race' && run.rounds.map((_, i) => <View key={i} style={{ flex: 1, maxWidth: 34, height: 6, backgroundColor: i < at ? BOARD.gold : i === at ? BOARD.both : BOARD.line }} />)}
         </View>
+        {stuck && (
+          <Pressable testID="stuck" accessibilityRole="button" onPress={() => { feel('tap'); setPaused(true); }} style={[st.centre, { minHeight: 48, paddingHorizontal: 12 }]}>
+            <Txt kind="label" color={BOARD.gold} style={{ textDecorationLine: 'underline' }}>{s.stuck}</Txt>
+          </Pressable>
+        )}
         {run.mode !== 'race' && (
           <Txt kind="label" color={snags ? BOARD.gold : BOARD.text} style={{ marginLeft: 12, fontVariant: ['tabular-nums'], minWidth: 48, textAlign: 'right' }}>{clock(shown + snags * PENALTY)}</Txt>
         )}
@@ -449,7 +486,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
           { rotateX: lean.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${(Math.acos(1 / weave.stretch) * 180) / Math.PI}deg`] }) },
           ...(looking === 'blue' ? [{ rotateZ: '90deg' }] : []),
         ] }]}>
-          {!paused && !shut && <Board key={at} label={s.modes[kind].name} tiles={round.tiles} grid={grid} weave={weave} marks={marks} trail={trail} reduced={reduced} onFingers={onFingers} />}
+          {!paused && !shut && <Board key={at} label={s.modes[kind].name} tiles={round.tiles} grid={grid} weave={weave} marks={allMarks} trail={trail} reduced={reduced} onFingers={onFingers} />}
           {!paused && round.kind === 'thread' && [round.path[0], round.cols - 1].map((i, k) => (
             <View key={i} pointerEvents="none" style={[st.abs, { left: tileCentre(grid, i).x - 12, top: k ? -arrows : grid.h + 4 }]}>
               <Svg width={24} height={22} viewBox="0 0 24 22"><Path d={k ? 'M5 0h3v2h11v3h-3v3h3v3H8v11H5z' : 'M8 3h8v3h3v8h-3v3H8v-3H5V6h3z'} fill={BOARD.gold} /></Svg>
@@ -478,12 +515,27 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
       {reveal && <RevealCard key={at} reveal={reveal} box={{ left, top, width: area.w, height: area.h }} />}
 
       {paused && (
-        <View accessibilityViewIsModal style={[StyleSheet.absoluteFill, st.centre, { backgroundColor: BOARD.bg, flexDirection: 'column', padding: 28 }]}>
+        <View accessibilityViewIsModal style={[StyleSheet.absoluteFill, { backgroundColor: BOARD.bg }]}>
+          <ScrollView contentContainerStyle={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 28, paddingTop: inset.top + 20, paddingBottom: inset.bottom + 20 }}>
           <Rise style={{ width: '100%', maxWidth: 340, gap: 12 }}>
             <Txt kind="title" color={BOARD.text} style={{ textAlign: 'center', marginBottom: 8 }}>{s.paused}</Txt>
             <Button label={s.resume} icon="go" onPress={() => setPaused(false)} />
+            {phase === 'play' && canHelp && (
+              <Pressable testID="help" accessibilityRole="button" onPress={help} style={({ pressed }) => [st.centre, st.help, { borderColor: BOARD.soft, opacity: pressed ? 0.7 : 1 }]}>
+                <Txt kind="label" color={BOARD.text} style={{ textAlign: 'center' }}>{round.kind === 'thread' ? s.drawHalf : s.hideSome}</Txt>
+                {run.mode !== 'race' && <Txt kind="small" color={BOARD.soft}>{s.cost}</Txt>}
+              </Pressable>
+            )}
+            <View style={{ gap: 8, marginTop: 14 }}>
+              <Txt kind="label" color={BOARD.text}>{s.hardToRead}</Txt>
+              <Txt kind="small" color={BOARD.soft}>{s.lightTip}</Txt>
+              <Segments label={s.set.board} value={BOARD === LIGHT_BOARD ? 'light' : 'dark'} onChange={(board) => set({ board })} options={(['light', 'dark'] as const).map((x) => ({ value: x, label: s.boardIs[x] }))} />
+              <Txt kind="small" color={BOARD.soft} style={{ marginTop: 4 }}>{s.set.lean}</Txt>
+              <Segments label={s.set.lean} value={save.settings.lean} onChange={(v) => set({ lean: v as 0 | 1 | 2 })} options={s.lean.map((label, i) => ({ value: i, label }))} />
+            </View>
             <Pressable accessibilityRole="button" onPress={onLeave} style={[st.centre, { minHeight: 52 }]}><Txt kind="label" color={BOARD.text}>{s.leave}</Txt></Pressable>
           </Rise>
+          </ScrollView>
         </View>
       )}
     </View>
@@ -505,7 +557,7 @@ function RevealCard({ reveal, box }: { reveal: Reveal; box: { left: number; top:
   const name = (id: string) => nameOf(id, save.words, s);
   return (
     <Animated.View pointerEvents="none" style={[st.abs, st.centre, box, { opacity: a, flexDirection: 'column', transform: [{ scale: a.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }]}>
-      <View style={st.card}>
+      <View style={[st.card, { backgroundColor: BOARD.bg, borderColor: BOARD.gold }]}>
         {reveal.kind === 'wrong' ? (
           <>
             <View style={{ flexDirection: 'row', gap: 22 }}>
@@ -536,6 +588,7 @@ function RevealCard({ reveal, box }: { reveal: Reveal; box: { left: number; top:
 const st = StyleSheet.create({
   abs: { position: 'absolute' },
   centre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
+  help: { minHeight: 54, borderRadius: 4, borderWidth: 1.5, columnGap: 10, paddingHorizontal: 14, paddingVertical: 8, flexWrap: 'wrap', alignContent: 'center' },
   top: { height: 54, flexDirection: 'row', alignItems: 'center' },
-  card: { backgroundColor: BOARD.bg, borderWidth: 2, borderColor: BOARD.gold, borderRadius: 4, padding: 22, gap: 16, alignItems: 'center' },
+  card: { borderWidth: 2, borderRadius: 4, padding: 22, gap: 16, alignItems: 'center' },
 });
