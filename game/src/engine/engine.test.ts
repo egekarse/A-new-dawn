@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { blobsOf, EMPTY, FAMILIES, fit, levelGame, newGame, place, points, preview, snip, status, STONE, STONE_EVERY, type Game } from './game';
+import { blobsOf, EMPTY, FAMILIES, fit, isNext, levelGame, newGame, place, points, preview, snip, status, STONE, STONE_EVERY, type Game } from './game';
 import { LEVELS } from '../data/levels';
 import { hintFor, solutionPath } from './hint';
 import { allShapes, keySize, keyToPoints, shapeKey, turnBetween, turned, TURNS } from './shape';
@@ -145,7 +145,7 @@ describe('random games', () => {
 });
 
 describe('levels', () => {
-  it('has eight chapters of fifteen', () => expect(LEVELS).toHaveLength(120));
+  it('has ten chapters of fifteen', () => expect(LEVELS).toHaveLength(150));
   it('starts at rest: no twins are waiting on any board', () => {
     LEVELS.forEach((l, i) => {
       const g = levelGame(l);
@@ -160,6 +160,7 @@ describe('levels', () => {
         if (step.kind === 'x') g = snip(g, step.cells[0]!).game;
         else {
           const slot = g.tray.findIndex((p) => p?.kind === step.kind);
+          expect(isNext(g, slot), `level ${i + 1}`).toBe(true);
           expect(slot, `level ${i + 1}`).toBeGreaterThanOrEqual(0);
           const x = Math.min(...step.cells.map((c) => c % g.w));
           const y = Math.min(...step.cells.map((c) => Math.floor(c / g.w)));

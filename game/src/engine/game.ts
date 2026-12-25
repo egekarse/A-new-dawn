@@ -37,15 +37,19 @@ export const ALBUM_TOTAL = FAMILIES.reduce((n, f) => n + f.length, 0);
 
 export const EMPTY = 0;
 export const STONE = -1;
+/** A square the board does not have. Some levels have a board with a shape of its own. */
+export const VOID = -2;
 
 export type Game = {
   mode: Mode;
   w: number;
   h: number;
-  /** Blob id per cell, EMPTY or STONE. */
+  /** Blob id per cell, EMPTY, STONE or VOID. */
   cells: number[];
   nextId: number;
   tray: (Piece | null)[];
+  /** The pieces have to be placed from left to right. */
+  inOrder?: boolean;
   /** Pieces still to be dealt after the tray. null means without end. */
   deck: number | null;
   rng: number;
@@ -121,6 +125,9 @@ export function fit(g: Game, p: Piece, x: number, y: number): number[] | null {
   }
   return out;
 }
+
+/** Whether it is this piece's turn. Only levels in order make a piece wait. */
+export const isNext = (g: Pick<Game, 'inOrder' | 'tray'>, slot: number) => !g.inOrder || g.tray.findIndex(Boolean) === slot;
 
 export function fitsAnywhere(g: Game, p: Piece): boolean {
   for (let rot = 0; rot < 4; rot++)
@@ -240,7 +247,7 @@ export function status(g: Game): Status {
   const left = g.tray.filter((p): p is Piece => p !== null);
   if (g.mode === 'level') {
     if (empty && left.length === 0) return 'won';
-    if (left.some((p) => fitsAnywhere(g, p))) return 'playing';
+    if ((g.inOrder ? left.slice(0, 1) : left).some((p) => fitsAnywhere(g, p))) return 'playing';
     return g.snips > 0 && !empty ? 'stuck' : 'over';
   }
   if (left.length === 0) return 'over';
@@ -270,10 +277,12 @@ export function newGame(mode: 'endless' | 'daily', seed: number): Game {
 }
 
 export type LevelData = {
-  /** Rows split by '/': '.' empty, 'o' paper, '#' stone. */
+  /** Rows split by '/': '.' empty, 'o' paper, '#' stone, '_' no square at all. */
   b: string;
   /** Pieces, one letter each. */
   p: string;
+  /** 1: the pieces have to be placed in the order they are written. */
+  o?: number;
   /** Snips. */
   s?: number;
   /** Shapes that are already used. */
@@ -289,9 +298,10 @@ export function levelGame(l: LevelData): Game {
     mode: 'level',
     w,
     h: rows.length,
-    cells: [...rows.join('')].map((c) => (c === '#' ? STONE : EMPTY)),
+    cells: [...rows.join('')].map((c) => (c === '#' ? STONE : c === '_' ? VOID : EMPTY)),
     nextId: 1,
     tray: [],
+    ...(l.o && { inOrder: true }),
     deck: 0,
     rng: 0,
     used: [...(l.u ?? [])],

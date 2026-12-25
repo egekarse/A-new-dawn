@@ -14,7 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
-import { blobsOf, points, STONE, type Game, type Pair, type Preview } from '../engine/game';
+import { blobsOf, points, STONE, VOID, type Game, type Pair, type Preview } from '../engine/game';
 import { shapeKey } from '../engine/shape';
 import { fill, useStrings } from '../i18n';
 import { Blob, bounds, PAD, type Look } from './Blob';
@@ -72,7 +72,7 @@ const Wells = memo(function Wells({ g, u }: { g: Pick<Game, 'w' | 'h' | 'cells'>
   g.cells.forEach((c, i) => {
     const p: [number, number] = [i % g.w, Math.floor(i / g.w)];
     if (c === STONE) stones.push(p);
-    else wells += outline([p], u, u * 0.045, u * 0.24, 0);
+    else if (c !== VOID) wells += outline([p], u, u * 0.045, u * 0.24, 0);
   });
   return (
     <Svg width={g.w * u} height={g.h * u + 4} style={StyleSheet.absoluteFill}>
@@ -278,7 +278,7 @@ function Cells({ g, u, hover, onCell }: { g: Game; u: number; hover: Preview | n
   for (const c of hover?.cells ?? []) what[c] = hover!.twin ? `${s.wouldPair}. ${hover!.stone === null ? '' : `${s.leavesStone}. `}${s.aimed}` : s.aimed;
   return (
     <>
-      {what.map((w, c) => (
+      {what.map((w, c) => g.cells[c] !== VOID && (
         <Pressable
           key={c}
           onPress={() => onCell(c)}

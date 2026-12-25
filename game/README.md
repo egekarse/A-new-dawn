@@ -8,7 +8,7 @@ A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 4. A pair of four squares or more earns a cut. Scissors remove one square.
 5. In Endless and Daily every fifth pair leaves a stone. Nothing sticks to it and it never goes away.
 
-120 levels, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, collects nothing, has no server.
+150 levels, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, collects nothing, has no server.
 
 ## Run it
 
@@ -45,6 +45,7 @@ The same run plays the APK on an Android emulator, and a second one plays a buil
 ```sh
 g++ -O3 -std=c++20 -o /tmp/levelgen tools/levelgen.cpp
 /tmp/levelgen 6 1 60 > /tmp/6.jsonl   # chapter, seed, seconds
+# chapters by generator number: 9 small doubles, 10 boards with a shape, 11 pieces in order
 node tools/pick-levels.mjs /tmp/*.jsonl
 npm test                              # replays every solution
 ```

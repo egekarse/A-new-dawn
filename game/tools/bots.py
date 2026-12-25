@@ -45,7 +45,7 @@ def levels():
         for l in data:
             rows = l['b'].split('/')
             used = l.get('u', [])
-            print(len(rows[0]), len(rows), ''.join(rows), l['p'] or '-', l.get('s', 0), len(used), *used, file=f)
+            print(len(rows[0]), len(rows), ''.join(rows), ('>' if l.get('o') else '') + (l['p'] or '-'), l.get('s', 0), len(used), *used, file=f)
     exe = build('try-levels')
     # Look at the board (1) or not (0), how much the player guesses, solves wanted, most tries.
     solvers = [(1, 2, 20, 4000), (0, 2, 20, 60000), (1, 7, 20, 6000), (1, 1, 20, 3000)]

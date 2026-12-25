@@ -63,6 +63,7 @@ export const TrayPiece = memo(function TrayPiece({
   rect,
   layout,
   fits,
+  waits,
   picked,
   motion,
   onGrab,
@@ -77,6 +78,8 @@ export const TrayPiece = memo(function TrayPiece({
   rect: Rect;
   layout: GameLayout;
   fits: boolean;
+  /** Another piece has to go first. It can be turned but not taken. */
+  waits: boolean;
   picked: boolean;
   motion: Motion;
   onGrab: (slot: number) => void;
@@ -143,6 +146,7 @@ export const TrayPiece = memo(function TrayPiece({
 
   const lift = liftOf(ph);
   const pan = usePanGesture({
+    enabled: !waits,
     minDistance: 5,
     maxPointers: 1,
     onBegin: (e) => {

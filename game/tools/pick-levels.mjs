@@ -1,4 +1,5 @@
 // Picks the levels for the app from generator output. Usage: node tools/pick-levels.mjs /tmp/gen/*.jsonl
+// ONLY=10,11 prints the levels of those chapters and leaves the file alone.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const PER = 15;
@@ -43,8 +44,12 @@ const RULES = {
   6: { ugly: (l) => l.blobs },
   7: { ugly: (l) => l.blobs },
   8: { keep: (l) => l.blobs <= 6 && l.pairs >= 3, hard: (l) => l.p.length * 0.5 + l.pairs * 4 + paper(l) * 0.35, ugly: (l) => l.blobs + (new Set(l.p).size < 3 ? 3 : 0) },
+  // Every level has a board of its own.
+  10: { keep: (l) => l.d > 2.3 && l.sol <= 60, hard: (l) => l.d + l.p.length * 0.3 + l.pairs * 0.4, ugly: (l) => l.blobs * 0.7 + (l.pairs < 2 ? 1 : 0) },
+  11: { keep: (l) => l.pairs >= 2 && l.p.length >= 4 && l.sol <= 400, hard: (l) => l.d + l.p.length * 0.4 + l.pairs * 0.5, ugly: (l) => l.blobs + (new Set(l.p).size < 3 ? 1 : 0) },
 };
 
+const outlineOf = (l) => l.b.replaceAll('o', '.');
 const pool = process.argv.slice(2).flatMap((f) => readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 const doubles = pool.filter((l) => l.c === 9 && l.sol <= (l.pairs === 3 ? 40 : 8)).sort((a, b) => a.d - b.d);
 for (const [n, pairs] of Object.entries(DOUBLES)) {
@@ -52,9 +57,11 @@ for (const [n, pairs] of Object.entries(DOUBLES)) {
   const list = doubles.filter((l) => l.pairs === pairs && l.blobs <= (pairs === 3 ? 4 : 3));
   HAND[n] = pairs === 3 ? list[0] : list[Math.floor(list.length * { 7: 0.02, 9: 0.2, 13: 0.55 }[n])];
 }
+const only = process.env.ONLY?.split(',').map(Number);
 const out = [];
 // The numbers are the generator's; the order is the one in the game.
-for (const [at, c] of [1, 2, 3, 5, 4, 6, 7, 8].entries()) {
+for (const [at, c] of [1, 2, 3, 5, 4, 6, 7, 10, 11, 8].entries()) {
+  if (only && !only.includes(c)) continue;
   const { keep = () => true, ugly = () => 0, hard = (l) => l.d + 0.35 * Math.max(0, 1.6 - Math.log10(l.sol + 1)) + 0.15 * l.p.length } = RULES[c];
   const seen = new Set();
   const list = pool
@@ -69,6 +76,7 @@ for (const [at, c] of [1, 2, 3, 5, 4, 6, 7, 8].entries()) {
   const per = open.length / parts.length;
   let before = '';
   let board = '';
+  const outlines = new Set();
   const chosen = open.map((n, i) => {
     const part = parts[Math.floor(i / per)];
     const k = i % per;
@@ -77,17 +85,20 @@ for (const [at, c] of [1, 2, 3, 5, 4, 6, 7, 8].entries()) {
     // Few solutions make a level about one idea instead of luck.
     // Every other level should have two pairs to win.
     const cost = (l) => ugly(l) + Math.log10(l.sol + 1) + ([2, 5, 6, 7].includes(c) && n % 2 && l.pairs < 2 ? 4 : 0);
-    const slice = part.slice(from, to).sort((a, b) => cost(a) - cost(b)).slice(0, Math.max(4, Math.ceil((to - from) / 8)));
-    const l = slice.find((q) => q.p !== before && (c !== 4 || q.b !== board)) ?? slice[0];
+    const slice = part.slice(from, to).sort((a, b) => cost(a) - cost(b)).slice(0, c === 10 ? undefined : Math.max(4, Math.ceil((to - from) / 8)));
+    const l = slice.find((q) => q.p !== before && (c !== 4 || q.b !== board) && (c !== 10 || !outlines.has(outlineOf(q)))) ?? slice[0];
+    outlines.add(outlineOf(l));
     before = l.p;
     board = l.b;
     return [n, l];
   });
   const byNumber = Object.fromEntries(chosen);
   for (let n = first; n < first + PER; n++) {
-    const { b, p, s, u, a } = HAND[n] ?? byNumber[n];
-    out.push({ b, p, ...(s ? { s } : {}), ...(u?.length ? { u } : {}), a });
+    const { b, p, o, s, u, a } = HAND[n] ?? byNumber[n];
+    out.push({ b, p, ...(o ? { o } : {}), ...(s ? { s } : {}), ...(u?.length ? { u } : {}), a });
   }
-  console.log(c, list.length, chosen.map(([, l]) => `${l.d}/${l.sol}/${l.pairs}`).join(' '));
+  console.error(c, list.length, chosen.map(([, l]) => `${l.d}/${l.sol}/${l.pairs}`).join(' '));
 }
-writeFileSync(new URL('../src/data/levels.json', import.meta.url), `[\n${out.map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
+const text = `[\n${out.map((l) => JSON.stringify(l)).join(',\n')}\n]\n`;
+if (only) process.stdout.write(text);
+else writeFileSync(new URL('../src/data/levels.json', import.meta.url), text);

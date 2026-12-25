@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
-import { STONE, type Game } from '../engine/game';
+import { EMPTY, type Game } from '../engine/game';
 import { twins } from '../engine/shape';
 import { Blob, bounds, PAD } from './Blob';
 import { useCalm } from './motion';
@@ -80,7 +80,7 @@ export function Finish({ g, u, shapes, from, delay }: { g: Game; u: number; shap
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {!still &&
-        g.cells.map((c, i) => c !== STONE && <Drop key={i} v={v} g={g} u={u} cell={i} far={Math.hypot((i % g.w) - fx, Math.floor(i / g.w) - fy)} color={wave} />)}
+        g.cells.map((c, i) => c === EMPTY && <Drop key={i} v={v} g={g} u={u} cell={i} far={Math.hypot((i % g.w) - fx, Math.floor(i / g.w) - fy)} color={wave} />)}
       {shapes.map((k, i) => {
         const r = Math.floor(i / cols);
         const inRow = Math.min(cols, shapes.length - r * cols);

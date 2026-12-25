@@ -151,6 +151,11 @@ struct R {
 };
 static unordered_map<string, R> memo;
 static long nodes, NLIM;
+// Set when the pieces have to go down in this order.
+static VI SEQ;
+static inline bool turnOf(int t, int left) { return SEQ.empty() || SEQ[SEQ.size() - left] == t; }
+// Squares that a board with a shape of its own does not have. The solver sees them as stones.
+static u64 HOLES = 0;
 static int left(const St& s) { return s.p[0] + s.p[1] + s.p[2] + s.p[3]; }
 static R solve(const St& s) {
   int L = left(s);
@@ -173,7 +178,7 @@ static R solve(const St& s) {
     }
   }
   for (int t = 0; t < 4; t++)
-    if (s.p[t])
+    if (s.p[t] && turnOf(t, L))
       for (u64 m : placeOf[t]) {
         if (m & s.b) continue;
         n++;
@@ -220,7 +225,7 @@ static bool findSol(const St& s, vector<Act>& out) {
   R r = solve(s);
   if (r.sol <= 0) return false;
   for (int t = 3; t >= 0; t--)
-    if (s.p[t])
+    if (s.p[t] && turnOf(t, left(s)))
       for (u64 m : placeOf[t]) {
         if (m & s.b) continue;
         St z = s;
@@ -314,13 +319,36 @@ static const Cfg CH[] = {{5, 5, 1, 2, 1, 1, 2, 4, 0, 0, 0, 0.6, 2.6, false, fals
                          {6, 6, 2, 4, 1, 3, 3, 6, 0, 3, 0, 3.0, 6.6, false, false},    // 6 Stones
                          {5, 5, 2, 3, 1, 2, 3, 6, 1, 0, 0, 2.6, 5.6, false, false},    // 7 Scissors
                          {7, 7, 4, 6, 3, 4, 3, 8, 2, 2, 0, 0, 99, false, false},       // 8 Everything, too big to solve fully
-                         {5, 5, 2, 3, 2, 3, 2, 4, 0, 0, 0, 0.6, 4.6, false, false}};   // 9 Two or three small pairs, for the first chapters
+                         {5, 5, 2, 3, 2, 3, 2, 4, 0, 0, 0, 0.6, 4.6, false, false},    // 9 Two or three small pairs, for the first chapters
+                         {0, 0, 2, 4, 1, 3, 3, 7, 0, 0, 0, 2.2, 7.0, false, false},    // 10 Shapes: boards from BOARDS
+                         {5, 5, 3, 5, 1, 3, 2, 6, 0, 0, 0, 2.0, 7.0, false, false}};   // 11 In order
+
+static const vector<vector<string>> BOARDS = {
+    {"_..._", ".....", ".....", ".....", "_..._"},                                // round
+    {".....", ".....", ".._..", ".....", "....."},                                // frame
+    {"__..__", "__..__", "......", "......", "__..__", "__..__"},                 // plus
+    {"___.___", "__...__", "_....._", ".......", "_....._", "__...__", "___.___"},  // diamond
+    {".....", ".....", "_..._", "__.__", "_..._", ".....", "....."},              // hourglass
+    {"..__..", "..__..", "......", "......", "..__..", "..__.."},                 // H
+    {"..____", "....__", "......", "__....", "____.."},                           // stairs
+    {"_.._.._", ".......", ".......", "_....._", "__...__", "___.___"},           // heart
+    {"......", "......", "__..__", "__..__", "__..__"},                           // T
+    {"..._...", ".......", ".......", "..._..."},                                 // two rooms
+    {".....", ".....", "..___", ".....", "....."},                                // C
+    {"_....", "...__", ".....", "__...", "...._"},                                // S
+    {"__.__", "_..._", ".....", ".....", ".._.."},                                // house
+    {"_...._", "......", "..__..", "..__..", "......", "_...._"},                 // ring
+    {"_..._", ".....", ".._..", ".....", ".._.."},                                // A
+    {"....", "....", "..__", "....", "..__", "..__"},                             // F
+    {"...__", "...__", ".....", "__...", "__..."},                                // two squares
+    {".._..", ".....", "_..._", ".....", ".._.."},                                // butterfly
+};
 
 static string rowsOf(u64 b, u64 st) {
   string rows;
   for (int i = 0; i < N; i++) {
     if (i && i % W == 0) rows += '/';
-    rows += st >> i & 1 ? '#' : b >> i & 1 ? 'o' : '.';
+    rows += HOLES >> i & 1 ? '_' : st >> i & 1 ? '#' : b >> i & 1 ? 'o' : '.';
   }
   return rows;
 }
@@ -328,13 +356,14 @@ static void print(int ch, double d, double sols, int pairs, u64 b, u64 st, const
   string ps;
   for (int t = 3; t >= 0; t--)
     for (int i = 0; i < s.p[t]; i++) ps += PN[t];
+  for (size_t i = 0; i < SEQ.size(); i++) ps[i] = PN[SEQ[i]];
   int blobs = 0;
   for (u64 q = b; q;) {
     q &= ~flood(q & -q, q);
     blobs++;
   }
-  printf("{\"c\":%d,\"d\":%.2f,\"sol\":%.0f,\"blobs\":%d,\"pairs\":%d,\"b\":\"%s\",\"p\":\"%s\",\"s\":%d,\"u\":[", ch, d, sols, blobs, pairs,
-         rowsOf(b, st).c_str(), ps.c_str(), s.snip);
+  printf("{\"c\":%d,\"d\":%.2f,\"sol\":%.0f,\"blobs\":%d,\"pairs\":%d,\"b\":\"%s\",\"p\":\"%s\",\"o\":%d,\"s\":%d,\"u\":[", ch, d, sols, blobs, pairs,
+         rowsOf(b, st).c_str(), ps.c_str(), (int)!SEQ.empty(), s.snip);
   for (size_t i = 0; i < s.spent.size(); i++) printf("%s\"%llx\"", i ? "," : "", (unsigned long long)s.spent[i]);
   printf("],\"a\":[");
   for (size_t i = 0; i < sol.size(); i++) {
@@ -425,15 +454,25 @@ int main(int c, char** v) {
     scratch(secs);
     return 0;
   }
-  const bool big = ch == 7;
+  const bool big = ch == 7, shapes = ch == 9, order = ch == 10;
   auto t0 = chrono::steady_clock::now();
-  setup(g.w, g.h);
+  if (!shapes) setup(g.w, g.h);
   set<string> seen;
   long tries = 0;
   while (chrono::duration<double>(chrono::steady_clock::now() - t0).count() < secs) {
     tries++;
     if (cm.size() > 2000000) cm.clear();
     u64 st = 0;
+    SEQ.clear();
+    if (shapes) {
+      auto& rows = BOARDS[ri(BOARDS.size())];
+      if (W != (int)rows[0].size() || H != (int)rows.size()) cm.clear();
+      setup(rows[0].size(), rows.size());
+      HOLES = 0;
+      for (int i = 0; i < N; i++)
+        if (rows[i / W][i % W] == '_') HOLES |= 1ull << i;
+      st = HOLES;
+    }
     int how = ri(3);
     for (int i = 0; i < g.stones; i++) {
       u64 m = 1ull << ri(N);
@@ -460,7 +499,7 @@ int main(int c, char** v) {
     bool ok = true;
     mkPlace(st);
     bool wantMirror = g.mirror, gotBridge = false, gotMirror = false;
-    vector<u64> shapes;
+    vector<u64> made;
     int steps = np + snips;
     for (int i = 0; i < steps && ok; i++) {
       int rem = steps - i;
@@ -475,7 +514,7 @@ int main(int c, char** v) {
           break;
         }
         u64 k = canon(A);
-        if (isSpent(used, k) || isSpent(shapes, k)) {
+        if (isSpent(used, k) || isSpent(made, k)) {
           ok = false;
           break;
         }
@@ -491,7 +530,7 @@ int main(int c, char** v) {
         for (int k2 = 0; k2 < 4; k2++)
           if (norm8(tr(pa, k2)) == nb) rot = true;
         if (!rot) gotMirror = true;
-        shapes.push_back(k);
+        made.push_back(k);
         b |= A | B;
         did++;
       }
@@ -537,8 +576,12 @@ int main(int c, char** v) {
     if (g.bridge && !gotBridge) continue;
     if (wantMirror && !gotMirror) continue;
     int fill = __builtin_popcountll(b);
-    if (fill < 2 || fill > N * 0.62) continue;
+    if (fill < 2 || fill > (N - __builtin_popcountll(HOLES)) * 0.62) continue;
     if (!atRest(b, used)) continue;
+    if (order) {
+      for (auto a = back.rbegin(); a != back.rend(); ++a) SEQ.push_back(a->t);
+      if (set<int>(SEQ.begin(), SEQ.end()).size() < 2) continue;  // equal pieces have no order
+    }
     // no stone may be useless clutter in the far corner only: fine
     St s;
     s.b = b;

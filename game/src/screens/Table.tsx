@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { fitsAnywhere, type Game } from '../engine/game';
+import { fitsAnywhere, isNext, type Game } from '../engine/game';
 import type { Step } from '../engine/hint';
 import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
@@ -55,7 +55,7 @@ export function Table({ c, layout, hint, demo, finished }: { c: Controller; layo
             to={{ x: Math.min(...demo.cells.map((q) => q % g.w)), y: Math.min(...demo.cells.map((q) => Math.floor(q / g.w))) }}
           />
         )}
-        {g.tray.map((p, i) => p && <PieceFace key={p.id} piece={p} rect={slots[i]!} u={u} fits={fitsAnywhere(g, p)} ring={i === kinds || i === c.picked} motion={next.get(p.id)!} />)}
+        {g.tray.map((p, i) => p && <PieceFace key={p.id} piece={p} rect={slots[i]!} u={u} fits={isNext(g, i) && fitsAnywhere(g, p)} ring={i === kinds || i === c.picked} motion={next.get(p.id)!} />)}
       </View>
       {g.tray.map(
         (p, i) =>
@@ -66,7 +66,8 @@ export function Table({ c, layout, hint, demo, finished }: { c: Controller; layo
               slot={i}
               rect={slots[i]!}
               layout={layout}
-              fits={fitsAnywhere(g, p)}
+              fits={isNext(g, i) && fitsAnywhere(g, p)}
+              waits={!isNext(g, i)}
               motion={next.get(p.id)!}
               onGrab={c.onGrab}
               onHover={c.onHover}

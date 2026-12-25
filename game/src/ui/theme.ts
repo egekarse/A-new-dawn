@@ -72,7 +72,7 @@ export const THEMES: Record<ThemeName, Theme> = {
 export const offColor = (t: Theme) => mix(t.well, t.ink, 0.13);
 
 /** Which paper colour each chapter has. */
-export const CHAPTER_PAPER = [3, 1, 5, 4, 2, 6, 0, 3] as const;
+export const CHAPTER_PAPER = [3, 1, 5, 4, 7, 2, 6, 0, 5, 3] as const;
 
 export const paperFor = (t: Theme, size: number) => t.paper[Math.min(size, t.paper.length) - 1]!;
 

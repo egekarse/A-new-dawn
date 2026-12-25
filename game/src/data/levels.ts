@@ -1,7 +1,7 @@
 import type { LevelData } from '../engine/game';
 import raw from './levels.json';
 
-/** Eight chapters of fifteen. All but the first four come from tools/levelgen.cpp. */
+/** Ten chapters of fifteen. All but the first four come from tools/levelgen.cpp. */
 export const LEVELS = raw as LevelData[];
 export const PER_CHAPTER = 15;
 export const CHAPTERS = Math.ceil(LEVELS.length / PER_CHAPTER);

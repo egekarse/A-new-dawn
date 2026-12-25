@@ -8,7 +8,7 @@ static double DEALW[4]={2,2,1,1.5};
 static int SNIPSIZE=4,MAXSN=5,STARTSN=2; 
 struct Rnd{int s;double next(){int S=(int)((unsigned)s+0x6d2b79f5u);unsigned u=(unsigned)S;unsigned t=(u^(u>>15))*(1u|u);t=(t+((t^(t>>7))*(61u|t)))^t;s=S;return (t^(t>>14))/4294967296.0;}};
 static int famTot[7]={0,1,1,2,5,12,35};
-static int EVERY=0;static double W_ST=6;struct G{u64 b=0;u64 st=0;array<int,10>t;int sn;int score=0,placed=0;array<int,7>fam{};vector<u64>used;vector<int>log;};
+static int EVERY=0;static double W_ST=6;struct G{u64 b=0;u64 st=0;array<int,10>t;int sn;bool inOrder=false;int score=0,placed=0;array<int,7>fam{};vector<u64>used;vector<int>log;};
 static bool isU(const G&g,u64 c){return binary_search(g.used.begin(),g.used.end(),c);}
 // pair up blob at seed
 static int pairG(G&g,u64 seed){u64 me=flood(seed,g.b);u64 c=canon(me);if(isU(g,c))return 0;int n=__builtin_popcountll(me);u64 rest=g.b&~me;while(rest){u64 f=flood(rest&-rest,g.b);rest&=~f;if(__builtin_popcountll(f)==n&&canon(f)==c){g.b&=~(me|f);if(EVERY&&(g.log.size()+1)%EVERY==0){int bn=9;u64 bc=0;for(u64 q=f;q;q&=q-1){u64 c1=q&-q;int k=__builtin_popcountll(grow(c1)&~c1&~g.st);if(k<bn)bn=k,bc=c1;}g.st|=bc;}g.used.insert(lower_bound(g.used.begin(),g.used.end(),c),c);g.log.push_back(n);g.score+=n*n;if(n<=6&&++g.fam[n]==famTot[n])g.score+=n*n*famTot[n];if(n>=SNIPSIZE&&g.sn<MAXSN)g.sn++;return n;}}return 0;}
@@ -16,7 +16,7 @@ static int doPlace(G&g,int slot,u64 m){g.b|=m;g.t[slot]=-1;g.placed++;return pai
 static int doSnip(G&g,int cell){g.sn--;u64 c=1ull<<cell;g.b&=~c;u64 nb=grow(c)&g.b&~c;int tot=0;while(nb){u64 s=nb&-nb;u64 f=flood(s,g.b);nb&=~f;if(g.b&s)tot+=pairG(g,s);nb&=g.b;}return tot;}
 static mt19937_64 br;
 struct Mv{int slot;u64 m;}; // slot -1 = snip
-static void acts(const G&g,vector<Mv>&o){o.clear();for(int s=0;s<10;s++){if(g.t[s]<0)continue;bool dup=false;for(int q=0;q<s;q++)dup|=g.t[q]==g.t[s];if(dup)continue;for(u64 m:placeOf[g.t[s]])if(!(m&(g.b|g.st)))o.push_back({s,m});}}
+static void acts(const G&g,vector<Mv>&o){o.clear();for(int s=0,first=1;s<10;s++){if(g.t[s]<0)continue;if(g.inOrder&&!first)break;first=0;bool dup=false;for(int q=0;q<s;q++)dup|=g.t[q]==g.t[s];if(dup)continue;for(u64 m:placeOf[g.t[s]])if(!(m&(g.b|g.st)))o.push_back({s,m});}}
 static vector<u64> blobs(u64 b){vector<u64>r;while(b){u64 f=flood(b&-b,b);b&=~f;r.push_back(f);}return r;}
 struct Bot{int kind;double wScore;int beam;double eager;};
 // how well blobs can become twins with one more piece
@@ -69,6 +69,6 @@ static bool tryLevel(G g){
     if(v>bv){bv=v;bg=h;}}
   g=bg;}
  return false;}
-int main(int argc,char**argv){string mode=argv[1];LOOK=atoi(argv[2]);NOISE=atof(argv[3]);int runs=atoi(argv[4]);long cap=atol(argv[5]);int part=atoi(argv[6]);W_SN=0;ifstream f(argv[7]);string line;int no=0;while(getline(f,line)){no++;if(no%4!=part)continue;stringstream ss(line);int w,h,s,k;string b,p;ss>>w>>h>>b>>p>>s>>k;setup(w,h);cm.clear();G g;g.t.fill(-1);g.sn=s;for(int i=0;i<w*h;i++){if(b[i]=='o')g.b|=1ull<<i;if(b[i]=='#')g.st|=1ull<<i;}if(p!="-")for(size_t i=0;i<p.size();i++)g.t[i]=string(PN).find(p[i]);while(k--){string x;ss>>x;g.used.push_back(stoull(x,0,16));}sort(g.used.begin(),g.used.end());g.fam.fill(-999);MAXSN=0;mkPlace(0);
+int main(int argc,char**argv){string mode=argv[1];LOOK=atoi(argv[2]);NOISE=atof(argv[3]);int runs=atoi(argv[4]);long cap=atol(argv[5]);int part=atoi(argv[6]);W_SN=0;ifstream f(argv[7]);string line;int no=0;while(getline(f,line)){no++;if(no%4!=part)continue;stringstream ss(line);int w,h,s,k;string b,p;ss>>w>>h>>b>>p>>s>>k;setup(w,h);cm.clear();G g;g.t.fill(-1);g.sn=s;for(int i=0;i<w*h;i++){if(b[i]=='o')g.b|=1ull<<i;if(b[i]=='#'||b[i]=='_')g.st|=1ull<<i;}if(p[0]=='>')g.inOrder=true,p=p.substr(1);if(p!="-")for(size_t i=0;i<p.size();i++)g.t[i]=string(PN).find(p[i]);while(k--){string x;ss>>x;g.used.push_back(stoull(x,0,16));}sort(g.used.begin(),g.used.end());g.fam.fill(-999);MAXSN=0;mkPlace(0);
   br.seed(no);long tries=0,ok=0;for(;ok<runs&&tries<cap;){tries++;ok+=tryLevel(g);if(cm.size()>2000000)cm.clear();}
   printf("%d %ld %ld\n",no,tries,ok);fflush(stdout);}}

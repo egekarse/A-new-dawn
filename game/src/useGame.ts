@@ -1,6 +1,6 @@
 /** Runs one game on screen: rules, undo, effects, sounds and saving. The rules themselves live in engine/. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { blobsOf, fit, pieceCells, place, preview, snip, status, type Game, type Outcome, type Preview } from './engine/game';
+import { blobsOf, fit, isNext, pieceCells, place, preview, snip, status, type Game, type Outcome, type Preview } from './engine/game';
 import { feel } from './feel';
 import { play } from './sound';
 import { pairSound } from './soundFiles';
@@ -233,7 +233,7 @@ export function useGame({
     (slot: number) => {
       aim.current = null;
       setHover(null);
-      if (picked === slot) return onTurn(slot);
+      if (picked === slot || !isNext(live.current, slot)) return onTurn(slot);
       play('lift');
       feel.tick();
       setCutting(false);
