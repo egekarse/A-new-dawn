@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIGITS, KNOT, MOTIFS, MOTIF_IDS, N, OPEN, bitmap, difference, fill } from '../src/core/motifs';
-import { turnThread, PLAIN, Tightness, dailyRun, dayNumber, makeCount, makeMatch, makeRace, makeRun, makeThread, neighbours, route } from '../src/core/levels';
+import { turnThread, PLAIN, Tightness, dailyRun, dayNumber, makeMatch, makeRace, makeRun, makeThread, neighbours, routes, makeTrail } from '../src/core/levels';
 import { makeRng } from '../src/core/rng';
 import { gridFor, layoutSide, overlap, sideRects } from '../src/core/weave';
 
@@ -38,37 +38,44 @@ describe('match', () => {
   });
 });
 
-describe('count', () => {
-  it('shows each number once and to one side only', () => {
-    for (const t of T) for (const n of [4, 6, 8, 9, 12]) for (let s = 0; s < 100; s++) {
-      const c = makeCount(makeRng(s), n, t);
-      expect(c.order.length).toBe(Math.min(9, n));
-      let last = 0;
-      c.order.forEach((tile, i) => {
-        const x = c.tiles[tile];
-        const shown = [x.red, x.blue].filter((v) => /^d\d+$/.test(v));
-        expect(shown.length).toBe(1);
-        const value = Number(shown[0].slice(1));
-        if (t === 0) expect(value).toBe(i + 1);
-        expect(value).toBeGreaterThan(last);
-        last = value;
-      });
-      expect(c.tiles.flatMap((x) => [x.red, x.blue]).filter((v) => /^d\d+$/.test(v)).length).toBe(c.order.length);
+describe('trail', () => {
+  it('has one right tile at every step, and never the same place for both', () => {
+    for (const t of T) for (const n of [4, 6, 8, 9, 12]) for (let i = 0; i < 100; i++) {
+      const teller = i % 2 ? 'red' : 'blue';
+      const finder = i % 2 ? 'blue' : 'red';
+      const c = makeTrail(makeRng(i), n, t, teller);
+      expect(c.order.length).toBe(n > 4 ? n - 2 : 3);
+      expect(new Set(c.order).size).toBe(c.order.length);
+      expect(new Set(c.tiles.map((x) => x[finder])).size).toBe(n);
+      expect(new Set(c.tiles.map((x) => x[teller])).size).toBe(n);
+      for (const x of c.tiles) expect(x.red).not.toBe(x.blue);
+      c.order.slice(1).forEach((tile, k) => expect(c.tiles[tile][finder]).toBe(c.tiles[c.order[k]][teller]));
     }
   });
 });
 
 describe('thread', () => {
+  it('does not repeat itself', () => {
+    for (const [c, y, most] of [[3, 3, 0.3], [3, 4, 0.2], [3, 5, 0.12], [4, 5, 0.06]] as const) {
+      const seen: Record<string, number> = {};
+      for (let i = 0; i < 400; i++) { const k = makeThread(makeRng(i), c, y).path.join(); seen[k] = (seen[k] ?? 0) + 1; }
+      expect(Math.max(...Object.values(seen)) / 400, `${c}x${y}`).toBeLessThan(most);
+    }
+  });
   it('can always be solved together, and not by one side alone', () => {
-    for (const [c, y] of [[2, 3], [3, 3], [3, 4], [3, 5], [4, 5], [4, 6]] as const) for (let s = 0; s < 80; s++) {
+    for (const [c, y] of [[3, 3], [3, 4], [3, 5], [4, 5], [4, 6]] as const) for (let s = 0; s < 80; s++) {
       const r = makeThread(makeRng(s), c, y);
       expect(r.path[0]).toBe((y - 1) * c);
       expect(r.path.at(-1)).toBe(c - 1);
       r.path.forEach((p, i) => { if (i) expect(neighbours(r.path[i - 1], c, y)).toContain(p); });
       for (const p of r.path) expect([r.tiles[p].red, r.tiles[p].blue]).not.toContain('knot');
-      if (c * y > 6) for (const side of ['red', 'blue'] as const) {
-        const alone = route(r.tiles, c, y, r.path[0], c - 1, (t) => t[side] !== 'knot')!;
-        expect(alone.some((i) => r.tiles[i].red === 'knot' || r.tiles[i].blue === 'knot')).toBe(true);
+      const all = routes(c, y);
+      const open = (side: 'red' | 'blue') => all.filter((w) => w.every((i) => r.tiles[i][side] !== 'knot'));
+      for (const side of ['red', 'blue'] as const) {
+        const alone = open(side);
+        const safe = alone.filter((w) => w.every((i) => r.tiles[i].red !== 'knot' && r.tiles[i].blue !== 'knot')).length;
+        expect(alone.length).toBeGreaterThan(safe);
+        if (c * y >= 12) expect(alone.length / safe).toBeGreaterThan(2.9);
       }
     }
   });
@@ -97,14 +104,9 @@ describe('race', () => {
 
 describe('runs', () => {
   it('are the same for the same seed', () => {
-    for (const m of ['match', 'count', 'thread', 'race'] as const) expect(makeRun(m, 2, 42)).toEqual(makeRun(m, 2, 42));
+    for (const m of ['match', 'trail', 'thread', 'race'] as const) expect(makeRun(m, 2, 42)).toEqual(makeRun(m, 2, 42));
     expect(dailyRun('2027-01-01')).toEqual(dailyRun('2027-01-01'));
     expect(dailyRun('2027-01-01')).not.toEqual(dailyRun('2027-01-02'));
-  });
-  it('draws every number from 10 to 99 differently', () => {
-    const all = Array.from({ length: 90 }, (_, i) => bitmap(`d${i + 10}`));
-    for (const b of all) { expect(b.length).toBe(N); for (const row of b) expect(row).toMatch(/^[#.]{9}$/); }
-    for (let i = 0; i < 90; i++) for (let j = 0; j < i; j++) expect(difference(all[i], all[j]), `${i + 10} ${j + 10}`).toBeGreaterThanOrEqual(2);
   });
   it('gives the daily weave a different shape each weekday, and no answer twice in a day', () => {
     const shape = (k: string) => JSON.stringify(dailyRun(k).rounds.map((r) => [r.kind, r.tiles.length]));

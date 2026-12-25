@@ -37,7 +37,7 @@ export const EMPTY: SaveData = {
 };
 
 const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
-const MODES: RunMode[] = ['match', 'count', 'thread', 'race', 'daily'];
+const MODES: RunMode[] = ['match', 'trail', 'thread', 'race', 'daily'];
 const goodBand = (b: unknown): b is Band =>
   obj(b) && typeof b.id === 'string' && MODES.includes(b.mode as RunMode) && typeof b.seed === 'number' &&
   typeof b.ms === 'number' && typeof b.snags === 'number' && typeof b.day === 'string' && Array.isArray(b.motifs);

@@ -117,6 +117,9 @@ def sit(hand, thumb=None):
     time.sleep(0.1)
     hand.lift(0, 1)
     time.sleep(2.9)
+    # While a game runs its clock never stands still, and the screen reader only works on a still screen.
+    # So the board's place comes from the two edges beside it.
+    return red[0], blue[1], red[2], blue[3]
 
 
 def grid(n, w, h):
@@ -124,23 +127,24 @@ def grid(n, w, h):
     return min((c for c in range(1, n + 1) if n % c == 0), key=lambda c: abs(math.log((w / c) / (h / (n / c)) / 0.8)))
 
 
-def tile_places(r, den):
-    b = find('board', by=1)
+def tile_places(r, den, b):
+    if r['kind'] == 'thread':
+        b = (b[0], b[1] + 26 * den, b[2], b[3] - 26 * den)
     n = len(r['tiles'])
     cols = r.get('cols') or grid(n, b[2] - b[0], b[3] - b[1])
     rows = n // cols
     return [(b[0] + (b[2] - b[0]) * (i % cols + 0.5) / cols, b[1] + (b[3] - b[1]) * (i // cols + 0.5) / rows) for i in range(n)]
 
 
-def play_round(hand, r, name, den, rest):
-    at = tile_places(r, den)
+def play_round(hand, r, name, den, rest, area):
+    at = tile_places(r, den, area)
     shot(name)
     if rest:
         # A thumb resting on the red edge must not get in the way of anything.
         hand.press((5, hand.w * 0.2, hand.h * 0.97))
     if r['kind'] == 'match':
-        # The board closes after a while. Any touch opens it.
-        find('^Tap to look again$', wait=14); shot(name + '-closed')
+        # The board closes after ten seconds. Any touch opens it.
+        time.sleep(10); shot(name + '-closed')
         hand.press((0, hand.w * 0.4, hand.h * 0.5)); hand.lift(0); time.sleep(0.5)
         x, y = at[r['answer']]
         hand.press((0, x - 30 * den / 2.6, y))
@@ -151,8 +155,8 @@ def play_round(hand, r, name, den, rest):
         # Fingers that stay down must not answer the next round.
         time.sleep(1.4)
         hand.lift(0, 1)
-    elif r['kind'] == 'count':
-        for i in r['order']:
+    elif r['kind'] == 'trail':
+        for i in r['order'][1:]:
             hand.press((0, *at[i]))
             hand.lift(0)
             time.sleep(0.1)
@@ -223,8 +227,8 @@ def daily():
     sh(f'dumpsys gfxinfo {PKG} reset')
     tap_text('^Today|Today’s weave')
     for i, r in enumerate(rounds):
-        sit(hand)
-        play_round(hand, r, f'daily-{i + 1}-{r["kind"]}', den, rest=i > 0)
+        area = sit(hand)
+        play_round(hand, r, f'daily-{i + 1}-{r["kind"]}', den, i > 0, area)
         print('    round', i + 1, r['kind'], flush=True)
         if i == 1:
             print('    brightness:', re.findall(r'(?:mScreenBrightnessOverride\w*|screenBrightness)\s*=\s*[\w.\-]+', sh('dumpsys display') + sh('dumpsys window'))[:4])
@@ -252,11 +256,10 @@ check('naming a motif', naming)
 def pausing():
     tap_text('^Match\\.')
     sit(hand)
-    find('board', by=1)
+    shot('match')
     sh('input keyevent BACK'); time.sleep(0.6); shot('paused')
     find('^Paused$')
     tap_text('^Carry on$')
-    find('board', by=1)
     sh('input keyevent BACK'); time.sleep(0.5)
     sh('input keyevent BACK'); time.sleep(0.9)
     find('^Our words$')
@@ -317,8 +320,9 @@ def fold():
     tap_text('^Thread\\.'); sit(hand)
     for name, size, density in [('fold-open', '1840x2208', 374), ('fold-cover', '968x2376', 420), ('small', '720x1280', 320)]:
         sh(f'wm size {size}'); sh(f'wm density {density}'); time.sleep(3)
-        find('board|seat-red|.', by=1)
         shot(name)
+        # Still the same game if Back pauses it. A restarted app would be at home.
+        sh('input keyevent BACK'); time.sleep(0.8); find('^Paused$'); tap_text('^Carry on$')
     sh('wm size reset'); sh('wm density reset'); time.sleep(3)
 
 

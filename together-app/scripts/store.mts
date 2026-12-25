@@ -21,7 +21,7 @@ const FACE = `@font-face{font-family:G;src:url(${font('gabarito/800ExtraBold/Gab
 const browser = await chromium.launch();
 
 const pick = (i: number) => [0, 7, 19, 27].map((k) => MOTIF_IDS[(i * 5 + k) % MOTIF_IDS.length]);
-const bands: Band[] = Array.from({ length: 14 }, (_, i) => ({ id: `b${i}`, mode: (['match', 'race', 'thread', 'daily', 'count'] as const)[i % 5], tight: (i % 3) as 0 | 1 | 2, day: '2026-12-24', ms: 60000, snags: i % 3, seed: 900 + i * 31, motifs: pick(i), ...(i % 5 === 1 ? { score: [5, 3] as [number, number] } : {}) }));
+const bands: Band[] = Array.from({ length: 14 }, (_, i) => ({ id: `b${i}`, mode: (['match', 'race', 'thread', 'daily', 'trail'] as const)[i % 5], tight: (i % 3) as 0 | 1 | 2, day: '2026-12-24', ms: 60000, snags: i % 3, seed: 900 + i * 31, motifs: pick(i), ...(i % 5 === 1 ? { score: [5, 3] as [number, number] } : {}) }));
 const WORDS = {
   en: { n13: 'grumpy cat', goz: 'baklava', kocboynuzu: 'angry ant', n8: 'grandma’s house', pitrak: 'dizzy sun', kus: 'chicken', n16: 'four doughnuts' },
   tr: { n13: 'küskün kedi', goz: 'baklava', kocboynuzu: 'kızgın karınca', n8: 'babaannemin evi', pitrak: 'şaşkın güneş', kus: 'tavuk', n16: 'dört simit' },
@@ -43,7 +43,7 @@ async function shots(lang: 'en' | 'tr') {
   const p = await c.newPage();
   await p.addInitScript(([l, b, w]: [string, Band[], Record<string, string>]) => {
     Math.random = () => 0.127685;
-    localStorage['ikilim.save'] = JSON.stringify({ v: 1, learned: true, settings: { lang: l, theme: 'light', tight: 0 }, bands: b, met: Object.keys(w), words: w, best: { 'match-0': 58000, 'count-0': 31000, 'thread-0': 44000 }, daily: {} });
+    localStorage['ikilim.save'] = JSON.stringify({ v: 1, learned: true, settings: { lang: l, theme: 'light', tight: 0 }, bands: b, met: Object.keys(w), words: w, best: { 'match-0': 58000, 'trail-0': 31000, 'thread-0': 44000 }, daily: {} });
   }, [lang, bands, WORDS[lang]]);
   await p.goto(url);
   await p.waitForSelector('[data-testid=daily]');

@@ -11,7 +11,7 @@ import { useStore } from '../ui/store';
 import { BOARD, useTheme } from '../ui/theme';
 
 export type Place = 'kilim' | 'words' | 'settings' | 'note';
-const MODE_MOTIF: Record<Mode, string> = { match: 'goz', count: 'd3', thread: 'suyolu', race: 'yildiz' };
+const MODE_MOTIF: Record<Mode, string> = { match: 'goz', trail: 'kus', thread: 'suyolu', race: 'yildiz' };
 
 /** Three tiles that change every day, drawn by the same code as the game. */
 const HERO = [['yildiz', 'pitrak'], ['kocboynuzu', 'goz'], ['n12', 'tarak'], ['goz', 'sandikli'], ['akrep', 'yildiz'], ['bereket', 'kurtizi'], ['bukagi', 'n16']];
@@ -73,14 +73,14 @@ export function Home({ onPlay, onOpen }: { onPlay: (m: RunMode) => void; onOpen:
         <Txt kind="label" style={{ marginTop: 4, marginBottom: -4 }}>{s.weave}</Txt>
         <Segments label={s.weave} value={save.settings.tight} onChange={(v) => set({ tight: v as Tightness })} options={s.tight.map((label, i) => ({ value: i, label }))} />
         <View style={st.modes}>
-          {(['match', 'count', 'thread', 'race'] as Mode[]).map((m) => {
+          {(['match', 'trail', 'thread', 'race'] as Mode[]).map((m) => {
             const best = save.best[bestKey(m, save.settings.tight)];
             return (
               <Pressable key={m} testID={`mode-${m}`} accessibilityRole="button" accessibilityLabel={`${s.modes[m].name}. ${s.modes[m].line}`} onPress={() => { feel('tap'); onPlay(m); }}
                 style={({ pressed }) => [st.mode, { backgroundColor: pressed ? t.press : t.card, borderColor: t.line }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <Motif id={MODE_MOTIF[m]} size={30} color={m === 'count' || m === 'thread' ? t.blue : t.red} />
-                  {best !== undefined && <Txt kind="small" color={t.soft}>{clock(best)}</Txt>}
+                  <Motif id={MODE_MOTIF[m]} size={30} color={m === 'trail' || m === 'thread' ? t.blue : t.red} />
+                  {best !== undefined && <Txt kind="small" color={t.soft}>{s.bestWas(clock(best))}</Txt>}
                 </View>
                 <View>
                   <Txt kind="head">{s.modes[m].name}</Txt>

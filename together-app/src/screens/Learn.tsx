@@ -17,7 +17,7 @@ const upTo = (n: number) => Math.floor(Math.random() * n);
 function makeQuiz(): Quiz {
   const mix = (a: number[]) => { for (let i = a.length - 1; i > 0; i--) { const j = upTo(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const all = mix([2, 3, 4, 5, 6, 7, 8, 9]);
-  return { red: all[0], blue: all[1], redRow: mix([all[0], ...all.slice(2, 5)]), blueRow: mix([all[1], ...all.slice(4, 7)]) };
+  return { red: all[0], blue: all[1], redRow: mix([all[0], ...all.slice(2, 5)]), blueRow: mix([all[1], ...all.slice(5, 8)]) };
 }
 
 /** Shoulders and a head, seen from above, facing up. The middle of the shoulders is at 0,0. */
@@ -124,7 +124,8 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
                 return (
                   <Pressable key={n} testID={`read-${side}-${n}`} disabled={read[side]} accessibilityRole="button" accessibilityLabel={`${s[side]}: ${n}`} accessibilityState={{ selected: on }} onPress={() => answer(side, n)}
                     style={({ pressed }) => ({ flex: 1, minHeight: 46, borderRadius: 4, borderWidth: 2, borderColor: t[side], alignItems: 'center', justifyContent: 'center', opacity: read[side] && !on ? 0.3 : 1, backgroundColor: on ? t[side] : pressed ? t.press : t.card })}>
-                    <Txt kind="head" color={on ? t.bg : t.ink}>{n}</Txt>
+                    {/* Blue reads the phone from the right edge, so its row is turned that way. */}
+                    <Txt kind="head" color={on ? t.bg : t.ink} style={side === 'blue' && { transform: [{ rotate: '-90deg' }] }}>{n}</Txt>
                   </Pressable>
                 );
               })}

@@ -82,8 +82,12 @@ async function play(g: Session, run: Run, name: string, opts: { slip?: boolean; 
       await p.waitForTimeout(350);
       if (opts.shots && i < 2) await shot(`${i}-found`);
       await p.waitForTimeout(1300);
-    } else if (round.kind === 'count') {
-      for (const k of round.order) { await touch('touchStart', [at(k)]); await touch('touchEnd', []); await p.waitForTimeout(40); }
+    } else if (round.kind === 'trail') {
+      if (opts.slip && i === 0) { await touch('touchStart', [at(round.order[2])]); await touch('touchEnd', []); await p.waitForTimeout(100); await shot('astray'); await p.waitForTimeout(500); }
+      for (const [k, tile] of round.order.slice(1).entries()) {
+        await touch('touchStart', [at(tile)]); await touch('touchEnd', []); await p.waitForTimeout(40);
+        if (opts.shots && k === 1) { await p.waitForTimeout(100); await shot(`${i}-trail-on`); }
+      }
       await p.waitForTimeout(800);
     } else if (round.kind === 'thread') {
       if (opts.slip && i === 0) {
@@ -173,7 +177,7 @@ const cases: Record<string, () => Promise<void>> = {
     check(await g.p.isVisible('text=Our kilim'), 'first: opens at home the second time');
     await g.ctx.close();
   },
-  async count() { const g = await open('count', { tight: 1 }); await g.p.click('[data-testid=mode-count]'); await play(g, makeRun('count', 1, SEED), 'count', { shots: true }); await g.ctx.close(); },
+  async trail() { const g = await open('trail', { tight: 1 }); await g.p.click('[data-testid=mode-trail]'); await play(g, makeRun('trail', 1, SEED), 'trail', { shots: true, slip: true }); await g.ctx.close(); },
   async thread() { const g = await open('thread', { tight: 1, lang: 'tr', theme: 'dim' }); await g.shot('home'); await g.p.click('[data-testid=mode-thread]'); await play(g, makeRun('thread', 1, SEED), 'thread', { shots: true, slip: true }); await g.ctx.close(); },
   async race() { const g = await open('race', { tight: 1, theme: 'dark' }); await g.shot('home'); await g.p.click('[data-testid=mode-race]'); await play(g, makeRun('race', 1, SEED), 'race', { shots: true, slip: true }); await g.ctx.close(); },
   async daily() {
@@ -183,14 +187,14 @@ const cases: Record<string, () => Promise<void>> = {
   },
   /** One thumb is already down on the red edge at every tap. */
   async resting() {
-    const g = await open('resting', { tight: 0 }); const run = makeRun('count', 0, SEED); await g.p.click('[data-testid=mode-count]');
+    const g = await open('resting', { tight: 0 }); const run = makeRun('trail', 0, SEED); await g.p.click('[data-testid=mode-trail]');
     for (const side of ['red', 'blue']) await sit(g.p, side);
     await g.p.waitForSelector('[data-testid=board]'); await g.p.waitForTimeout(600);
     const thumb = { x: 60, y: g.p.viewportSize()!.height - 24 };
     for (const round of run.rounds) {
-      if (round.kind !== 'count') continue;
+      if (round.kind !== 'trail') continue;
       const at = await g.p.$$eval('[data-testid=board] > div', (d: HTMLElement[], k: number) => d.slice(0, k).map((x) => { const r = x.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }), round.tiles.length);
-      for (const k of round.order) { await g.touch('touchStart', [thumb]); await g.touch('touchStart', [thumb, at[k]]); await g.touch('touchEnd', []); await g.p.waitForTimeout(40); }
+      for (const k of round.order.slice(1)) { await g.touch('touchStart', [thumb]); await g.touch('touchStart', [thumb, at[k]]); await g.touch('touchEnd', []); await g.p.waitForTimeout(40); }
       await g.p.waitForTimeout(1300);
     }
     check(await g.p.waitForSelector('[data-testid=figure]', { timeout: 3000 }).catch(() => null), 'resting: a thumb on the edge does not block the board'); await g.ctx.close();
@@ -215,7 +219,7 @@ const cases: Record<string, () => Promise<void>> = {
   },
   async tight() { const g = await open('tight', { tight: 2 }); await g.p.click('[data-testid=mode-match]'); await play(g, makeRun('match', 2, SEED), 'tight', { shots: true }); await g.ctx.close(); },
 };
-for (const mode of ['count', 'thread'] as RunMode[]) cases[`${mode}2`] = async () => { const g = await open(`${mode}2`, { tight: 2 }); await g.p.click(`[data-testid=mode-${mode}]`); await play(g, makeRun(mode, 2, SEED), `${mode}2`, { shots: true }); await g.ctx.close(); };
+for (const mode of ['trail', 'thread'] as const) cases[`${mode}2`] = async () => { const g = await open(`${mode}2`, { tight: 2 }); await g.p.click(`[data-testid=mode-${mode}]`); await play(g, makeRun(mode, 2, SEED), `${mode}2`, { shots: true }); await g.ctx.close(); };
 
 await Promise.all(Object.entries(cases).filter(([k]) => !only || only.split(',').includes(k)).map(([k, f]) => f().catch((e) => check(false, `${k}: ${String(e).slice(0, 300)}`))));
 await browser.close();

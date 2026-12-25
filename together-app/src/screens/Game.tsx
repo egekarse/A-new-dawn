@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { clock, nameOf } from '../core/i18n';
 import type { Band } from '../core/kilim';
-import { coverFor, LOOK_FOR, ONE_YARN, CountRound, RACE_TO, RaceRound, Round, Run, ThreadRound, dayKey, motifsIn, neighbours, turnThread } from '../core/levels';
+import { COVER, LOOK_FOR, ONE_YARN, TrailRound, RACE_TO, RaceRound, Round, Run, ThreadRound, dayKey, motifsIn, neighbours, turnThread } from '../core/levels';
 import { STRETCH } from '../core/save';
 import { gridFor } from '../core/weave';
 import { Board, Finger, Grid, Mark, OnFingers, TileArtView, tileAt, tileCentre, useScreenTouches } from '../ui/Board';
@@ -19,6 +19,10 @@ import { BOARD, SPEED, useBoard } from '../ui/theme';
 type Phase = 'ready' | 'beats' | 'play' | 'reveal';
 type Reveal = { kind: 'both'; motif: string } | { kind: 'wrong'; red: string; blue: string } | { kind: 'point'; side: 'red' | 'blue'; motif: string };
 const PENALTY = 5000;
+/** The tile a trail has reached is gold, and the ones before it fade. */
+const trailMarks = (round: TrailRound, steps: number): Record<number, Mark> =>
+  Object.fromEntries(round.order.slice(0, steps + 1).map((tile, k) => [tile, k === steps ? 'good' : 'done']));
+const startMarks = (round: Round) => (round.kind === 'trail' ? trailMarks(round, 0) : {});
 /** Phones read touches from the whole screen, so nothing on it may catch them first. */
 const onlyWeb = Platform.OS === 'web' ? 'auto' : 'none';
 const noTouch = Platform.OS === 'web' && typeof window !== 'undefined' && !window.matchMedia?.('(any-pointer: coarse)').matches;
@@ -56,7 +60,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   const [seats, setSeats] = useState({ red: false, blue: false });
   const [beat, setBeat] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [marks, setMarks] = useState<Record<number, Mark>>({});
+  const [marks, setMarks] = useState<Record<number, Mark>>(() => startMarks(run.rounds[0]));
   const [trail, setTrail] = useState<number[]>([]);
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [note, setNote] = useState('');
@@ -86,7 +90,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     Animated.timing(lean, { toValue: side ? 1 : 0, duration: reduced ? 0 : SPEED, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(({ finished }) => { if (finished && !side) setLooking(null); });
   };
 
-  const game = useRef({ spent: 0, since: 0, count: 0, locked: false, trail: [] as number[], drawer: null as Finger['id'] | null, holder: null as Finger['id'] | null, seats: { red: false, blue: false }, lift: false, snags: 0, score: [0, 0] as [number, number] }).current;
+  const game = useRef({ spent: 0, since: 0, steps: 0, locked: false, trail: [] as number[], drawer: null as Finger['id'] | null, holder: null as Finger['id'] | null, seats: { red: false, blue: false }, lift: false, snags: 0, score: [0, 0] as [number, number] }).current;
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>()).current;
   const later = useCallback((ms: number, fn: () => void) => {
     const id = setTimeout(() => { timers.delete(id); fn(); }, ms);
@@ -153,17 +157,17 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   };
 
   const open = useCallback((i: number) => {
-    game.count = 0;
+    game.steps = 0;
     game.trail = [];
     game.drawer = null;
     // Fingers still down from the last answer do not count here.
     game.lift = true;
     game.locked = false;
-    setShut(false); setMarks({}); setTrail([]); setReveal(null); setNote('');
+    setShut(false); setMarks(startMarks(run.rounds[i])); setTrail([]); setReveal(null); setNote('');
     setAt(i);
     if (run.mode === 'daily') { game.seats = { red: false, blue: false }; setSeats({ red: false, blue: false }); setBeat(0); setPhase('ready'); }
     else setPhase('play');
-  }, [game, run.mode]);
+  }, [game, run]);
 
   const finishRound = (wait: number) => {
     game.locked = true;
@@ -220,8 +224,8 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
       return;
     }
 
-    if (round.kind === 'count') {
-      for (const tile of tapped) countTap(round, tile);
+    if (round.kind === 'trail') {
+      for (const tile of tapped) trailTap(round, tile);
       return;
     }
     if (round.kind === 'race') { if (tapped.length) raceTap(round, tapped[0]); return; }
@@ -236,13 +240,14 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     if (pen) step(round, tileAt(grid, pen.x, pen.y));
   };
 
-  const countTap = (round: CountRound, tile: number) => {
-      if (game.locked || round.order.slice(0, game.count).includes(tile)) return;
-      if (round.order[game.count] === tile) {
-        game.count += 1;
-        feel(game.count === round.order.length ? 'good' : 'step');
-        setMarks((m) => ({ ...m, [tile]: 'done' }));
-        if (game.count === round.order.length) finishRound(650);
+  const trailTap = (round: TrailRound, tile: number) => {
+      if (game.locked || round.order.slice(0, game.steps + 1).includes(tile)) return;
+      if (round.order[game.steps + 1] === tile) {
+        game.steps += 1;
+        const over = game.steps === round.order.length - 1;
+        feel(over ? 'good' : 'step');
+        setMarks(trailMarks(round, game.steps));
+        if (over) finishRound(750);
       } else {
         snag();
         setMarks((m) => ({ ...m, [tile]: 'bad' }));
@@ -309,10 +314,10 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     return { ...g, w: area.w, h, gap: 6 };
   }, [round, area.w, area.h, arrows]);
   const kind = round.kind;
-  const weave = useMemo(() => ({ stretch: STRETCH[save.settings.lean], cover: save.settings.strong ? 0 : coverFor(kind, run.tight), oneYarn: ONE_YARN[run.tight] }), [save.settings.lean, save.settings.strong, run.tight, kind]);
+  const weave = useMemo(() => ({ stretch: STRETCH[save.settings.lean], cover: save.settings.strong ? 0 : COVER[run.tight], oneYarn: ONE_YARN[run.tight] }), [save.settings.lean, save.settings.strong, run.tight]);
 
   const setup = phase === 'ready' || phase === 'beats';
-  const extra = [ONE_YARN[run.tight] && s.oneYarn, lookFor > 0 && s.looks(lookFor / 1000)].filter(Boolean).join(' ');
+  const extra = [tilts && s.holdEdge, ONE_YARN[run.tight] && s.oneYarn, lookFor > 0 && s.looks(lookFor / 1000)].filter(Boolean).join(' ');
   const leaves = paused || (setup && at === 0);
   useBack(() => { if (leaves) onLeave(); else setPaused(true); });
   useEffect(() => { if (paused && kind === 'match') { setMarks({}); setNote(''); } }, [paused, kind]);
@@ -341,7 +346,8 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     const onBoard = (f: Finger) => ({ ...f, x: f.x - left, y: f.y - top - arrows });
     onFingers(now.map(onBoard), kind, mouse, changed.map(onBoard));
   });
-  const rule = kind === 'match' && !together ? s.modes.match.ruleOne! : s.modes[kind].rule;
+  const other = round.kind === 'trail' && round.teller === 'red' ? 'blue' : 'red';
+  const rule = round.kind === 'trail' ? s.trailRule(s[round.teller], s[other]) : kind === 'match' && !together ? s.modes.match.ruleOne! : s.modes[kind].rule;
 
   const strip = (side: 'red' | 'blue') => {
     const colour = side === 'red' ? BOARD.red : BOARD.blue;
@@ -353,11 +359,11 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
     const on = seats[side];
     if (setup) {
       return (
-        <Pressable key={side} testID={`seat-${side}`} accessibilityRole="button" accessibilityLabel={`${s[side]}: ${on ? s.ready : s.sit}`} onPress={() => sit(side)} pointerEvents={onlyWeb}
+        <Pressable key={side} testID={`seat-${side}`} accessibilityRole="button" accessibilityLabel={on ? `${s[side]}: ${s.ready}` : s.sit(s[side])} onPress={() => sit(side)} pointerEvents={onlyWeb}
           style={[st.abs, place, { padding: 6 }]}>
           <View style={{ flex: 1, borderRadius: 4, backgroundColor: on ? colour : 'transparent', borderWidth: 2.5, borderColor: colour, overflow: 'hidden' }}>
             <Facing side={side} width={w - 17} height={h - 17}>
-              <Txt kind="label" color={BOARD.text} numberOfLines={1} adjustsFontSizeToFit>{on ? s.ready : `${s[side]}: ${s.sit}`}</Txt>
+              <Txt kind="label" color={BOARD.text} numberOfLines={1} adjustsFontSizeToFit>{on ? s.ready : s.sit(s[side])}</Txt>
             </Facing>
           </View>
         </Pressable>
@@ -385,12 +391,14 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
         </Edge>
       );
     }
+    // On a trail each edge says what that player does this round.
+    const job = round.kind === 'trail' ? (side === round.teller ? s.tell : s.find) : '';
     return (
-      <Edge key={side} on={tilts} label={`${s[side]}. ${s.hold}`} onLook={(v) => look(v ? side : null)} style={[st.abs, place]}>
+      <Edge key={side} on={tilts} label={[s[side], job, tilts && s.hold].filter(Boolean).join('. ')} onLook={(v) => look(v ? side : null)} style={[st.abs, place]}>
         <Facing side={side} width={w} height={h}>
           {!!note && <View style={[StyleSheet.absoluteFill, { margin: 6, borderRadius: 4, backgroundColor: colour }]} />}
           {!note && <View style={{ width: 11, height: 11, backgroundColor: colour, marginRight: 9 }} />}
-          <Txt kind={note ? 'label' : 'small'} accessibilityLiveRegion="polite" color={note ? BOARD.bg : BOARD.soft} numberOfLines={1} adjustsFontSizeToFit>{note || (tilts ? s.hold : s[side])}</Txt>
+          <Txt kind={note ? 'label' : 'small'} accessibilityLiveRegion="polite" color={note ? BOARD.bg : job ? BOARD.text : BOARD.soft} numberOfLines={1} adjustsFontSizeToFit>{note || job || (tilts ? s.hold : s[side])}</Txt>
         </Facing>
       </Edge>
     );
