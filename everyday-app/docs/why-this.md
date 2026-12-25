@@ -44,5 +44,6 @@ That a hand is too rough to be useful. A simulation says it is not: about 9 in 1
 clear answers are right more than 99% of the time. It is still a simulation. The cheapest real test is
 five people, a doorway, a table and a tape, on two different days.
 
-The second risk is that people need this rarely. The notebook, loose lengths and the screen ruler are there
-to make it worth keeping.
+The second risk is that people need this rarely. What brings them back is that the app already knows their
+home: count a length in a shop and see at once how it compares with the kitchen gap or the old table. Loose
+lengths, the shopping list and the screen ruler help too. Whether that is enough is a question for real use.

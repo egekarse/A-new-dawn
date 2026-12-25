@@ -90,6 +90,7 @@ def find(what, tries=12):
         time.sleep(1)
     shot('missing')
     print([(n.get('resource-id'), n.get('content-desc'), n.get('text')) for n in nodes() if n.get('text') or n.get('content-desc')])
+    print('\n'.join(problems))
     alive()
     sys.exit(f'not found: {what}')
 
@@ -158,7 +159,7 @@ find('Kitchen gap')
 print('ok    kept after a restart')
 
 # The keyboard must not cover the field being typed in, and back closes one thing at a time.
-tap('add-place')
+tap('Add place')
 time.sleep(1)
 tidy('08-add-place')
 tap('Opening height, in')
@@ -190,8 +191,8 @@ adb('shell', 'wm', 'size', 'reset')
 
 # Opening it can change the density too. A half-filled form must still be there.
 density = re.findall(r'Physical density: (\d+)', adb('shell', 'wm', 'density'))[0]
-tap('tab-fit')
-tap('add-place')
+tap('tab-book')
+tap('Add place')
 tap('Opening height, in')
 adb('shell', 'input', 'text', '79.5')
 adb('shell', 'input', 'keyevent', 'BACK')
