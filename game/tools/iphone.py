@@ -9,7 +9,7 @@ import urllib.error, urllib.request
 from plays import LEVELS, cell_at, daily_game, drop
 
 APP, DRIVER, KINDS = sys.argv[1], sys.argv[2], sys.argv[3:]
-PKG = 'com.tipatip.game'
+PKG = 'com.aegeanworks.tipatip'
 OUT = 'iphone'
 os.makedirs(OUT, exist_ok=True)
 failed = []

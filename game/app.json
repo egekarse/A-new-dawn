@@ -9,13 +9,13 @@
     "backgroundColor": "#F9EAE1",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.tipatip.game",
+      "bundleIdentifier": "com.aegeanworks.tipatip",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.tipatip.game",
+      "package": "com.aegeanworks.tipatip",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#3552DB",

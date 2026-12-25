@@ -51,6 +51,34 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: tipatip-apk, path: game/tipatip.apk, retention-days: 90 }
 
+  # Only for commits that ask for it. Nothing secret is in here: the bundle is signed for Play somewhere else.
+  bundle:
+    if: contains(github.event.head_commit.message, '[bundle')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions: { contents: write }
+    env:
+      STORE_BUILD: ${{ contains(github.event.head_commit.message, '[bundle store]') && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npx expo prebuild -p android --no-install
+      - run: ./gradlew bundleRelease --no-daemon
+        working-directory: game/android
+      - name: Leave it on a branch of its own
+        run: |
+          mkdir /tmp/out && cd /tmp/out && git init -q -b game-bundle
+          split -b 90m "$GITHUB_WORKSPACE/game/android/app/build/outputs/bundle/release/app-release.aab" tipatip.aab.
+          echo "$GITHUB_SHA live ads: ${STORE_BUILD:-0}" > built-from.txt
+          ls -l
+          git add . && git -c user.name=build -c user.email=build@users.noreply.github.com commit -qm "Bundle, not signed for Play"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" game-bundle
+
   phone:
     needs: apk
     uses: ./.github/workflows/game-phone.yml

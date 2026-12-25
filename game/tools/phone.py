@@ -176,7 +176,7 @@ def fresh(size=None, density=420):
 sh('settings put global hide_error_dialogs 1')
 sh('am force-stop com.google.android.apps.nexuslauncher')
 adb('install', '-r', sys.argv[1])
-PKG = re.search(r'com\.\w+\.game', sh('pm list packages -3'))[0]
+PKG = 'com.aegeanworks.tipatip'
 time.sleep(20)
 print('permissions:', re.findall(r'(android\.permission\.\w+)', sh(f'dumpsys package {PKG} | grep -A20 "requested permissions"')))
 adb('logcat', '-c')
