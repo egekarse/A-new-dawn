@@ -31,6 +31,8 @@ export type Fx =
 /** Length of the pair animation, and the moment the twins meet. */
 export const PAIR_MS = 860;
 export const MEET_MS = 480;
+/** The moment a stone lands, if the pair leaves one. */
+export const STONE_MS = 900;
 
 const place = (cells: readonly (readonly [number, number])[], u: number) => {
   const b = bounds(cells);
@@ -47,6 +49,22 @@ function Stage({ clear, children }: { clear: boolean; children: ReactNode }) {
   return <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>;
 }
 
+/** Stones look hard: square corners and chisel marks, so that they never pass for paper, not even in grey. For use inside an Svg. */
+function Stones({ at, u }: { at: readonly (readonly [number, number])[]; u: number }) {
+  const t = useTheme();
+  if (!at.length) return null;
+  const stone = at.map((p) => outline([p], u, u * 0.09, u * 0.08, 0)).join('');
+  const mark = (x: number, y: number) => `M${(x - 0.08) * u} ${(y + 0.15) * u}L${(x + 0.04) * u} ${(y - 0.15) * u}`;
+  const marks = at.flatMap(([x, y]) => [mark(x + 0.34, y + 0.55), mark(x + 0.54, y + 0.51), mark(x + 0.74, y + 0.47)]).join('');
+  return (
+    <>
+      <Path d={stone} fill={t.stoneEdge} transform={`translate(0 ${u * 0.06})`} />
+      <Path d={stone} fill={t.stone} />
+      <Path d={marks} fill="none" stroke={t.stoneEdge} strokeWidth={u * 0.07} strokeLinecap="round" />
+    </>
+  );
+}
+
 const Wells = memo(function Wells({ g, u }: { g: Pick<Game, 'w' | 'h' | 'cells'>; u: number }) {
   const t = useTheme();
   let wells = '';
@@ -56,15 +74,10 @@ const Wells = memo(function Wells({ g, u }: { g: Pick<Game, 'w' | 'h' | 'cells'>
     if (c === STONE) stones.push(p);
     else wells += outline([p], u, u * 0.045, u * 0.24, 0);
   });
-  // Stones look hard: square corners and chisel marks, so that they never pass for paper, not even in grey.
-  const stone = stones.map((p) => outline([p], u, u * 0.09, u * 0.08, 0)).join('');
-  const marks = stones.map(([x, y]) => [0.34, 0.54, 0.74].map((k) => `M${(x + k - 0.08) * u} ${(y + 0.66 - (k - 0.54) * 0.2) * u}L${(x + k + 0.04) * u} ${(y + 0.36 - (k - 0.54) * 0.2) * u}`).join('')).join('');
   return (
     <Svg width={g.w * u} height={g.h * u + 4} style={StyleSheet.absoluteFill}>
       <Path d={wells} fill={t.well} />
-      {stone !== '' && <Path d={stone} fill={t.stoneEdge} transform={`translate(0 ${u * 0.06})`} />}
-      {stone !== '' && <Path d={stone} fill={t.stone} />}
-      {stone !== '' && <Path d={marks} fill="none" stroke={t.stoneEdge} strokeWidth={u * 0.07} strokeLinecap="round" />}
+      <Stones at={stones} u={u} />
     </Svg>
   );
 });
@@ -130,6 +143,29 @@ function Scrap({ v, s, u, color }: { v: SharedValue<number>; s: (typeof SCRAPS)[
   );
 }
 
+/** The stone of a fifth pair drops into the gap the twins leave. Until it lands, an empty square hides the one already on the board. */
+function StoneDrop({ v, g, u, cell }: { v: SharedValue<number>; g: Game; u: number; cell: number }) {
+  const t = useTheme();
+  const gap = useAnimatedStyle(() => ({ opacity: v.value < STONE_MS ? 1 : 0 }));
+  const drop = useAnimatedStyle(() => {
+    const k = interpolate(v.value, [STONE_MS - 220, STONE_MS], [0, 1], 'clamp');
+    return { opacity: k <= 0 || v.value > STONE_MS + 20 ? 0 : Math.min(1, k * 3), transform: [{ translateY: -(1 - k * k) * u * 1.6 }, { scale: 1.3 - 0.3 * k * k }] };
+  });
+  const spot = { position: 'absolute' as const, left: (cell % g.w) * u, top: Math.floor(cell / g.w) * u, width: u, height: u };
+  return (
+    <>
+      <Animated.View style={[spot, { backgroundColor: t.bg }, gap]}>
+        <View style={{ position: 'absolute', left: u * 0.045, top: u * 0.045, width: u * 0.91, height: u * 0.91, borderRadius: u * 0.24, backgroundColor: t.well }} />
+      </Animated.View>
+      <Animated.View style={[spot, { height: u * 1.1, zIndex: 3 }, drop]}>
+        <Svg width={u} height={u * 1.1}>
+          <Stones at={[[0, 0]]} u={u} />
+        </Svg>
+      </Animated.View>
+    </>
+  );
+}
+
 /** The new shape turns, lands on its twin and both are gone. Shows why the two are the same. */
 function PairFx({ g, u, pair, delay, label }: { g: Game; u: number; pair: Pair; delay: number; label: string }) {
   const t = useTheme();
@@ -172,6 +208,7 @@ function PairFx({ g, u, pair, delay, label }: { g: Game; u: number; pair: Pair; 
   const lx = Math.max(60, Math.min(g.w * u - 60, cx));
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 5 }]} pointerEvents="none">
+      {pair.stone !== null && !calm && <StoneDrop v={v} g={g} u={u} cell={pair.stone} />}
       <Animated.View style={[place(b, u), wait]}>
         <Blob cells={b} u={u} color={color} />
       </Animated.View>

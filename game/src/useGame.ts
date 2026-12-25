@@ -5,13 +5,13 @@ import { feel } from './feel';
 import { play } from './sound';
 import { pairSound } from './soundFiles';
 import { dayKey, update } from './store';
-import { MEET_MS, PAIR_MS, type Fx } from './ui/Board';
+import { MEET_MS, PAIR_MS, STONE_MS, type Fx } from './ui/Board';
 import type { Landing } from './ui/Tray';
 
 const PAIR_GAP = 300;
 
 /** The nearest spot within reach where the piece fits. */
-export function snapTo(g: Game, slot: number, x: number, y: number): { at: Landing; cells: number[] } | null {
+function snapTo(g: Game, slot: number, x: number, y: number): { at: Landing; cells: number[] } | null {
   const p = g.tray[slot];
   if (!p) return null;
   let best: { at: Landing; cells: number[] } | null = null;
@@ -30,7 +30,7 @@ export function snapTo(g: Game, slot: number, x: number, y: number): { at: Landi
 }
 
 /** Where a piece goes when the player taps a cell: some part of it always covers that cell. */
-export function aimAt(g: Game, slot: number, cell: number): { at: Landing; cells: number[] } | null {
+function aimAt(g: Game, slot: number, cell: number): { at: Landing; cells: number[] } | null {
   const p = g.tray[slot];
   if (!p) return null;
   for (const [dx, dy] of pieceCells(p)) {
@@ -122,6 +122,11 @@ export function useGame({
           feel.pair();
           if (pair.family) later(260, () => play('family'));
         });
+        if (pair.stone !== null)
+          later(delay + STONE_MS - 20, () => {
+            play('drop');
+            feel.fuse();
+          });
       });
       if (add.length) {
         const ids = new Set(add.map((f) => f.id));
@@ -286,15 +291,4 @@ export function useGame({
 
   const state = useMemo(() => status(game), [game]);
   return { game, past, fx, hover, cutting, setCutting, newShapes, state, settled, onGrab, onHover, onDrop, onLand, onTurn, onCut, picked, onPick, onCell, undo, restart };
-}
-
-/** Turns the tray piece so that it matches the cells it should cover. */
-export function rotFor(g: Game, slot: number, cells: readonly number[]): number {
-  const p = g.tray[slot]!;
-  const x = Math.min(...cells.map((c) => c % g.w));
-  const y = Math.min(...cells.map((c) => Math.floor(c / g.w)));
-  const goal = cells.map((c) => `${(c % g.w) - x},${Math.floor(c / g.w) - y}`).sort().join(' ');
-  for (let rot = 0; rot < 4; rot++)
-    if (pieceCells({ ...p, rot }).map((q) => q.join()).sort().join(' ') === goal) return rot;
-  return p.rot;
 }

@@ -1,0 +1,88 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { fitsAnywhere, type Game } from '../engine/game';
+import type { Step } from '../engine/hint';
+import { fill, useStrings } from '../i18n';
+import { useStore } from '../store';
+import { Board } from '../ui/Board';
+import { IconBtn } from '../ui/controls';
+import { gameLayout } from '../ui/layout';
+import { useTaps } from '../ui/motion';
+import { Demo, newMotion, PieceFace, TrayPiece, type Motion } from '../ui/Tray';
+import type { useGame } from '../useGame';
+
+/** Where everything on the play screen goes, for this window and this board. */
+export function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number, infoMax = info) {
+  const { width, height } = useWindowDimensions();
+  const inset = useSafeAreaInsets();
+  return useMemo(() => gameLayout(width, height, inset, g.w, g.h, g.tray.length, info, infoMax), [width, height, inset, g.w, g.h, g.tray.length, info, infoMax]);
+}
+
+type Controller = ReturnType<typeof useGame>;
+
+/** Board and tray, the same for every mode. */
+export function Table({ c, layout, hint, demo, finished }: { c: Controller; layout: ReturnType<typeof useFrame>; hint?: Step | null; demo?: Step | null; finished?: readonly string[] }) {
+  const numbers = useStore((d) => d.settings.numbers);
+  const { board, u, slots } = layout;
+  const taps = useTaps();
+  const s = useStrings();
+  const said = useRef(c.game.log.length);
+  useEffect(() => {
+    const { log } = c.game;
+    if (log.length > said.current) AccessibilityInfo.announceForAccessibility(fill(s.paired, { n: log.at(-1)! }));
+    said.current = log.length;
+  }, [c.game, s]);
+  const g = c.game;
+  const kinds = hint && hint.kind !== 'x' ? g.tray.findIndex((p) => p?.kind === hint.kind) : -1;
+  // One set of values for each piece in the tray. A piece that comes back with undo starts afresh.
+  const motions = useRef(new Map<number, Motion>());
+  const next = new Map<number, Motion>();
+  for (const p of g.tray) if (p) next.set(p.id, motions.current.get(p.id) ?? newMotion());
+  motions.current = next;
+  const demoSlot = demo ? g.tray.findIndex((p) => p?.kind === demo.kind) : -1;
+  return (
+    <>
+      <View style={{ position: 'absolute', left: board.x, top: board.y }}>
+        <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} finished={finished} onCut={c.onCut} onCell={taps ? c.onCell : undefined} />
+      </View>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {demo && demoSlot >= 0 && !c.hover && (
+          <Demo
+            piece={g.tray[demoSlot]!}
+            rect={slots[demoSlot]!}
+            layout={layout}
+            to={{ x: Math.min(...demo.cells.map((q) => q % g.w)), y: Math.min(...demo.cells.map((q) => Math.floor(q / g.w))) }}
+          />
+        )}
+        {g.tray.map((p, i) => p && <PieceFace key={p.id} piece={p} rect={slots[i]!} u={u} fits={fitsAnywhere(g, p)} ring={i === kinds || i === c.picked} motion={next.get(p.id)!} />)}
+      </View>
+      {g.tray.map(
+        (p, i) =>
+          p && (
+            <TrayPiece
+              key={p.id}
+              piece={p}
+              slot={i}
+              rect={slots[i]!}
+              layout={layout}
+              fits={fitsAnywhere(g, p)}
+              motion={next.get(p.id)!}
+              onGrab={c.onGrab}
+              onHover={c.onHover}
+              onDrop={c.onDrop}
+              onLand={c.onLand}
+              onTurn={c.onTurn}
+              picked={i === c.picked}
+              onPick={taps ? c.onPick : undefined}
+            />
+          ),
+      )}
+    </>
+  );
+}
+
+export function Scissors({ c }: { c: Controller }) {
+  const s = useStrings();
+  return <IconBtn name="scissors" label={s.scissors} badge={c.game.snips} active={c.cutting} disabled={c.game.snips === 0 || c.state === 'won' || c.state === 'over'} onPress={() => c.setCutting(!c.cutting)} />;
+}

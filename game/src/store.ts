@@ -25,7 +25,6 @@ export type Data = {
   /** How often each shape was paired, by key. */
   album: Record<string, number>;
   best: number;
-  games: number;
   endless: Game | null;
   daily: { day: string; game: Game } | null;
   results: DailyResult[];
@@ -39,7 +38,6 @@ const FRESH: Data = {
   solved: [],
   album: {},
   best: 0,
-  games: 0,
   endless: null,
   daily: null,
   results: [],

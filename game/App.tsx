@@ -12,9 +12,10 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AlbumScreen } from './src/screens/Album';
 import { HomeScreen } from './src/screens/Home';
+import { LevelScreen } from './src/screens/Level';
 import { LevelsScreen } from './src/screens/Levels';
+import { LongScreen } from './src/screens/Long';
 import { parentOf, type Route } from './src/screens/nav';
-import { LevelScreen, LongScreen } from './src/screens/Play';
 import { SettingsScreen } from './src/screens/Settings';
 import { prepareSounds } from './src/sound';
 import { flush, load, useStore } from './src/store';

@@ -1,5 +1,6 @@
 // Plays whole endless games with bots of different skill, to check the balance of the rules.
 // Same rules, pieces and dealing as src/engine/game.ts. Run it with tools/bots.py.
+// `bots moves SEED` prints one daily game move by move, which tools/phone.py plays on the emulator.
 // One line per game: game, pieces placed, score, pairs, largest pair, average pair.
 #define main lgmain
 #include "levelgen.cpp"
@@ -60,5 +61,15 @@ static Mv choose(const G&g,const Bot&c){vector<Mv>a;acts(g,a);
  return best;}
 static int dealK(Rnd&r){double x=r.next()*(DEALW[0]+DEALW[1]+DEALW[2]+DEALW[3]);int k=0;for(int i=0;i<4;i++){k=i;x-=DEALW[i];if(x<0)break;}r.next();return k;}
 static G play(int seed,const Bot&c){Rnd r{seed};G g;g.sn=STARTSN;for(auto&t:g.t)t=dealK(r);while(g.placed<MAXPIECES){vector<Mv>a;acts(g,a);if(a.empty()&&g.sn==0)break;Mv x=choose(g,c);if(x.slot==-2)break;if(x.slot<0)doSnip(g,(int)x.m);else{doPlace(g,x.slot,x.m);g.t[x.slot]=dealK(r);}if(cm.size()>3000000)cm.clear();}return g;}
-int main(int argc,char**argv){int n=atoi(argv[1]);Bot c{atoi(argv[2]),atof(argv[3]),atoi(argv[4]),0};int s0=argc>5?atoi(argv[5]):0;for(int i=6;i+1<argc;i+=2){string k=argv[i];double v=atof(argv[i+1]);if(k=="cost")W_COST=v;if(k=="occ")W_OCC=v;if(k=="pot")W_POT=v;if(k=="big")W_BIG=v;if(k=="wsn")W_SN=v;if(k=="every")EVERY=v;if(k=="wst")W_ST=v;if(k=="maxp")MAXPIECES=v;if(k=="eager")c.eager=v;if(k=="snip")SNIPSIZE=v;if(k=="max")MAXSN=v;if(k=="start")STARTSN=v;}
+/** One game of 40 pieces as a list of moves: slot, turn the piece is dealt with, cells. Slot -1 is a cut. */
+static void moves(int seed){
+ Rnd r{seed};G g;g.sn=STARTSN;int dealt=0,rot[3];Bot c{3,0,5,0};
+ auto deal=[&](int i){g.t[i]=-1;if(dealt++<40){int s=r.s;g.t[i]=dealK(r);Rnd q{s};q.next();rot[i]=(int)(q.next()*4);}};
+ for(int i=0;i<3;i++)deal(i);
+ for(;;){vector<Mv>a;acts(g,a);if(a.empty()&&(!g.sn||!g.b||(g.t[0]<0&&g.t[1]<0&&g.t[2]<0)))break;Mv x=choose(g,c);if(x.slot==-2)break;
+  if(x.slot<0){printf("-1 0 %d\n",(int)x.m);doSnip(g,(int)x.m);continue;}
+  printf("%d %d",x.slot,rot[x.slot]);for(u64 m=x.m;m;m&=m-1)printf(" %d",__builtin_ctzll(m));puts("");
+  doPlace(g,x.slot,x.m);deal(x.slot);}
+ printf("end %d %d\n",g.score,(int)g.log.size());}
+int main(int argc,char**argv){if(string(argv[1])=="moves"){setup(7,7);mkPlace(0);moves(atoi(argv[2]));return 0;}int n=atoi(argv[1]);Bot c{atoi(argv[2]),atof(argv[3]),atoi(argv[4]),0};int s0=argc>5?atoi(argv[5]):0;for(int i=6;i+1<argc;i+=2){string k=argv[i];double v=atof(argv[i+1]);if(k=="cost")W_COST=v;if(k=="occ")W_OCC=v;if(k=="pot")W_POT=v;if(k=="big")W_BIG=v;if(k=="wsn")W_SN=v;if(k=="every")EVERY=v;if(k=="wst")W_ST=v;if(k=="maxp")MAXPIECES=v;if(k=="eager")c.eager=v;if(k=="snip")SNIPSIZE=v;if(k=="max")MAXSN=v;if(k=="start")STARTSN=v;}
  setup(7,7);mkPlace(0);br.seed(s0+99);for(int i=0;i<n;i++){int seed=(int)(2654435761u*(unsigned)(i%25+1));br.seed(s0*1000+i);G g=play(seed,c);int big=0;for(int q:g.log)big=max(big,q);double av=0;for(int q:g.log)av+=q;printf("%d %d %d %d %d %.2f\n",i%25,g.placed,g.score,(int)g.log.size(),big,g.log.empty()?0:av/g.log.size());fflush(stdout);}}

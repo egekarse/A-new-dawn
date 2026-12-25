@@ -2,7 +2,7 @@
 
 Needs adb and one running emulator:  python3 tools/phone.py tipatip.apk
 """
-import json, os, re, subprocess, sys, time
+import json, os, re, subprocess, sys, tempfile, time
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -75,37 +75,97 @@ def turned(p, n):
     return norm(p)
 
 
+def move(screen, w, density, slot, kind, dealt, cells):
+    """Turns a piece of the tray until it matches the cells, and drags it there. dealt: the turns it already has."""
+    box = lambda name: next(n[2:] for n in screen if n[1].endswith(name))
+    board, piece = box('board'), box(f'piece-{slot}')
+    u = (board[2] - board[0]) / w
+    at = [(c % w, c // w) for c in cells]
+    for _ in range(next(r for r in range(4) if turned(PIECES[kind], dealt + r) == norm(at))):
+        tap(piece)
+        time.sleep(0.25)
+    x0, y0 = min(x for x, _ in at), min(y for _, y in at)
+    pw, ph = (max(x for x, _ in at) - x0 + 1) * u, (max(y for _, y in at) - y0 + 1) * u
+    # The piece floats above the finger, so the finger ends lower.
+    tx, ty = board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph / 2 + ph / 2 + 46 * density
+    sh(f'input swipe {(piece[0] + piece[2]) // 2} {(piece[1] + piece[3]) // 2} {tx:.0f} {ty:.0f} 450')
+    time.sleep(0.5)
+
+
+def cut(screen, w, cell):
+    board = next(n[2:] for n in screen if n[1].endswith('board'))
+    u = (board[2] - board[0]) / w
+    sh(f'input tap {board[0] + (cell % w + 0.5) * u:.0f} {board[1] + (cell // w + 0.5) * u:.0f}')
+    time.sleep(1)
+
+
 def solve(i, density):
     level = LEVELS[i]
     w = level['b'].index('/')
     tray = list(level['p'])
     for kind, *cells in level['a']:
         screen = nodes()
-        box = lambda name: next(n[2:] for n in screen if n[1].endswith(name))
-        board = box('board')
-        u = (board[2] - board[0]) / w
         if kind == 'x':
             # Scissors come on by themselves once no piece is left.
             if any(tray):
                 tap(find('^Scissors'))
                 time.sleep(0.3)
-            c = cells[0]
-            sh(f'input tap {board[0] + (c % w + 0.5) * u:.0f} {board[1] + (c // w + 0.5) * u:.0f}')
-            time.sleep(1)
+            cut(screen, w, cells[0])
             continue
         slot = tray.index(kind)
         tray[slot] = None
-        at = [(c % w, c // w) for c in cells]
-        piece = box(f'piece-{slot}')
-        for _ in range(next(r for r in range(4) if turned(PIECES[kind], r) == norm(at))):
-            tap(piece)
-            time.sleep(0.25)
-        x0, y0 = min(x for x, _ in at), min(y for _, y in at)
-        pw, ph = (max(x for x, _ in at) - x0 + 1) * u, (max(y for _, y in at) - y0 + 1) * u
-        # The piece floats above the finger, so the finger ends lower.
-        tx, ty = board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph / 2 + ph / 2 + 46 * density
-        sh(f'input swipe {(piece[0] + piece[2]) // 2} {(piece[1] + piece[3]) // 2} {tx:.0f} {ty:.0f} 450')
-        time.sleep(0.5)
+        move(screen, w, density, slot, kind, 0, cells)
+
+
+def daily(density):
+    """Plays today's whole daily game the way tools/bots.cpp would, over its first stone, and shares the result."""
+    seed = 2166136261
+    for c in 'daily ' + sh('date +%F').strip():
+        seed = ((seed ^ ord(c)) * 16777619) & 0xFFFFFFFF
+    bots = os.path.join(tempfile.mkdtemp(), 'bots')
+    subprocess.run(['g++', '-O3', '-std=c++20', '-w', '-o', bots, os.path.join(HERE, 'bots.cpp')], check=True)
+    *moves, end = subprocess.run([bots, 'moves', str(seed - 2**32 if seed >= 2**31 else seed)], capture_output=True, text=True, check=True).stdout.split('\n')[:-1]
+    score, pairs = end.split()[1:]
+    tap(find(r'^Daily\.'))
+    time.sleep(1.5)
+    screen = nodes()
+    counting = stone = False
+    for line in moves:
+        slot, dealt, *cells = map(int, line.split())
+        if slot < 0:
+            tap(find('^Scissors'))
+            time.sleep(0.3)
+            cut(screen, 7, cells[0])
+        else:
+            straight = len({c % 7 for c in cells}) == 1 or len({c // 7 for c in cells}) == 1
+            move(screen, 7, density, slot, {1: '1', 2: '2', 3: 'I' if straight else 'L'}[len(cells)], dealt, cells)
+        fresh_count = any('5 pairs until' in x[0] for x in nodes())
+        counting |= not fresh_count
+        if counting and fresh_count and not stone:
+            # The counter has started again, so the first stone is down.
+            stone = True
+            time.sleep(1)
+            shot('stone')
+    time.sleep(2)
+    shot('daily-over')
+    find(f'^{score}$')
+    find(f'^{pairs}$')
+    if not stone:
+        raise RuntimeError('no stone')
+    tap(find('^Share$'))
+    time.sleep(3)
+    shot('share')
+    top = sh('dumpsys activity activities | grep -E "ResumedActivity"')
+    print('on top while sharing:', top.strip())
+    text = [n[0] for n in nodes() if 'Tıpatıp' in n[0]]
+    print('text offered:', text)
+    if PKG in top:
+        raise RuntimeError('no share sheet')
+    sh('input keyevent BACK')
+    time.sleep(1)
+    find('^Share$')
+    tap(find('^Home$'))
+    time.sleep(1)
 
 
 def fresh(size=None, density=420):
@@ -170,6 +230,7 @@ check('back to the list', lambda: (sh('input keyevent BACK'), time.sleep(0.8), f
 check('back to home', lambda: (sh('input keyevent BACK'), time.sleep(0.8), find(r'^Endless\.')))
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
+check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
 check('settings', lambda: (tap(find('^Settings$')), time.sleep(1), shot('settings'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('shapes', lambda: (tap(find(r'^Shapes\.')), time.sleep(1), shot('shapes'), sh('input keyevent BACK'), time.sleep(0.8)))
 

@@ -13,6 +13,7 @@ A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 ## Run it
 
 ```sh
+# Node 22 or newer
 npm install
 npm run web          # in the browser
 npx expo run:android # on a phone or emulator, needs Android Studio
@@ -28,10 +29,11 @@ Every push that touches `game/` also builds an APK in GitHub Actions: open the r
 | `src/engine/` | The rules, without any UI. Tests sit next to them. |
 | `src/useGame.ts` | Runs a game on screen: undo, effects, sounds, saving. |
 | `src/ui/` | Paper shapes, board, tray, layout, theme. |
-| `src/screens/` | Home, play, levels, album, settings. `App.tsx` switches between them. |
+| `src/screens/` | One file for each screen. `Level` and `Long` (Endless and Daily) share `Table`, the board with its tray. `App.tsx` switches between screens. |
+| `src/store.ts` | Everything that is saved, as one JSON document on the device. |
 | `src/i18n.ts` | All text, English and Turkish. |
 | `src/data/levels.json` | The levels, each with one proven solution. |
-| `tools/` | Generators for levels, sounds and icons. None run at build time. |
+| `tools/` | Generators for levels, sounds and icons, bots for the balance, the emulator test. None run at build time. |
 | `store/` | Store text, screenshots and privacy text. |
 
 ## New levels

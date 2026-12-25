@@ -245,7 +245,8 @@ export function status(g: Game): Status {
   }
   if (left.length === 0) return 'over';
   if (left.some((p) => fitsAnywhere(g, p))) return 'playing';
-  return g.snips > 0 ? 'stuck' : 'over';
+  // Without paper there is nothing to cut either.
+  return g.snips > 0 && !empty ? 'stuck' : 'over';
 }
 
 export function newGame(mode: 'endless' | 'daily', seed: number): Game {
