@@ -249,6 +249,8 @@ export const motifsIn = (run: Run): string[] => {
   for (const round of run.rounds) {
     if (round.kind === 'match') out.push(round.tiles[round.answer].red);
     if (round.kind === 'race') out.push(round.redTarget, round.blueTarget);
+    // Both players have talked about these.
+    if (round.kind === 'trail') out.push(...round.order.slice(0, -1).map((i) => round.tiles[i][round.teller]));
   }
   return [...new Set(out)];
 };
