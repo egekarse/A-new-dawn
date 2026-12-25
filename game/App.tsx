@@ -19,6 +19,7 @@ import { SettingsScreen } from './src/screens/Settings';
 import { prepareSounds } from './src/sound';
 import { flush, load, useStore } from './src/store';
 import { CalmContext } from './src/ui/motion';
+import { leaveGame } from './src/useGame';
 import { T, ThemeContext, THEMES } from './src/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -54,6 +55,8 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [route, setRoute] = useState(place);
   const scheme = useColorScheme();
+  // Unfolding can change how many pixels a point has. Text and drawings keep the old number, so the screen is built again.
+  const { scale } = useWindowDimensions();
   const settings = useStore((d) => d.settings);
   const reduced = useReducedMotion();
   const calm = reduced || settings.calm;
@@ -76,6 +79,7 @@ export default function App() {
 
   const go = useCallback((r: Route) => {
     place = r;
+    leaveGame();
     setRoute(r);
   }, []);
   useEffect(() => {
@@ -102,7 +106,7 @@ export default function App() {
                 return false;
               }}
             >
-              {ready && <Screen key={route.name === 'level' ? `level ${route.index}` : route.name} route={route} go={go} calm={calm} />}
+              {ready && <Screen key={`${scale} ${route.name} ${route.name === 'level' ? route.index : ''}`} route={route} go={go} calm={calm} />}
             </View>
           </CalmContext.Provider>
         </ThemeContext.Provider>

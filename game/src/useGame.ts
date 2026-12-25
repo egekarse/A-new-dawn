@@ -41,6 +41,12 @@ export function aimAt(g: Game, slot: number, cell: number): { at: Landing; cells
   return null;
 }
 
+/** The game on screen. It outlives the screen itself when an unfolded phone has the screen built again. */
+let kept: { game: Game; past: Game[] } | null = null;
+export const leaveGame = () => {
+  kept = null;
+};
+
 export function useGame({
   start,
   undoDepth,
@@ -53,8 +59,11 @@ export function useGame({
   label: (o: Outcome['pairs'][number]) => string;
   onChange?: (g: Game) => void;
 }) {
-  const [game, setGame] = useState(start);
-  const [past, setPast] = useState<Game[]>([]);
+  const [game, setGame] = useState(() => kept?.game ?? start);
+  const [past, setPast] = useState<Game[]>(() => kept?.past ?? []);
+  useEffect(() => {
+    kept = { game, past };
+  }, [game, past]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [hover, setHover] = useState<Preview | null>(null);
   const [wantsCut, setCutting] = useState(false);
