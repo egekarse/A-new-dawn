@@ -91,6 +91,15 @@ def lesson():
     time.sleep(0.8)
 
 
+def past_lesson():
+    """What is on screen, after sending away a card that may have come up."""
+    try:
+        return nodes()
+    except RuntimeError:
+        lesson()
+        return nodes()
+
+
 def solve(i, density):
     level = LEVELS[i]
     w = level['b'].index('/')
@@ -126,14 +135,14 @@ def daily(density):
             cut(screen, 7, cells[0])
         else:
             move(screen, 7, density, slot, kind, dealt, cells)
-        restarted = any('5 pairs until' in x[0] for x in nodes())
+        restarted = any('5 pairs until' in x[0] for x in past_lesson())
         counting |= not restarted
         if counting and restarted and not stone:
             # The counter has started again, so the first stone is down.
             stone = True
             time.sleep(1.5)
             shot('stone')
-            lesson()
+            past_lesson()
     time.sleep(2)
     shot('daily-over')
     find(f'^{score}$')
