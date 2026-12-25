@@ -5,6 +5,7 @@ import { fill, useStrings } from '../i18n';
 import { resetProgress, setSetting, useStore, type Settings } from '../store';
 import { ads } from '../shop/ads';
 import { Btn, Sheet } from '../ui/controls';
+import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
 import type { Go } from './nav';
@@ -79,21 +80,23 @@ export function SettingsScreen({ go }: { go: Go }) {
           {fill('Tıpatıp {v}', { v: Constants.expoConfig?.version ?? '' })}
         </Txt>
       </Page>
-      {ask && (
-        <Sheet onClose={() => setAsk(false)}>
-          <Txt kind="title">{s.reset}</Txt>
-          <Txt>{s.resetAsk}</Txt>
-          <Btn
-            label={s.del}
-            color={t.paper[1]}
-            onPress={() => {
-              resetProgress();
-              setAsk(false);
-            }}
-          />
-          <Btn label={s.cancel} quiet onPress={() => setAsk(false)} />
-        </Sheet>
-      )}
+      <Presence>
+        {ask && (
+          <Sheet onClose={() => setAsk(false)}>
+            <Txt kind="title">{s.reset}</Txt>
+            <Txt>{s.resetAsk}</Txt>
+            <Btn
+              label={s.del}
+              color={t.paper[1]}
+              onPress={() => {
+                resetProgress();
+                setAsk(false);
+              }}
+            />
+            <Btn label={s.cancel} quiet onPress={() => setAsk(false)} />
+          </Sheet>
+        )}
+      </Presence>
     </>
   );
 }

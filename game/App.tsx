@@ -5,10 +5,10 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { useCallback, useEffect, useState } from 'react';
-import { AppState, BackHandler, Platform, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { memo, useCallback, useEffect, useState } from 'react';
+import { AppState, BackHandler, Platform, StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AlbumScreen } from './src/screens/Album';
 import { DaysScreen } from './src/screens/Days';
@@ -23,9 +23,9 @@ import { prepareSounds } from './src/sound';
 import { flush, load, useStore } from './src/store';
 import { billing } from './src/shop/billing';
 import { AdStage } from './src/ui/Goods';
-import { CalmContext } from './src/ui/motion';
+import { CalmContext, COME, GO } from './src/ui/motion';
 import { leaveGame } from './src/useGame';
-import { T, ThemeContext, THEMES } from './src/ui/theme';
+import { ThemeContext, THEMES } from './src/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -35,16 +35,37 @@ const touch = { x: 0, y: 0 };
 /** The open screen. Kept outside React, so it survives when Android rebuilds the window. */
 let place: Route = { name: 'home' };
 
-function Screen({ route, go, calm }: { route: Route; go: (r: Route) => void; calm: boolean }) {
+/** How deep a screen lies. Going deeper comes towards you, going back moves away, and the next level comes from the side. */
+const depth = (r: Route): number => {
+  const up = parentOf(r);
+  return up ? depth(up) + 1 : 0;
+};
+type Way = 'in' | 'out' | 'on';
+const wayTo = (a: Route, b: Route): Way => (a.name === 'level' && b.name === 'level' ? 'on' : depth(b) < depth(a) ? 'out' : 'in');
+const keyOf = (r: Route) => `${r.name} ${r.name === 'level' ? r.index : r.name === 'daily' ? r.day : ''}`;
+
+const Screen = memo(function Screen({ route, way, leaving, go, calm }: { route: Route; way: Way; leaving: boolean; go: (r: Route) => void; calm: boolean }) {
   const { width, height } = useWindowDimensions();
   const [from] = useState(() => ({ x: touch.x || width / 2, y: touch.y || height / 2 }));
-  const v = useSharedValue(calm ? 1 : 0);
+  /** 0 before it comes, 1 while it is here, 2 once it has gone. */
+  const v = useSharedValue(0);
   useEffect(() => {
-    v.value = withTiming(1, { duration: T, easing: Easing.out(Easing.cubic) });
-  }, [v]);
-  const style = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ scale: 0.94 + 0.06 * v.value }] }));
+    v.value = leaving ? withTiming(2, { ...GO, duration: 130 }) : withDelay(way === 'on' ? 90 : 50, withTiming(1, COME));
+  }, [v, way, leaving]);
+  const style = useAnimatedStyle(() => {
+    const k = v.value;
+    const opacity = k < 1 ? k : 2 - k;
+    if (calm) return { opacity };
+    if (way === 'on') return { opacity, transform: [{ translateX: (1 - k) * 56 }] };
+    return { opacity, transform: [{ scale: way === 'in' ? 0.93 + 0.07 * k : 1.05 - 0.05 * k }] };
+  });
   return (
-    <Animated.View style={[{ flex: 1, transformOrigin: [from.x, from.y, 0] }, style]}>
+    <Animated.View
+      style={[StyleSheet.absoluteFill, { transformOrigin: [from.x, from.y, 0] }, style]}
+      pointerEvents={leaving ? 'none' : 'auto'}
+      accessibilityElementsHidden={leaving}
+      importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}
+    >
       {route.name === 'home' && <HomeScreen go={go} />}
       {route.name === 'levels' && <LevelsScreen go={go} />}
       {route.name === 'level' && <LevelScreen index={route.index} go={go} />}
@@ -55,12 +76,14 @@ function Screen({ route, go, calm }: { route: Route; go: (r: Route) => void; cal
       {route.name === 'settings' && <SettingsScreen go={go} />}
     </Animated.View>
   );
-}
+});
 
 export default function App() {
   const [fonts, fontError] = useFonts({ Gabarito_500Medium, Gabarito_700Bold, Gabarito_800ExtraBold });
   const [loaded, setLoaded] = useState(false);
-  const [route, setRoute] = useState(place);
+  /** The open screen and, for a moment, the one before it. */
+  const [show, setShow] = useState<{ id: number; route: Route; way: Way; before: { id: number; route: Route } | null }>({ id: 0, route: place, way: 'in', before: null });
+  const { route } = show;
   const scheme = useColorScheme();
   // Unfolding can change how many pixels a point has. Text and drawings keep the old number, so the screen is built again.
   const { scale } = useWindowDimensions();
@@ -90,8 +113,13 @@ export default function App() {
   const go = useCallback((r: Route) => {
     place = r;
     leaveGame();
-    setRoute(r);
+    setShow((o) => (keyOf(o.route) === keyOf(r) ? { ...o, route: r } : { id: o.id + 1, route: r, way: wayTo(o.route, r), before: { id: o.id, route: o.route } }));
   }, []);
+  useEffect(() => {
+    if (!show.before) return;
+    const id = setTimeout(() => setShow((o) => (o.id === show.id ? { ...o, before: null } : o)), GO.duration + 20);
+    return () => clearTimeout(id);
+  }, [show.id, show.before]);
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       const up = parentOf(route);
@@ -117,7 +145,8 @@ export default function App() {
               }}
             >
               {ready && <AdStage />}
-              {ready && <Screen key={`${scale} ${route.name} ${route.name === 'level' ? route.index : route.name === 'daily' ? route.day : ''}`} route={route} go={go} calm={calm} />}
+              {ready &&
+                [show.before, show].map((q) => q && <Screen key={`${scale} ${q.id}`} route={q.route} way={show.way} leaving={q.id !== show.id} go={go} calm={calm} />)}
             </View>
           </CalmContext.Provider>
         </ThemeContext.Provider>

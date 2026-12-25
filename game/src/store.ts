@@ -27,8 +27,9 @@ export type DailyResult = {
   late?: boolean;
 };
 
-/** A level in progress. It waits, so that leaving costs nothing and does not start it over for free. `lost`: this failure has taken its life. */
-export type Attempt = { game: Game; past: Game[]; undos: number; lost?: boolean };
+/** A level in progress. It waits, so that leaving costs nothing and does not start it over for free. `lost`: this failure has taken its life.
+    `helped`: solved in one go is no longer possible, after an undo, a hint, a failure or a fresh start. */
+export type Attempt = { game: Game; past: Game[]; undos: number; lost?: boolean; helped?: boolean };
 
 export type Data = {
   v: 1;

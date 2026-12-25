@@ -5,7 +5,7 @@ import { fitsAnywhere, isNext, type Game } from '../engine/game';
 import type { Step } from '../engine/hint';
 import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
-import { Board } from '../ui/Board';
+import { Board, type Finished } from '../ui/Board';
 import { IconBtn } from '../ui/controls';
 import { gameLayout } from '../ui/layout';
 import { useTaps } from '../ui/motion';
@@ -22,7 +22,7 @@ export function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number, infoMa
 type Controller = ReturnType<typeof useGame>;
 
 /** Board and tray, the same for every mode. */
-export function Table({ c, layout, hint, demo, finished }: { c: Controller; layout: ReturnType<typeof useFrame>; hint?: Step | null; demo?: Step | null; finished?: readonly string[] }) {
+export function Table({ c, layout, hint, demo, finished }: { c: Controller; layout: ReturnType<typeof useFrame>; hint?: Step | null; demo?: Step | null; finished?: Finished }) {
   const numbers = useStore((d) => d.settings.numbers);
   const { board, u, slots } = layout;
   const taps = useTaps();

@@ -14,6 +14,8 @@ import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
 import { BAR_H, GoalBar } from '../ui/GoalBar';
 import { Strip } from '../ui/Strip';
+import { Burst } from '../ui/Medal';
+import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
 import { openDay, useGame } from '../useGame';
@@ -171,53 +173,64 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
         <ShapeStrip g={g} width={layout.info.w} height={Math.max(36, Math.min(92, layout.info.h - 60 - BAR_H))} onPress={() => setSheet('used')} />
       </View>
       <Table c={c} layout={layout} />
-      {sheet === 'used' && (
-        <Sheet onClose={() => setSheet(null)}>
-          <Txt kind="title">{s.used}</Txt>
-          <Txt>{s.usedHint}</Txt>
-          {g.used.length > 0 && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              {[...g.used].sort((a, b) => a.length - b.length).map((k) => (
-                <Glyph key={k} shape={k} size={52} cell={13} look="used" />
+      <Presence>
+        {sheet === 'used' && (
+          <Sheet onClose={() => setSheet(null)}>
+            <Txt kind="title">{s.used}</Txt>
+            <Txt>{s.usedHint}</Txt>
+            {g.used.length > 0 && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                {[...g.used].sort((a, b) => a.length - b.length).map((k) => (
+                  <Glyph key={k} shape={k} size={52} cell={13} look="used" />
+                ))}
+              </View>
+            )}
+            <Btn label={s.close} quiet onPress={() => setSheet(null)} />
+          </Sheet>
+        )}
+      </Presence>
+      <Presence>
+        {sheet === 'restart' && (
+          <Sheet onClose={() => setSheet(null)}>
+            <Txt kind="title">{s.restart}</Txt>
+            <Btn label={s.restart} color={t.paper[1]} icon="restart" onPress={() => {
+                if (g.score > getData().best) update({ best: g.score });
+                again();
+              }} />
+            <Btn label={s.cancel} quiet onPress={() => setSheet(null)} />
+          </Sheet>
+        )}
+      </Presence>
+      {over && c.settled && (newBest || met) && (
+        <View style={{ position: 'absolute', left: 0, right: 0, top: '42%', zIndex: 60 }} pointerEvents="none">
+          <Burst size={110} delay={320} />
+        </View>
+      )}
+      <Presence>
+        {over && c.settled && (
+          <Sheet>
+            <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
+              {newBest ? s.newBest : met ? `${s.goalBeaten} · ${fill(s.plusHints, { n: GOAL_HINTS })}` : past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
+            </Txt>
+            <Txt kind="number" center style={{ fontSize: 64, lineHeight: 74 }}>
+              {num(g.score, lang)}
+            </Txt>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, justifyContent: 'center' }}>
+              {made.map((k) => (
+                <Glyph key={k} shape={k} size={made.length > 12 ? 30 : 42} cell={made.length > 12 ? 8 : 12} look="paper" />
               ))}
             </View>
-          )}
-          <Btn label={s.close} quiet onPress={() => setSheet(null)} />
-        </Sheet>
-      )}
-      {sheet === 'restart' && (
-        <Sheet onClose={() => setSheet(null)}>
-          <Txt kind="title">{s.restart}</Txt>
-          <Btn label={s.restart} color={t.paper[1]} icon="restart" onPress={() => {
-              if (g.score > getData().best) update({ best: g.score });
-              again();
-            }} />
-          <Btn label={s.cancel} quiet onPress={() => setSheet(null)} />
-        </Sheet>
-      )}
-      {over && c.settled && (
-        <Sheet>
-          <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
-            {newBest ? s.newBest : met ? `${s.goalBeaten} · ${fill(s.plusHints, { n: GOAL_HINTS })}` : past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
-          </Txt>
-          <Txt kind="number" center style={{ fontSize: 64, lineHeight: 74 }}>
-            {num(g.score, lang)}
-          </Txt>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, justifyContent: 'center' }}>
-            {made.map((k) => (
-              <Glyph key={k} shape={k} size={made.length > 12 ? 30 : 42} cell={made.length > 12 ? 8 : 12} look="paper" />
-            ))}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 8, marginVertical: 4 }}>
-            <Stat label={s.pairs} value={String(g.log.length)} />
-            {goal ? <Stat label={s.goalLabel} value={num(goal, lang)} /> : <Stat label={s.biggest} value={String(top)} />}
-            {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
-          </View>
-          {daily && !past && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
-          {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
-          {daily ? <Btn label={s.calendar} icon="calendar" quiet onPress={() => go({ name: 'days', day })} /> : <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />}
-        </Sheet>
-      )}
+            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 4 }}>
+              <Stat label={s.pairs} value={String(g.log.length)} />
+              {goal ? <Stat label={s.goalLabel} value={num(goal, lang)} /> : <Stat label={s.biggest} value={String(top)} />}
+              {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
+            </View>
+            {daily && !past && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
+            {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
+            {daily ? <Btn label={s.calendar} icon="calendar" quiet onPress={() => go({ name: 'days', day })} /> : <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />}
+          </Sheet>
+        )}
+      </Presence>
     </View>
   );
 }

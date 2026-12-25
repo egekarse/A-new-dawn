@@ -6,6 +6,7 @@ import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
 import { Btn, Sheet } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
+import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
 import type { Go } from './nav';
 import { Page } from './Page';
@@ -40,16 +41,18 @@ export function AlbumScreen({ go }: { go: Go }) {
           </View>
         ))}
       </Page>
-      {open && (
-        <Sheet onClose={() => setOpen(null)}>
-          <View style={{ alignItems: 'center', gap: 10 }}>
-            <Glyph shape={open} size={210} cell={52} look={n > 0 ? 'paper' : 'off'} />
-            <Txt kind="title">{keySize(open) === 1 ? s.square : fill(s.squares, { n: keySize(open) })}</Txt>
-            <Txt>{n === 0 ? s.notYet : n === 1 ? s.timesOnce : fill(s.timesPaired, { n })}</Txt>
-          </View>
-          <Btn label={s.close} quiet onPress={() => setOpen(null)} />
-        </Sheet>
-      )}
+      <Presence>
+        {open && (
+          <Sheet onClose={() => setOpen(null)}>
+            <View style={{ alignItems: 'center', gap: 10 }}>
+              <Glyph shape={open} size={210} cell={52} look={n > 0 ? 'paper' : 'off'} />
+              <Txt kind="title">{keySize(open) === 1 ? s.square : fill(s.squares, { n: keySize(open) })}</Txt>
+              <Txt>{n === 0 ? s.notYet : n === 1 ? s.timesOnce : fill(s.timesPaired, { n })}</Txt>
+            </View>
+            <Btn label={s.close} quiet onPress={() => setOpen(null)} />
+          </Sheet>
+        )}
+      </Presence>
     </>
   );
 }

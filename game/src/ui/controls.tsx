@@ -3,9 +3,9 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type Styl
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './Icon';
-import { useCalm } from './motion';
+import { COME, GO, useCalm, useLeaving } from './motion';
 import { Txt } from './text';
-import { edgeOf, T, useTheme } from './theme';
+import { edgeOf, useTheme } from './theme';
 
 /** Presses down into its own cut edge, like the paper pieces. */
 export function Btn({
@@ -102,38 +102,47 @@ export function IconBtn({
   );
 }
 
-/** A card that rises from the bottom edge, or sits in the middle on wide screens. */
-export function Sheet({ children, onClose, dim = true }: { children: ReactNode; onClose?: () => void; dim?: boolean }) {
+/**
+ * A card that rises from the bottom edge, or sits in the middle on wide screens. Put it in a Presence, so that it can leave too.
+ * `beside` is for a card that must not hide the board: a place next to it, a lighter veil, and the screen's own buttons stay in use.
+ */
+export function Sheet({ children, onClose, beside }: { children: ReactNode; onClose?: () => void; beside?: { x: number; w: number } | true }) {
   const t = useTheme();
   const calm = useCalm();
+  const leaving = useLeaving();
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const wide = width > 620;
-  const v = useSharedValue(calm ? 1 : 0);
+  const v = useSharedValue(0);
   useEffect(() => {
-    v.value = withTiming(1, { duration: T });
-  }, [v]);
+    v.value = leaving ? withTiming(0, GO) : withTiming(1, COME);
+  }, [v, leaving]);
   const back = useAnimatedStyle(() => ({ opacity: v.value }));
-  const card = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ translateY: (1 - v.value) * 60 }] }));
+  const card = useAnimatedStyle(() => ({
+    opacity: Math.min(1, v.value * 1.6),
+    transform: [{ translateY: calm ? 0 : (1 - v.value) * (wide ? 28 : 90) }, { scale: calm || !wide ? 1 : 0.95 + 0.05 * v.value }],
+  }));
+  const spot = beside && beside !== true && wide ? { position: 'absolute' as const, left: beside.x - 8, width: beside.w + 16 } : { width: '100%' as const, maxWidth: 520 };
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 50, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center' }]} pointerEvents="box-none" accessibilityViewIsModal={dim}>
-      {/* Without the dimming the way back at the top stays in view, so it has to work too. */}
-      {dim && (
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(27,10,32,0.45)' }, back]}>
-          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="" importantForAccessibility="no" />
-        </Animated.View>
-      )}
+    <View
+      style={[StyleSheet.absoluteFill, { zIndex: 50, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center' }]}
+      pointerEvents={leaving ? 'none' : 'box-none'}
+      accessibilityViewIsModal={!beside}
+    >
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: beside ? 'rgba(27,10,32,0.22)' : 'rgba(27,10,32,0.45)' }, back]} pointerEvents={beside ? 'none' : 'auto'}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="" importantForAccessibility="no" />
+      </Animated.View>
       <Animated.View
         style={[
+          spot,
           {
             backgroundColor: t.bg,
-            width: '100%',
-            maxWidth: 520,
             maxHeight: height - inset.top - 24,
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
             borderBottomLeftRadius: wide ? 28 : 0,
             borderBottomRightRadius: wide ? 28 : 0,
+            boxShadow: '0 8px 40px rgba(27,10,32,0.28)',
           },
           card,
         ]}
@@ -144,6 +153,24 @@ export function Sheet({ children, onClose, dim = true }: { children: ReactNode; 
       </Animated.View>
     </View>
   );
+}
+
+/** Text or anything else that changes while you look: the new one rises into place. `id` says when it is a new one. */
+export function Swap({ id, children, style }: { id: string; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Rise key={id} style={style}>
+      {children}
+    </Rise>
+  );
+}
+function Rise({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const calm = useCalm();
+  const v = useSharedValue(0);
+  useEffect(() => {
+    v.value = withTiming(1, COME);
+  }, [v]);
+  const move = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ translateY: calm ? 0 : (1 - v.value) * 12 }] }));
+  return <Animated.View style={[style, move]}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({

@@ -27,16 +27,17 @@ it('keeps bought lives above the usual five', () => {
 });
 it('hands every purchase out once', () => {
   const a = grant(NEW_WALLET, 'big_pack', 'r1', T0);
-  expect([a.lives, a.hints]).toEqual([30, 30]);
-  expect(spendLife(a, T0 + 1).lives).toBe(30);
-  expect(spendLife(a, T0 + 25 * 3_600_000).lives).toBe(29);
+  expect([a.lives, a.hints]).toEqual([45, 45]);
+  expect(spendLife(a, T0 + 1).lives).toBe(45);
+  expect(spendLife(a, T0 + 25 * 3_600_000).lives).toBe(44);
   expect(grant(a, 'big_pack', 'r1', T0)).toBe(a);
-  expect(grant(a, 'big_pack', 'r2', T0).lives).toBe(55);
+  expect(grant(a, 'big_pack', 'r2', T0).lives).toBe(85);
   expect(grant(a, 'something else', 'r3', T0)).toBe(a);
-  const u = grant(NEW_WALLET, 'unlimited', 'u1', T0);
-  expect(grant(u, 'unlimited', 'u2', T0).hints).toBe(u.hints);
-  expect(u.noAds).toBe(true);
-  expect(onOffer(u).map((p) => p.id)).toEqual(['unlimited', 'starter', 'big_pack', 'hints_10']);
+  const u = grant(grant(NEW_WALLET, 'no_ads', 'n1', T0), 'ultimate', 'u1', T0);
+  expect([u.lives, u.hints, u.noAds]).toEqual([105, 105, true]);
+  // Restored from the store account: nothing is handed out a second time.
+  expect(grant(u, 'ultimate', 'u2', T0 + 1)).toMatchObject({ lives: 105, hints: 105, freeUntil: u.freeUntil });
+  expect(onOffer(u).map((p) => p.id)).toEqual(['ultimate', 'starter', 'big_pack', 'lives_10', 'hints_15']);
 });
 it('spaces ads by levels, time and day, and never shows one to a buyer', () => {
   let w = finished(finished(NEW_WALLET));

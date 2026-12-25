@@ -70,7 +70,7 @@ An ad between levels needs three finished levels and four minutes since the last
 - Pick the final package name in `app.json` (`com.tipatip.game` is a placeholder). It cannot change after the first upload.
 - Set `STORE_BUILD=1` for store builds. It stops the build while the test ad ids or the test shop are still in it.
 - AdMob: create an app for each platform with one rewarded and one interstitial unit. App ids go into `app.config.js`, units into `src/shop/ids.ts`. Turn on the consent message for Europe under Privacy & messaging.
-- Create the products from `PRODUCTS` in `src/shop/rules.ts` with the same ids in both stores: `unlimited` and `no_ads` are bought once (non-consumable), the others are consumable. The app shows the prices the stores report.
+- Create the products from `PRODUCTS` in `src/shop/rules.ts` with the same ids in both stores: `ultimate` and `no_ads` are bought once (non-consumable), the others are consumable. The app shows the prices the stores report.
 - Answer the data safety and app privacy forms for AdMob, and publish `store/privacy.md` at a public address.
 - Create a release key, or let Expo or Google Play manage one.
 

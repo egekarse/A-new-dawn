@@ -24,6 +24,9 @@ import { outline } from './outline';
 import { Txt } from './text';
 import { edgeOf, mix, paperFor, useTheme } from './theme';
 
+/** The pairs of a solved level, and whether it was solved in one go. */
+export type Finished = { pairs: readonly string[]; star: boolean };
+
 export type Fx =
   | { id: number; kind: 'fade'; look: 'ghost' | 'paper'; cells: number[]; size: number }
   | { id: number; kind: 'pair'; pair: Pair; delay: number; label: string };
@@ -311,7 +314,7 @@ export function Board({
   numbers: boolean;
   fx: Fx[];
   /** The pairs of a level that has just been solved. */
-  finished?: readonly string[];
+  finished?: Finished;
   onCut: (cell: number) => void;
   /** Given when pieces are placed with taps. */
   onCell?: (cell: number) => void;
@@ -358,7 +361,7 @@ export function Board({
           </>
         )}
         {hint && !hover && <Ring g={g} u={u} cells={hint} color={t.ink} />}
-        {finished && <Finish g={g} u={u} shapes={finished} from={last?.b[0] ?? 0} delay={last ? last.delay + MEET_MS : null} />}
+        {finished && <Finish g={g} u={u} shapes={finished.pairs} star={finished.star} from={last?.b[0] ?? 0} delay={last ? last.delay + MEET_MS : null} />}
         {fx.map((f) => (f.kind === 'pair' ? <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} /> : <Fade key={f.id} g={g} u={u} look={f.look} cells={f.cells} size={f.size} />))}
         {onCell && <Cells g={g} u={u} hover={hover} onCell={onCell} />}
       </View>

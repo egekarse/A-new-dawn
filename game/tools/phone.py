@@ -225,7 +225,7 @@ def shop():
     find('^Thank you')
     sh('input swipe 540 700 540 1900 300')
     time.sleep(1)
-    find('^10 lives$')
+    find('^15 lives$')
     tap(find('^Watch an ad for a hint$'))
     time.sleep(12)
     shot('ad')
@@ -236,7 +236,7 @@ def shop():
     sh(f'am start -W -n {PKG}/.MainActivity')
     time.sleep(2)
     tap(find('^Shop$'))
-    find('^10 lives$')
+    find('^15 lives$')
     sh('input keyevent BACK')
     time.sleep(1)
 

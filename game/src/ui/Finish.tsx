@@ -4,6 +4,7 @@ import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withDe
 import { EMPTY, type Game } from '../engine/game';
 import { twins } from '../engine/shape';
 import { Blob, bounds, PAD } from './Blob';
+import { Medal } from './Medal';
 import { useCalm } from './motion';
 import { paperFor, useTheme } from './theme';
 
@@ -53,10 +54,11 @@ function Twins({ v, at, shape, u, x, y, color }: { v: SharedValue<number>; at: n
 const GAP = 0.6;
 
 /**
- * The end of a level: a wave runs out from where the last twins met, then every pair of this level comes back for a last look.
+ * The end of a level: a wave runs out from where the last twins met, every pair of this level comes back for a last look, and
+ * a seal is stamped above them.
  * delay is null when there was no last move to follow, and then, as with less motion, the picture simply stands there.
  */
-export function Finish({ g, u, shapes, from, delay }: { g: Game; u: number; shapes: readonly string[]; from: number; delay: number | null }) {
+export function Finish({ g, u, shapes, star, from, delay }: { g: Game; u: number; shapes: readonly string[]; star: boolean; from: number; delay: number | null }) {
   const t = useTheme();
   // The move that led here is forgotten once its animation is through, so keep what was true at the start.
   const [start] = useState({ from, delay });
@@ -73,8 +75,11 @@ export function Finish({ g, u, shapes, from, delay }: { g: Game; u: number; shap
   const wide = Math.max(...boxes.map((b) => b.w * 2 + GAP));
   const high = Array.from({ length: rows }, (_, r) => Math.max(...boxes.slice(r * cols, r * cols + cols).map((b) => b.h)));
   const tall = high.reduce((n, h) => n + h, 0) + (rows - 1) * GAP;
-  const z = Math.min(u * 0.92, (g.w * u * 0.9) / (wide * cols + (cols - 1) * 1.2), (g.h * u * 0.86) / tall);
-  const top = (g.h * u - tall * z) / 2;
+  const seal = Math.min(116, g.h * u * 0.27);
+  const air = seal * 0.24;
+  const z = Math.min(u * 0.92, (g.w * u * 0.9) / (wide * cols + (cols - 1) * 1.2), (g.h * u * 0.97 - seal - air) / tall);
+  const head = (g.h * u - seal - air - tall * z) / 2;
+  const top = head + seal + air;
   const [fx, fy] = [start.from % g.w, Math.floor(start.from / g.w)];
   const wave = paperFor(t, boxes.length ? twins(shapes.at(-1)!)[0].length : 1);
   return (
@@ -88,6 +93,9 @@ export function Finish({ g, u, shapes, from, delay }: { g: Game; u: number; shap
         const y = top + (high.slice(0, r).reduce((n, h) => n + h + GAP, 0) + (high[r]! - boxes[i]!.h) / 2) * z;
         return <Twins key={k} v={v} at={330 + i * STEP_MS} shape={k} u={z} x={cx - (boxes[i]!.w + GAP / 2) * z} y={y} color={paperFor(t, twins(k)[0].length)} />;
       })}
+      <View style={{ position: 'absolute', left: (g.w * u - seal) / 2, top: head }}>
+        <Medal size={seal} color={t.paper[star ? 0 : 1]!} star={star} delay={still ? null : (start.delay ?? 0) + 330 + shapes.length * STEP_MS + PART_MS * 0.6} />
+      </View>
     </View>
   );
 }

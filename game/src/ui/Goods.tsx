@@ -43,7 +43,7 @@ export function Lives({ onPress }: { onPress?: () => void }) {
   const wait = nextLife(w, now);
   const free = isFree(w, now);
   const n = free ? '∞' : lives;
-  const time = w.unlimited ? null : free ? clock(w.freeUntil - now) : wait === null ? null : clock(wait);
+  const time = free ? clock(w.freeUntil - now) : wait === null ? null : clock(wait);
   return (
     <Pressable
       onPress={onPress}

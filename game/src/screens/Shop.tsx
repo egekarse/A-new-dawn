@@ -12,7 +12,7 @@ import { edgeOf, useTheme } from '../ui/theme';
 import type { Go, Route } from './nav';
 import { Page } from './Page';
 
-const PAPER = { unlimited: 3, no_ads: 5, starter: 1, big_pack: 4, lives_5: 2, hints_10: 7 } as const;
+const PAPER = { ultimate: 3, starter: 1, big_pack: 4, no_ads: 5, lives_10: 2, hints_15: 7 } as const;
 
 /** One piece of paper for each pack. The whole card is the button. */
 function Card({ p, price, owned, busy, onBuy }: { p: Product; price?: string; owned: boolean; busy: boolean; onBuy: () => void }) {
@@ -72,12 +72,12 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
         <Count icon="hint" n={w.hints} />
       </View>
       <View style={{ gap: 10, marginBottom: 20 }}>
-        {!w.unlimited && <WatchBtn label={s.watchLife} onEarned={wallet.addLife} quiet />}
+        <WatchBtn label={s.watchLife} onEarned={wallet.addLife} quiet />
         <WatchBtn label={s.watchHint} onEarned={() => wallet.addHints(1)} quiet />
       </View>
       {asked && !prices && <Txt style={{ marginBottom: 14 }}>{s.shopClosed}</Txt>}
       {onOffer(w).map((p) => (
-        <Card key={p.id} p={p} price={prices?.[p.id]} owned={(p.id === 'unlimited' && w.unlimited) || (p.id === 'no_ads' && w.noAds)} busy={busy === p.id} onBuy={() => buy(p.id)} />
+        <Card key={p.id} p={p} price={prices?.[p.id]} owned={(p.id === 'ultimate' && w.ultimate) || (p.id === 'no_ads' && w.noAds)} busy={busy === p.id} onBuy={() => buy(p.id)} />
       ))}
       <Txt center accessibilityLiveRegion="polite" style={{ minHeight: 28 }}>
         {said ?? ''}
