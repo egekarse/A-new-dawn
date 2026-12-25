@@ -339,6 +339,8 @@ def fold():
         shot(name)
         # Still the same game if Back pauses it. A restarted app would be at home.
         sh('input keyevent BACK'); time.sleep(0.8); find('^Paused$'); tap_text('^Carry on$')
+    sh('input keyevent BACK'); time.sleep(0.5); sh('input keyevent BACK'); time.sleep(0.9); at_home()
+    sh('wm size 1840x2208'); sh('wm density 374'); time.sleep(3); at_home(); shot('fold-home')
     sh('wm size reset'); sh('wm density reset'); time.sleep(3)
 
 

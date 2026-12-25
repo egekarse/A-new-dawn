@@ -40,7 +40,7 @@ function Facing({ side, width, height, children }: { side: 'red' | 'blue'; width
 export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => void; onLeave: () => void }) {
   const BOARD = useBoard();
   const { s, save, reduced } = useStore();
-  const { width, height } = useWindowDimensions();
+  const { width, height, scale } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const [at, setAt] = useState(0);
   const edge = run.rounds[at].kind === 'race' ? 108 : 60;
@@ -406,7 +406,7 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: BOARD.bg }} {...touches}>
+    <View key={scale} style={{ flex: 1, backgroundColor: BOARD.bg }} {...touches}>
       <View style={[st.abs, st.top, { top: inset.top, left: Math.max(4, inset.left), right: Math.max(12, inset.right) }]}>
         <IconButton name={setup ? 'close' : 'pause'} label={setup ? s.close : s.paused} color={BOARD.text} onPress={() => (setup && at === 0 ? onLeave() : setPaused(true))} />
         <View style={{ flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center' }} accessible accessibilityRole="progressbar" accessibilityLabel={s.round(at + 1, run.rounds.length)}>

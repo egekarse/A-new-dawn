@@ -50,7 +50,7 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
   const t = useTheme();
   const BOARD = useBoard();
   const { s, save, set } = useStore();
-  const { width, height } = useWindowDimensions();
+  const { width, height, scale } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   useBack(() => { if (!step) return false; setStep(step - 1); });
@@ -85,7 +85,7 @@ export function Learn({ onDone, onClose, first }: { onDone: () => void; onClose:
   };
 
   return (
-    <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column', backgroundColor: t.bg }}>
+    <View key={scale} style={{ flex: 1, flexDirection: wide ? 'row' : 'column', backgroundColor: t.bg }}>
       <View style={{ width: paneW, height: paneH, backgroundColor: BOARD.bg, alignItems: 'center', justifyContent: 'center', paddingTop: step === 2 ? 0 : inset.top }}>
         {step === 0 && <Tilt size={art} />}
         {step === 1 && <Rise><Seats size={art + 30} ratio={width / height} red={s.red} blue={s.blue} /></Rise>}

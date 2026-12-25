@@ -19,7 +19,7 @@ const HERO = [['yildiz', 'pitrak'], ['kocboynuzu', 'goz'], ['n12', 'tarak'], ['g
 export function Home({ onPlay, onOpen }: { onPlay: (m: RunMode) => void; onOpen: (p: Place) => void }) {
   const t = useTheme();
   const { s, save, set } = useStore();
-  const { width, height } = useWindowDimensions();
+  const { width, height, scale } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const [today, setToday] = useState(() => dayKey(new Date()));
   useEffect(() => {
@@ -111,12 +111,12 @@ export function Home({ onPlay, onOpen }: { onPlay: (m: RunMode) => void; onOpen:
   );
 
   return wide ? (
-    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }}>
+    <View key={scale} style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }}>
       {hero}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>{body}</ScrollView>
     </View>
   ) : (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ flexGrow: 1 }}>{hero}{body}</ScrollView>
+    <ScrollView key={scale} style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ flexGrow: 1 }}>{hero}{body}</ScrollView>
   );
 }
 

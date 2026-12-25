@@ -1,6 +1,7 @@
 const { AndroidConfig, withAndroidManifest } = require('expo/config-plugins');
 
-/** Unfolding a phone changes its size and density at once. Without this Android starts the app again in mid-game. */
+/** Unfolding a phone changes its size and density at once. Without this Android starts the app again in mid-game.
+ *  Android then keeps drawing text and pictures at the old density, so every screen has `key={scale}` on its outer view and is built again. */
 const keepOnUnfold = (config) => withAndroidManifest(config, (c) => {
   const { $ } = AndroidConfig.Manifest.getMainActivityOrThrow(c.modResults);
   const has = ($['android:configChanges'] ?? '').split('|').filter(Boolean);

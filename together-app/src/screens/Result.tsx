@@ -15,7 +15,7 @@ import { TYPE, useTheme } from '../ui/theme';
 export function Result({ result, onAgain, onHome }: { result: Finished; onAgain: () => void; onHome: () => void }) {
   const t = useTheme();
   const { s, save, setWord, reduced } = useStore();
-  const { width } = useWindowDimensions();
+  const { width, scale } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const { band } = result;
   const w = Math.min(width - 40, 520);
@@ -38,7 +38,7 @@ export function Result({ result, onAgain, onHome }: { result: Finished; onAgain:
   const title = race ? (race[0] > race[1] ? s.redWins : s.blueWins) : s.resultTitle;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior="padding" enabled={Platform.OS !== 'web'}>
+    <KeyboardAvoidingView key={scale} style={{ flex: 1, backgroundColor: t.bg }} behavior="padding" enabled={Platform.OS !== 'web'}>
     <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingTop: inset.top + 28, paddingBottom: inset.bottom + 24, paddingHorizontal: 20 }}>
       <View style={{ width: w, alignSelf: 'center', gap: 22 }}>
