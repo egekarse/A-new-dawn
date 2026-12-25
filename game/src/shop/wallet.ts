@@ -7,7 +7,7 @@ import { adDue, adShown, addLives, canSpend, finished, grant, spendLife, watched
 const change = (f: (w: Wallet) => Wallet) => update((d) => ({ wallet: f(d.wallet) }));
 
 export const wallet = {
-  /** Pays for a fresh start. False when there is no life left. */
+  /** Pays for a failed level or a fresh start. False when there is no life left. */
   spend(): boolean {
     if (!canSpend(getData().wallet, Date.now())) return false;
     change((w) => spendLife(w, Date.now()));

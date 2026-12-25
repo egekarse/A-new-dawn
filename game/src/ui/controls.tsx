@@ -116,10 +116,13 @@ export function Sheet({ children, onClose, dim = true }: { children: ReactNode; 
   const back = useAnimatedStyle(() => ({ opacity: v.value }));
   const card = useAnimatedStyle(() => ({ opacity: v.value, transform: [{ translateY: (1 - v.value) * 60 }] }));
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 50, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center' }]} accessibilityViewIsModal>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: dim ? 'rgba(27,10,32,0.45)' : 'transparent' }, back]}>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="" importantForAccessibility="no" />
-      </Animated.View>
+    <View style={[StyleSheet.absoluteFill, { zIndex: 50, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center' }]} pointerEvents="box-none" accessibilityViewIsModal={dim}>
+      {/* Without the dimming the way back at the top stays in view, so it has to work too. */}
+      {dim && (
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(27,10,32,0.45)' }, back]}>
+          <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="" importantForAccessibility="no" />
+        </Animated.View>
+      )}
       <Animated.View
         style={[
           {

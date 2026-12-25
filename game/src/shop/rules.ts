@@ -1,11 +1,12 @@
 /**
  * Lives, hints and what the shop sells. No UI and no store in here.
  *
- * A life pays for starting a level over. Playing on, winning, Endless and Daily never cost one, and the first chapter is free
- * of all this. Lives come back with time. Hints are earned, watched for or bought.
+ * Failing a level takes a life at that moment, and so does giving up by starting over halfway. Undoing the failure or starting
+ * again after it costs nothing more. Without a life no level can be played. Winning, leaving, Endless and Daily never cost one,
+ * and the first chapter is free of all this. Lives come back with time. Hints are earned, watched for or bought.
  */
 export const MAX_LIVES = 5;
-export const LIFE_MS = 20 * 60_000;
+export const LIFE_MS = 15 * 60_000;
 /** Undos in one attempt at a level. */
 export const UNDOS = 5;
 /** Levels before this one know no lives, count no undos and hints, and are never followed by an ad. */

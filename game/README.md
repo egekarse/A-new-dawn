@@ -61,7 +61,7 @@ With the rules as they are, random play lasts 26 pieces, a casual player 45 and 
 
 ## Lives, ads and the shop
 
-All numbers are in `src/shop/rules.ts`, with tests. The first chapter is free of everything. From level 16 on an attempt has five undos and starting over costs a life; lives grow back every 20 minutes up to five. A level that is left waits as it is, so leaving neither costs a life nor saves one. Endless and Daily never cost a life. Hints are earned, watched for or bought.
+All numbers are in `src/shop/rules.ts`, with tests. The first chapter is free of everything. From level 16 on failing a level takes a life at that moment, and so does starting over halfway; undoing the failure or starting again after it costs nothing more, and without a life no level can be played. An attempt has five undos. Lives grow back every 15 minutes up to five. A level that is left waits as it is, so leaving neither costs a life nor saves one. Endless and Daily never cost a life. Hints are earned, watched for or bought.
 
 An ad between levels needs three finished levels and four minutes since the last one, eight a day at most, and never makes anyone wait. All other ads are by choice. `billing.native.ts` and `ads.native.ts` talk to the stores and to AdMob; the browser and builds with `EXPO_PUBLIC_TEST_SHOP=1` have a shop where nothing is charged. Purchases are not checked by a server, so a cheater can only cheat for themselves.
 
