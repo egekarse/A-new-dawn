@@ -17,12 +17,12 @@ const font = (n) => `url(data:font/ttf;base64,${fs.readFileSync(path.join(root, 
 const tape = (mm) => ({ mm, err: 3, how: 'tape' });
 const label = (mm) => ({ mm, err: 5, how: 'listed' });
 const words = {
-  en: ['Your hand is a\ntape measure', 'Will it get in?', 'Honest when\nit is close', 'See how to\ncarry it', 'Measure home\nonce', 'It learns\nyour hand'],
-  tr: ['Metren zaten\nelinde', 'İçeri girer mi?', 'Kesin değilse\nsöyler', 'Nasıl taşınacağını\ngör', 'Evi bir kez\nölç, yeter', 'Elini gitgide\ndaha iyi tanır'],
+  en: ['Your hand is a\ntape measure', 'Will it get in?', 'Honest when\nit is close', 'See how to\ncarry it', 'Measure home\nonce', 'In the shop,\ncompare', 'It learns\nyour hand'],
+  tr: ['Metren zaten\nelinde', 'İçeri girer mi?', 'Kesin değilse\nsöyler', 'Nasıl taşınacağını\ngör', 'Evi bir kez\nölç, yeter', 'Mağazada\nkarşılaştır', 'Elini gitgide\ndaha iyi tanır'],
 };
-const grounds = ['#F3F2EE', '#D7A667', '#2A5BD7', '#F3F2EE', '#182036', '#2A5BD7'];
+const grounds = ['#F3F2EE', '#D7A667', '#2A5BD7', '#F3F2EE', '#182036', '#D7A667', '#2A5BD7'];
 
-/** Six screens of the app, in one language. Phone size in points; pictures come out at `dpr`. */
+/** Seven screens of the app, in one language. Phone size in points; pictures come out at `dpr`. */
 async function screens(browser, url, lang, w, h, dpr) {
   const tr = lang === 'tr';
   const make = async (theme) => {
@@ -64,6 +64,11 @@ async function screens(browser, url, lang, w, h, dpr) {
   await snap(d.p);
   await d.ctx.close();
   const l = await make('light');
+  await l.id('tab-measure').click();
+  await l.p.getByRole('button', { name: tr ? 'Kayıtlı bir ölçüyle karşılaştır' : 'Compare with a size you kept' }).last().click(); await l.p.waitForTimeout(400);
+  await l.p.getByRole('button', { name: tr ? /^Mutfak boşluğu, Genişlik/ : /^Kitchen gap, Width/ }).last().click(); await l.p.waitForTimeout(400);
+  for (let i = 0; i < 3; i++) await l.id('hop-field').click();
+  await snap(l.p);
   await l.p.getByRole('button', { name: tr ? 'Ayarlar' : 'Settings', exact: true }).last().click(); await l.p.waitForTimeout(300);
   await l.p.getByRole('button', { name: tr ? 'Elin' : 'Your hand', exact: true }).last().click();
   await snap(l.p);
