@@ -27,6 +27,26 @@ def shot(name):
     print('shot ', name, flush=True)
 
 
+def picture():
+    raw = adb('exec-out', 'screencap', binary=True)
+    w, h = int.from_bytes(raw[:4], 'little'), int.from_bytes(raw[4:8], 'little')
+    return w, h, raw[len(raw) - w * h * 4:]
+
+
+def differs(a, b):
+    """Share of the screen, status bar left out, that is clearly another colour. Looks at every third pixel."""
+    if a[:2] != b[:2]:
+        return 1.0
+    w, h = a[:2]
+    seen = off = 0
+    for y in range(h // 16, h, 3):
+        p, q = a[2][y * w * 4:(y + 1) * w * 4], b[2][y * w * 4:(y + 1) * w * 4]
+        seen += w // 3
+        if p != q:
+            off += sum(any(abs(p[x + i] - q[x + i]) > 48 for i in range(3)) for x in range(0, w * 4 - 11, 12))
+    return off / seen
+
+
 def box(n):
     return tuple(map(int, re.findall(r'-?\d+', n.get('bounds'))))
 
@@ -219,6 +239,38 @@ time.sleep(3)
 adb('shell', 'input', 'keyevent', 'BACK')
 time.sleep(1)
 tap("Don't save")
+
+# Text and drawings must be redrawn for the new density too: compare with a fresh start at that density.
+def three(name):
+    out = []
+    for tab in ('measure', 'fit', 'book'):
+        tap(f'tab-{tab}')
+        time.sleep(2)
+        shot(f'{name}-{tab}')
+        out.append(picture())
+    return out
+
+
+def restart():
+    adb('shell', 'am', 'force-stop', APP)
+    launch()
+
+
+restart()
+three('09-before')
+adb('shell', 'wm', 'size', '1768x2208')
+adb('shell', 'wm', 'density', '330')
+time.sleep(4)
+opened = three('09-opened')
+restart()
+for tab, a, b in zip(('measure', 'fit', 'book'), opened, three('09-fresh')):
+    d = differs(a, b)
+    print(f'differs {tab}: {d:.2%}', flush=True)
+    if d > 0.002:
+        problems.append(f'{tab}: {d:.2%} of the screen is drawn differently after unfolding than on a fresh start')
+adb('shell', 'wm', 'size', 'reset')
+adb('shell', 'wm', 'density', 'reset')
+time.sleep(3)
 
 # The largest text the phone offers.
 adb('shell', 'settings', 'put', 'system', 'font_scale', '1.6')
