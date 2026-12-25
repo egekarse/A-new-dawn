@@ -172,34 +172,21 @@ def play(kind, port):
 
     def reminders():
         p.press('^Settings')
-        for _ in range(5):
-            y = p.find('^Reminders$')
-            if y[3] < 500:
-                break
-            p.finger(200, 560, (400, 200, 260), (300, 200, 260))
-            time.sleep(0.8)
+        # In view without scrolling on both devices.
+        p.find('^Reminders$')
         screen = p.nodes()
         top = max(n[3] for n in screen if n[0] == 'Reminders')
         on = middle(min((n[2:] for n in screen if n[0] == 'On' and n[3] > top and n[4] > n[2]), key=lambda b: b[1]))
         p.tap(*on)
-        for tries in range(6):
+        for _ in range(6):
             time.sleep(2)
             p.shot('ask')
             try:
                 p.call('POST', p.session + '/alert/accept', {})
                 break
             except RuntimeError:
-                print('no question yet', on, flush=True)
+                pass
         else:
-            # Tells a lost touch from a silent phone.
-            log = simctl('spawn', p.id, 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate', f'eventMessage CONTAINS "{PKG}" AND (eventMessage CONTAINS[c] "authoriz" OR eventMessage CONTAINS[c] "alert" OR subsystem CONTAINS[c] "usernotif")').stdout
-            print('\n'.join(l[:300] for l in log.splitlines()[-40:]), flush=True)
-            p.press('^Dim$')
-            p.shot('ask-dim')
-            p.press('^Match phone$')
-            p.call('POST', p.session + '/wda/tap', {'x': on[0], 'y': on[1]})
-            time.sleep(4)
-            p.shot('ask-again')
             raise RuntimeError('no question from the phone')
         time.sleep(2)
         # Only shown once the phone has agreed.
