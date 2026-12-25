@@ -42,3 +42,9 @@ yarn-error.*
 
 *.apk
 *.aab
+
+# from the emulator and simulator tests
+/phone
+/iphone
+/built
+__pycache__/

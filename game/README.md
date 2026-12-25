@@ -22,6 +22,8 @@ npm run check        # types and tests
 
 Every push that touches `game/` also builds an APK in GitHub Actions: open the run, download `tipatip-apk`. It is signed with the public debug key, so it is for trying the game and not for a store.
 
+The same run plays the APK on an Android emulator, and a second one plays a build on an iPhone and an iPad simulator. Both keep pictures of every step as `tipatip-phone` and `tipatip-iphone`.
+
 ## Where things are
 
 | Path | What |

@@ -2,7 +2,7 @@ name: Game (Tıpatıp)
 
 on:
   push:
-    paths: ['game/**', '.github/workflows/game.yml', '!game/store/**', '!game/**/*.md', '!game/tools/phone.py']
+    paths: ['game/**', '.github/workflows/game.yml', '!game/store/**', '!game/**/*.md', '!game/tools/**']
   workflow_dispatch:
 
 permissions:

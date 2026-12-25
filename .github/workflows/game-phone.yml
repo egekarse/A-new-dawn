@@ -3,7 +3,7 @@ name: Game (Tıpatıp) on an Android emulator
 # Plays the last APK of this branch. Runs when the script changes, and after every APK build.
 on:
   push:
-    paths: ['game/tools/phone.py', '.github/workflows/game-phone.yml']
+    paths: ['game/tools/phone.py', 'game/tools/plays.py', '.github/workflows/game-phone.yml']
   workflow_call:
 
 permissions:

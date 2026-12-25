@@ -2,12 +2,11 @@
 
 Needs adb and one running emulator:  python3 tools/phone.py tipatip.apk
 """
-import json, os, re, subprocess, sys, tempfile, time
+import os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-LEVELS = json.load(open(os.path.join(HERE, '../src/data/levels.json')))
-PIECES = {'1': [(0, 0)], '2': [(0, 0), (1, 0)], 'I': [(0, 0), (1, 0), (2, 0)], 'L': [(0, 0), (1, 0), (0, 1)]}
+from plays import LEVELS, cell_at, daily_game, drop
+
 OUT = 'phone'
 os.makedirs(OUT, exist_ok=True)
 failed = []
@@ -66,36 +65,20 @@ def check(name, f):
         shot('fail-' + re.sub(r'\W+', '-', name))
 
 
-norm = lambda p: sorted((x - min(a for a, _ in p), y - min(b for _, b in p)) for x, y in p)
-
-
-def turned(p, n):
-    for _ in range(n):
-        p = [(-y, x) for x, y in p]
-    return norm(p)
-
-
 def move(screen, w, density, slot, kind, dealt, cells):
-    """Turns a piece of the tray until it matches the cells, and drags it there. dealt: the turns it already has."""
     box = lambda name: next(n[2:] for n in screen if n[1].endswith(name))
-    board, piece = box('board'), box(f'piece-{slot}')
-    u = (board[2] - board[0]) / w
-    at = [(c % w, c // w) for c in cells]
-    for _ in range(next(r for r in range(4) if turned(PIECES[kind], dealt + r) == norm(at))):
+    piece = box(f'piece-{slot}')
+    turns, x, y = drop(box('board'), w, density, kind, dealt, cells)
+    for _ in range(turns):
         tap(piece)
         time.sleep(0.25)
-    x0, y0 = min(x for x, _ in at), min(y for _, y in at)
-    pw, ph = (max(x for x, _ in at) - x0 + 1) * u, (max(y for _, y in at) - y0 + 1) * u
-    # The piece floats above the finger, so the finger ends lower.
-    tx, ty = board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph / 2 + ph / 2 + 46 * density
-    sh(f'input swipe {(piece[0] + piece[2]) // 2} {(piece[1] + piece[3]) // 2} {tx:.0f} {ty:.0f} 450')
+    sh(f'input swipe {(piece[0] + piece[2]) // 2} {(piece[1] + piece[3]) // 2} {x:.0f} {y:.0f} 450')
     time.sleep(0.5)
 
 
 def cut(screen, w, cell):
-    board = next(n[2:] for n in screen if n[1].endswith('board'))
-    u = (board[2] - board[0]) / w
-    sh(f'input tap {board[0] + (cell % w + 0.5) * u:.0f} {board[1] + (cell // w + 0.5) * u:.0f}')
+    x, y = cell_at(next(n[2:] for n in screen if n[1].endswith('board')), w, cell)
+    sh(f'input tap {x:.0f} {y:.0f}')
     time.sleep(1)
 
 
@@ -118,30 +101,22 @@ def solve(i, density):
 
 
 def daily(density):
-    """Plays today's whole daily game the way tools/bots.cpp would, over its first stone, and shares the result."""
-    seed = 2166136261
-    for c in 'daily ' + sh('date +%F').strip():
-        seed = ((seed ^ ord(c)) * 16777619) & 0xFFFFFFFF
-    bots = os.path.join(tempfile.mkdtemp(), 'bots')
-    subprocess.run(['g++', '-O3', '-std=c++20', '-w', '-o', bots, os.path.join(HERE, 'bots.cpp')], check=True)
-    *moves, end = subprocess.run([bots, 'moves', str(seed - 2**32 if seed >= 2**31 else seed)], capture_output=True, text=True, check=True).stdout.split('\n')[:-1]
-    score, pairs = end.split()[1:]
+    """Plays today's whole daily game, over its first stone, and shares the result."""
+    moves, score, pairs = daily_game(sh('date +%F').strip())
     tap(find(r'^Daily\.'))
     time.sleep(1.5)
     screen = nodes()
     counting = stone = False
-    for line in moves:
-        slot, dealt, *cells = map(int, line.split())
+    for slot, kind, dealt, cells in moves:
         if slot < 0:
             tap(find('^Scissors'))
             time.sleep(0.3)
             cut(screen, 7, cells[0])
         else:
-            straight = len({c % 7 for c in cells}) == 1 or len({c // 7 for c in cells}) == 1
-            move(screen, 7, density, slot, {1: '1', 2: '2', 3: 'I' if straight else 'L'}[len(cells)], dealt, cells)
-        fresh_count = any('5 pairs until' in x[0] for x in nodes())
-        counting |= not fresh_count
-        if counting and fresh_count and not stone:
+            move(screen, 7, density, slot, kind, dealt, cells)
+        restarted = any('5 pairs until' in x[0] for x in nodes())
+        counting |= not restarted
+        if counting and restarted and not stone:
             # The counter has started again, so the first stone is down.
             stone = True
             time.sleep(1)
