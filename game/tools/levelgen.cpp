@@ -313,7 +313,8 @@ static const Cfg CH[] = {{5, 5, 1, 2, 1, 1, 2, 4, 0, 0, 0, 0.6, 2.6, false, fals
                          {5, 6, 2, 4, 1, 2, 3, 6, 0, 0, 3, 2.4, 6.6, false, false},    // 5 Used up
                          {6, 6, 2, 4, 1, 3, 3, 6, 0, 3, 0, 3.0, 6.6, false, false},    // 6 Stones
                          {5, 5, 2, 3, 1, 2, 3, 6, 1, 0, 0, 2.6, 5.6, false, false},    // 7 Scissors
-                         {7, 7, 4, 6, 3, 4, 3, 8, 2, 2, 0, 0, 99, false, false}};      // 8 Everything, too big to solve fully
+                         {7, 7, 4, 6, 3, 4, 3, 8, 2, 2, 0, 0, 99, false, false},       // 8 Everything, too big to solve fully
+                         {5, 5, 2, 3, 2, 3, 2, 4, 0, 0, 0, 0.6, 4.6, false, false}};   // 9 Two or three small pairs, for the first chapters
 
 static string rowsOf(u64 b, u64 st) {
   string rows;

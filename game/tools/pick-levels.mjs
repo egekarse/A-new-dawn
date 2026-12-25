@@ -12,9 +12,16 @@ const HAND = {
   6: { b: '.oo../oo.../...../.oo../..o..', p: '1', a: [['1', 23]] },
   // Both single squares are used up, so they have to grow before they match.
   8: { b: '...../.o.../...../...o./.....', p: '11', u: ['1'], a: [['1', 7], ['1', 13]] },
+  // A first taste of the scissors, long before their chapter.
+  10: { b: '...../...../ooooo/...../.....', p: '', s: 1, a: [['x', 12]] },
+  // Two single squares set apart pair at once, and then the last two have no twin. Building pairs of two works.
+  12: { b: '.../.../...', p: '1111', a: [['1', 0], ['1', 1], ['1', 6], ['1', 7]] },
   // The first empty board.
   46: { b: '.../.../...', p: '211', a: [['2', 0, 1], ['1', 6], ['1', 7]] },
 };
+
+/** Levels of chapter 1 with more than one pair, so that something happens on the board more often. */
+const DOUBLES = { 7: 2, 9: 2, 13: 2, 15: 3 };
 
 /**
  * What makes a good level differs by chapter.
@@ -39,6 +46,12 @@ const RULES = {
 };
 
 const pool = process.argv.slice(2).flatMap((f) => readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)));
+const doubles = pool.filter((l) => l.c === 9 && l.sol <= (l.pairs === 3 ? 40 : 8)).sort((a, b) => a.d - b.d);
+for (const [n, pairs] of Object.entries(DOUBLES)) {
+  // Later ones come from further along the list, so they are harder.
+  const list = doubles.filter((l) => l.pairs === pairs && l.blobs <= (pairs === 3 ? 4 : 3));
+  HAND[n] = pairs === 3 ? list[0] : list[Math.floor(list.length * { 7: 0.02, 9: 0.2, 13: 0.55 }[n])];
+}
 const out = [];
 for (let c = 1; c <= 8; c++) {
   const { keep = () => true, ugly = () => 0, hard = (l) => l.d + 0.35 * Math.max(0, 1.6 - Math.log10(l.sol + 1)) + 0.15 * l.p.length } = RULES[c];
@@ -61,7 +74,9 @@ for (let c = 1; c <= 8; c++) {
     const from = Math.floor((k / per) * part.length);
     const to = Math.max(from + 1, Math.floor(((k + 1) / per) * part.length));
     // Few solutions make a level about one idea instead of luck.
-    const slice = part.slice(from, to).sort((a, b) => ugly(a) + Math.log10(a.sol + 1) - ugly(b) - Math.log10(b.sol + 1)).slice(0, Math.max(4, Math.ceil((to - from) / 8)));
+    // Every other level should have two pairs to win.
+    const cost = (l) => ugly(l) + Math.log10(l.sol + 1) + ([2, 5, 6, 7].includes(c) && n % 2 && l.pairs < 2 ? 4 : 0);
+    const slice = part.slice(from, to).sort((a, b) => cost(a) - cost(b)).slice(0, Math.max(4, Math.ceil((to - from) / 8)));
     const l = slice.find((q) => q.p !== before && (c !== 4 || q.b !== board)) ?? slice[0];
     before = l.p;
     board = l.b;
