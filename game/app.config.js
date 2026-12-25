@@ -19,5 +19,7 @@ module.exports = ({ config }) => {
     if (process.env.EXPO_PUBLIC_TEST_SHOP === '1') throw new Error('A store build cannot have the test shop.');
   }
   config.plugins.push('expo-iap', ['react-native-google-mobile-ads', { androidAppId: ADMOB_APP.android, iosAppId: ADMOB_APP.ios, delayAppMeasurementInit: true }]);
+  // The ad library opens a Room database at start and finds its class by name. The shrinker removes that constructor, and the app dies.
+  config.plugins.push(['expo-build-properties', { android: { extraProguardRules: '-keep class * extends androidx.room.RoomDatabase { <init>(); }' } }]);
   return keepOnUnfold(config);
 };
