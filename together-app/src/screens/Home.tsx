@@ -8,7 +8,7 @@ import { TileArtView } from '../ui/Board';
 import { feel } from '../ui/feel';
 import { Icon, IconName, Motif, Rise, Segments, Txt } from '../ui/parts';
 import { useStore } from '../ui/store';
-import { BOARD, useTheme } from '../ui/theme';
+import { BOARD, BoardContext, useTheme } from '../ui/theme';
 
 export type Place = 'kilim' | 'words' | 'settings' | 'note';
 const MODE_MOTIF: Record<Mode, string> = { match: 'goz', trail: 'kus', thread: 'suyolu', race: 'yildiz' };
@@ -38,7 +38,9 @@ export function Home({ onPlay, onOpen }: { onPlay: (m: RunMode) => void; onOpen:
   const cols = wide ? 2 : 3;
   const rows = wide ? Math.max(3, Math.round(heroH / (heroW / 2 / 0.8))) : 1;
 
+  // The picture at the top stays dark, whichever board is played on.
   const hero = (
+    <BoardContext.Provider value={BOARD}>
     <View style={{ width: heroW, height: heroH, backgroundColor: BOARD.bg, flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden', paddingTop: wide ? 0 : inset.top }} accessible={false} importantForAccessibility="no-hide-descendants" aria-hidden>
       {Array.from({ length: cols * rows }, (_, i) => {
         const [red, blue] = HERO[(((no + i) % HERO.length) + HERO.length) % HERO.length];
@@ -47,6 +49,7 @@ export function Home({ onPlay, onOpen }: { onPlay: (m: RunMode) => void; onOpen:
         return <View key={i} style={{ width: w, height: h }}><TileArtView tile={{ red, blue }} w={w} h={h} stretch={STRETCH[1]} cover={1} pad={4} /></View>;
       })}
     </View>
+    </BoardContext.Provider>
   );
 
   const body = (
