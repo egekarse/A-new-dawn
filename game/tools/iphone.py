@@ -40,18 +40,29 @@ class Phone:
         r = simctl('install', self.id, APP)
         assert not r.returncode, r.stderr
         run = glob.glob(f'{DRIVER}/Build/Products/*.xctestrun')[0]
-        self.driver = subprocess.Popen(
-            ['xcodebuild', 'test-without-building', '-xctestrun', run, '-destination', f'id={self.id}'],
-            stdout=open(f'{OUT}/driver-{kind}.txt', 'w'), stderr=subprocess.STDOUT, env={**os.environ, 'TEST_RUNNER_USE_PORT': str(port)})
-        for _ in range(90):
-            try:
-                self.call('GET', '/status')
+        # On a busy Mac the driver can need minutes, and now and then it never comes up; then a second start helps.
+        for _ in range(3):
+            self.driver = subprocess.Popen(
+                ['xcodebuild', 'test-without-building', '-xctestrun', run, '-destination', f'id={self.id}'],
+                stdout=open(f'{OUT}/driver-{kind}.txt', 'w'), stderr=subprocess.STDOUT, env={**os.environ, 'TEST_RUNNER_USE_PORT': str(port)})
+            if self.answers(600):
                 break
-            except OSError:
-                time.sleep(2)
+            print('the driver did not start, once more', flush=True)
+            self.driver.terminate()
+            self.driver.wait()
         else:
             raise SystemExit('the driver did not start:\n' + open(f'{OUT}/driver-{kind}.txt').read()[-3000:])
         self.open()
+
+    def answers(self, seconds):
+        end = time.time() + seconds
+        while time.time() < end and self.driver.poll() is None:
+            try:
+                self.call('GET', '/status')
+                return True
+            except (OSError, RuntimeError):
+                time.sleep(2)
+        return False
 
     def call(self, method, path, body=None):
         q = urllib.request.Request(f'http://127.0.0.1:{self.port}{path}', method=method, headers={'Content-Type': 'application/json'}, data=None if body is None else json.dumps(body).encode())
