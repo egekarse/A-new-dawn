@@ -9,18 +9,18 @@ import { ALBUM_TOTAL, DAILY_PIECES, FAMILIES, levelGame } from '../engine/game';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { useAskToRemind } from '../remind/ask';
 import { useStore } from '../store';
-import { Blob, bounds, PAD } from '../ui/Blob';
+import { bounds, PAD } from '../ui/Blob';
 import { IconBtn } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
 import { Lives } from '../ui/Goods';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { useLanding } from '../ui/intro';
 import { Logo, LOGO_H, LOGO_W } from '../ui/Logo';
 import { MiniBoard } from '../ui/MiniBoard';
 import { Offer } from '../ui/Offer';
 import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
-import { mix, useTheme } from '../ui/theme';
+import { edgeOf, mix, THEMES, useTheme } from '../ui/theme';
 import type { Go } from './nav';
 
 type Cell = readonly [number, number];
@@ -37,7 +37,7 @@ function read(plan: string) {
  * The menu is four pieces that fit together: K the levels, E Endless, D the daily game, T the trophies. The taller the screen,
  * the more rows. The boxes say where the words and the picture of a piece go, in squares.
  */
-type Plan = { cols: number; rows: number; cells: ReturnType<typeof read>; k: Box; e: Box; arm: Box; d: Box; /** Where the date stands. */ foot: Box; t: Box };
+type Plan = { cols: number; rows: number; cells: ReturnType<typeof read>; k: Box; e: Box; arm: Box; d: Box; /** Where its button stands. */ foot: Box; t: Box };
 const TALL: Plan[] = [
   { cols: 4, rows: 7, cells: read('KKKE/KKKE/KKKE/KKKE/DDEE/DDEE/DTTT'), k: { x: 0, y: 0, w: 3, h: 4 }, e: { x: 2, y: 4, w: 2, h: 2 }, arm: { x: 3, y: 0, w: 1, h: 4 }, d: { x: 0, y: 4, w: 2, h: 2 }, foot: { x: 0, y: 6, w: 1, h: 1 }, t: { x: 1, y: 6, w: 3, h: 1 } },
   { cols: 4, rows: 6, cells: read('KKKE/KKKE/KKKE/DDEE/DDEE/DTTT'), k: { x: 0, y: 0, w: 3, h: 3 }, e: { x: 2, y: 3, w: 2, h: 2 }, arm: { x: 3, y: 0, w: 1, h: 3 }, d: { x: 0, y: 3, w: 2, h: 2 }, foot: { x: 0, y: 5, w: 1, h: 1 }, t: { x: 1, y: 5, w: 3, h: 1 } },
@@ -45,10 +45,20 @@ const TALL: Plan[] = [
 ];
 const WIDE: Plan = { cols: 8, rows: 5, cells: read('KKKKEEEE/KKKKEEEE/KKKKEDDD/KKKKEDDD/KTTTTDDD'), k: { x: 0, y: 0, w: 4, h: 4 }, e: { x: 4, y: 0, w: 4, h: 2 }, arm: { x: 4, y: 2, w: 1, h: 2 }, d: { x: 5, y: 2, w: 3, h: 3 }, foot: { x: 7, y: 2, w: 1, h: 1 }, t: { x: 1, y: 4, w: 4, h: 1 } };
 
+/** How thick the pieces are, in squares. */
+const DEEP = 0.11;
+
 function Tile({ cells, u, color, label, intro, from, onPress, children }: { cells: Cell[]; u: number; color: string; label: string; intro: boolean; /** Order and side for the first start. */ from: { i: number; x?: number; y?: number }; onPress: () => void; children: ReactNode }) {
   const b = bounds(cells);
   const down = useSharedValue(0);
-  const move = useAnimatedStyle(() => ({ transform: [{ scale: 1 - down.value * 0.03 }] }));
+  const deep = u * DEEP;
+  // The face sinks into its own edge, like a key.
+  const move = useAnimatedStyle(() => ({ transform: [{ translateY: down.value * deep * 0.8 }] }));
+  const id = cells.join(';');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const d = useMemo(() => outline(cells.map(([x, y]) => [x - b.x, y - b.y] as const), u, u * 0.06, u * 0.25, u * 0.12, PAD * u), [id, u]);
+  const size = { width: (b.w + 2 * PAD) * u, height: (b.h + 2 * PAD) * u };
+  const under = { position: 'absolute' as const, left: -PAD * u, top: -PAD * u };
   const land = useLanding(intro, 620 + from.i * 80, { x: (from.x ?? 0) * u, y: (from.y ?? 0) * u });
   const press = {
     onPress,
@@ -57,10 +67,17 @@ function Tile({ cells, u, color, label, intro, from, onPress, children }: { cell
   };
   return (
     <Animated.View style={[{ position: 'absolute', left: b.x * u, top: b.y * u, width: b.w * u, height: b.h * u }, land]} pointerEvents="box-none">
+      <View style={under} pointerEvents="none">
+        <Svg {...size}>
+          <Path d={d} fill={edgeOf(color)} transform={`translate(0 ${deep})`} />
+        </Svg>
+      </View>
       {/* As large as its parent: Android finds nothing outside of the bounds of a view. */}
       <Animated.View style={[{ flex: 1 }, move]} pointerEvents="box-none">
-        <View style={{ position: 'absolute', left: -PAD * u, top: -PAD * u }} pointerEvents="none">
-          <Blob cells={cells} u={u} color={color} />
+        <View style={under} pointerEvents="none">
+          <Svg {...size}>
+            <Path d={d} fill={color} />
+          </Svg>
         </View>
         {/* One touch area per square, so the shape itself is the button. */}
         {cells.map(([x, y], i) => (
@@ -86,7 +103,7 @@ function Tile({ cells, u, color, label, intro, from, onPress, children }: { cell
 
 const spot = (b: Box, u: number, pad = 0.2) => ({ position: 'absolute' as const, left: (b.x + pad) * u, top: (b.y + pad) * u, width: (b.w - pad * 2) * u, height: (b.h - pad * 2) * u });
 
-function Words({ title, note, u, big }: { title: string; note: string; u: number; big?: boolean }) {
+function Words({ title, note, u, big }: { title: string; note?: string; u: number; big?: boolean }) {
   const t = useTheme();
   const size = big ? Math.min(44, u * 0.4) : Math.min(30, u * 0.27);
   return (
@@ -94,9 +111,31 @@ function Words({ title, note, u, big }: { title: string; note: string; u: number
       <Txt kind="title" color={t.onPaper} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: size, lineHeight: size * 1.3 }}>
         {title}
       </Txt>
-      <Txt kind="small" color={t.onPaper} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: Math.min(18, Math.max(12, u * 0.16)), lineHeight: Math.min(24, Math.max(16, u * 0.21)), opacity: 0.92 }}>
-        {note}
-      </Txt>
+      {note !== undefined && (
+        <Txt kind="small" color={t.onPaper} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: Math.min(18, Math.max(12, u * 0.16)), lineHeight: Math.min(24, Math.max(16, u * 0.21)), opacity: 0.92 }}>
+          {note}
+        </Txt>
+      )}
+    </View>
+  );
+}
+
+/** The pale button on a piece. It only shows where to press: the whole piece is the button. */
+function Knob({ icon, color, u, label }: { icon: IconName; color: string; u: number; label?: string }) {
+  const h = Math.max(38, Math.min(60, u * 0.54));
+  const cream = THEMES.light.bg;
+  return (
+    <View style={{ height: h + 4, width: label ? '100%' : h, borderRadius: label ? h * 0.36 : h / 2, backgroundColor: mix(color, '#1B0A20', 0.42), paddingBottom: 4 }}>
+      <View style={{ flex: 1, borderRadius: label ? h * 0.36 : h / 2, backgroundColor: cream, flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ marginLeft: icon === 'play' && !label ? h * 0.07 : 0 }}>
+          <Icon name={icon} size={h * 0.42} color={label ? THEMES.light.ink : mix(color, '#1B0A20', 0.12)} solid={icon === 'play'} />
+        </View>
+        {label && (
+          <Txt kind="button" color={THEMES.light.ink} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: Math.min(23, h * 0.4), lineHeight: Math.min(30, h * 0.54) }}>
+            {label}
+          </Txt>
+        )}
+      </View>
     </View>
   );
 }
@@ -151,11 +190,11 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const deep = (c: string, k = 0.2) => mix(c, '#1B0A20', k);
 
   // Pictures on the pieces.
-  const words = Math.min(76, u * 0.75);
+  const words = Math.min(57, Math.max(36, u * 0.52)) + Math.max(38, Math.min(60, u * 0.54)) + 4 + u * 0.08;
   const bu = Math.min((plan.k.w - 0.4) * u / board.w, ((plan.k.h - 0.4) * u - words - u * 0.12) / board.h, u * 0.62);
   const wu = Math.min(((plan.d.w - 0.4) * u) / 7, 40);
   const strip = plan.d.h > 1;
-  const mine = got.slice(-(plan.t.w > 3 ? 4 : 2));
+  const mine = got.slice(-(plan.t.w > 3 ? 3 : 1));
   const arm = Math.round(plan.arm.h / 0.72);
 
   const name = <Logo u={lu} intro={intro} />;
@@ -175,9 +214,9 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
                 <MiniBoard g={board} u={bu} well={deep(blue, 0.24)} ink={t.onPaper} stone={mix(blue, t.onPaper, 0.4)} />
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }} pointerEvents="box-none">
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} pointerEvents="box-none">
                 <View pointerEvents="none">
-                  <Words big title={s.classic} note={all ? count : fill(s.level, { n: index + 1 })} u={u} />
+                  <Words big title={s.classic} u={u} />
                 </View>
                 <Pressable
                   onPress={() => go({ name: 'levels' })}
@@ -192,12 +231,15 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
                   </Txt>
                 </Pressable>
               </View>
+              <View style={{ marginTop: u * 0.08 }} pointerEvents="none">
+                <Knob icon={all ? 'grid' : 'play'} color={blue} u={u} label={all ? s.levels : fill(s.level, { n: index + 1 })} />
+              </View>
             </View>
           </Tile>
           <Tile intro={intro} from={{ i: 1, x: 0.6 }} cells={plan.cells.E} u={u} color={coral} label={`${s.endless}. ${best ? fill(s.best, { n: num(best, lang) }) : s.bestNone}`} onPress={() => go({ name: 'endless' })}>
             <View style={[spot(plan.arm, u, 0.12), { alignItems: 'center', justifyContent: 'space-evenly' }]} pointerEvents="none">
               {Array.from({ length: arm }, (_, i) => (
-                <View key={i} style={{ opacity: wide ? 0.95 - (0.6 * i) / arm : 0.3 + (0.65 * i) / Math.max(1, arm - 1), transform: [{ rotate: `${(i % 2) * 90}deg` }] }}>
+                <View key={i} style={{ opacity: wide ? 0.4 - (0.24 * i) / arm : 0.12 + (0.33 * i) / Math.max(1, arm - 1), transform: [{ rotate: `${(i % 2) * 90}deg` }] }}>
                   <Glyph shape={FALL[i % FALL.length]!} size={u * 0.5} look="paper" ink={t.onPaper} />
                 </View>
               ))}
@@ -206,13 +248,16 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
               {wide && (
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   {FALL.map((k, i) => (
-                    <View key={k} style={{ opacity: 0.95 - i * 0.16 }}>
+                    <View key={k} style={{ opacity: 0.45 - i * 0.07 }}>
                       <Glyph shape={k} size={u * 0.56} look="paper" ink={t.onPaper} />
                     </View>
                   ))}
                 </View>
               )}
-              <Words title={s.endless} note={best ? fill(s.best, { n: num(best, lang) }) : s.bestNone} u={u} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                <Words title={s.endless} note={best ? fill(s.best, { n: num(best, lang) }) : s.bestNone} u={u} />
+                <Knob icon="play" color={coral} u={u} />
+              </View>
             </View>
           </Tile>
           <Tile intro={intro} from={{ i: 2, y: 0.6 }} cells={plan.cells.D} u={u} color={purple} label={`${s.daily}. ${daily}`} onPress={() => go({ name: today ? 'days' : 'daily' })}>
@@ -226,18 +271,17 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
               )}
             </View>
             <View style={[spot(plan.foot, u, 0), { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
-              <Txt kind="title" color={t.onPaper} maxFontSizeMultiplier={1} style={{ fontSize: Math.min(44, u * 0.46), lineHeight: Math.min(56, u * 0.6), fontVariant: ['tabular-nums'] }}>
-                {dateOf(day).getDate()}
-              </Txt>
+              <Knob icon={today ? 'calendar' : 'play'} color={purple} u={u} />
             </View>
           </Tile>
           <Tile intro={intro} from={{ i: 3, y: 0.6 }} cells={plan.cells.T} u={u} color={green} label={`${s.shapes}. ${fill(s.found, { n: got.length, total: ALBUM_TOTAL })}`} onPress={() => go({ name: 'album' })}>
             <View style={[spot(plan.t, u, 0.1), { paddingHorizontal: u * 0.1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]} pointerEvents="none">
               <Words title={s.shapes} note={fill(s.found, { n: got.length, total: ALBUM_TOTAL })} u={u} />
-              <View style={{ flexDirection: 'row', gap: u * 0.1 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: u * 0.12 }}>
                 {mine.map((k) => (
-                  <Glyph key={k} shape={k} size={u * 0.46} look="paper" ink={t.onPaper} />
+                  <Glyph key={k} shape={k} size={u * 0.44} look="paper" ink={t.onPaper} />
                 ))}
+                <Knob icon="next" color={green} u={u} />
               </View>
             </View>
           </Tile>
