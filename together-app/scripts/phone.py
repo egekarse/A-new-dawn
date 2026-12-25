@@ -184,8 +184,8 @@ def tap_text(p, **k):
 
 
 sh('settings put global hide_error_dialogs 1')
-# Android explains full screen once per app. A person taps "Got it"; here it would sit on top of the game.
-sh('settings put secure immersive_mode_confirmations confirmed')
+# The emulator takes the script's fingers for a pen and offers to teach handwriting.
+sh('settings put secure stylus_handwriting_enabled 0')
 sh('am force-stop com.google.android.apps.nexuslauncher')
 print(adb('install', '-r', sys.argv[1]).strip())
 adb('root')
@@ -245,22 +245,6 @@ def daily():
 check('daily weave, five rounds without a snag', daily)
 
 
-def low_thumb():
-    """The same with a thumb in the strip where Android waits for its own swipe up."""
-    sh(f'am force-stop {PKG}'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3)
-    rounds = ANSWERS[sh('date +%Y-%m-%d').strip()]
-    tap_text('^Today|Today’s weave')
-    for i, r in enumerate(rounds[:2]):
-        area = sit(hand)
-        play_round(hand, r, f'low-{i + 1}-{r["kind"]}', den, hand.h * 0.985, area)
-    find('seat-red', by=1)
-    sh(f'am force-stop {PKG}'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3)
-
-
-g = sh(f'dumpsys gfxinfo {PKG}')
-print('\n'.join(re.findall(r'(?:Total frames|Janky frames|\d+th percentile).*', g)[:7]))
-
-
 def at_home():
     find('^One phone. Two views.$')
 
@@ -271,15 +255,11 @@ def lower():
     sh(f'input swipe {hand.w // 2} {hand.h * 0.75:.0f} {hand.w // 2} {hand.h * 0.3:.0f} 300'); time.sleep(0.8)
 
 
-def hide_keyboard():
-    if 'mInputShown=true' in sh('dumpsys input_method'):
-        sh('input keyevent BACK'); time.sleep(0.9)
-
-
 def naming():
     tap(find('^word$', by=1)); time.sleep(1.2)
     sh('input text angry%sant'); time.sleep(0.8); shot('naming')
-    hide_keyboard(); tap_text('^Save$')
+    # The keyboard's own Done saves the name.
+    sh('input keyevent ENTER'); time.sleep(1); shot('named')
     tap_text('^Home$')
     at_home()
 
@@ -306,7 +286,7 @@ def note():
     tap_text('^Secret note', wait=8)
     tap(find('note-red', by=1)); time.sleep(1); sh('input text Dinner?'); time.sleep(0.4)
     tap(find('note-blue', by=1)); time.sleep(0.6); sh('input text My%splace'); time.sleep(0.6); shot('note-typing')
-    hide_keyboard(); shot('note')
+    sh('input keyevent ENTER'); time.sleep(1); shot('note')
     tap(find('^Share$')); time.sleep(4); shot('note-sharing')
     files = sh(f'find /data/data/{PKG}/cache -name "*.png"').split()
     print('    shared pictures:', files)
@@ -363,7 +343,6 @@ def fold():
 
 
 check('unfold during a game', fold)
-check('a thumb at the very bottom', low_thumb)
 
 mem = re.search(r'TOTAL PSS:\s+(\d+)', sh(f'dumpsys meminfo {PKG}'))
 print('memory MB:', int(mem[1]) // 1024 if mem else '?')

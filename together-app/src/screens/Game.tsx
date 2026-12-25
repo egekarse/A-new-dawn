@@ -1,5 +1,4 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
-import { NavigationBar } from 'expo-navigation-bar';
 import * as Brightness from 'expo-brightness';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Platform, Pressable, StyleProp, StyleSheet, View, ViewStyle, useWindowDimensions } from 'react-native';
@@ -408,8 +407,6 @@ export function Game({ run, onDone, onLeave }: { run: Run; onDone: (b: Band) => 
 
   return (
     <View style={{ flex: 1, backgroundColor: BOARD.bg }} {...touches}>
-      {/* A hand resting on Android's own bar would take every touch away from the board. */}
-      <NavigationBar hidden />
       <View style={[st.abs, st.top, { top: inset.top, left: Math.max(4, inset.left), right: Math.max(12, inset.right) }]}>
         <IconButton name={setup ? 'close' : 'pause'} label={setup ? s.close : s.paused} color={BOARD.text} onPress={() => (setup && at === 0 ? onLeave() : setPaused(true))} />
         <View style={{ flex: 1, flexDirection: 'row', gap: 5, alignItems: 'center' }} accessible accessibilityRole="progressbar" accessibilityLabel={s.round(at + 1, run.rounds.length)}>
