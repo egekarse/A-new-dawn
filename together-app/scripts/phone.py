@@ -259,12 +259,22 @@ g = sh(f'dumpsys gfxinfo {PKG}')
 print('\n'.join(re.findall(r'(?:Total frames|Janky frames|\d+th percentile).*', g)[:7]))
 
 
+def at_home():
+    find('^One phone. Two views.$')
+
+
+def lower():
+    """The last row of the first screen is below the edge on most phones."""
+    at_home()
+    sh(f'input swipe {hand.w // 2} {hand.h * 0.75:.0f} {hand.w // 2} {hand.h * 0.3:.0f} 300'); time.sleep(0.8)
+
+
 def naming():
     tap(find('^word$', by=1)); time.sleep(1.2)
     sh('input text angry%sant'); time.sleep(0.8); shot('naming')
-    sh('input keyevent BACK'); time.sleep(0.6)
+    tap_text('^Save$')
     tap_text('^Home$')
-    find('^Our words$')
+    at_home()
 
 
 check('naming a motif', naming)
@@ -279,7 +289,7 @@ def pausing():
     tap_text('^Carry on$')
     sh('input keyevent BACK'); time.sleep(0.5)
     sh('input keyevent BACK'); time.sleep(0.9)
-    find('^Our words$')
+    at_home()
 
 
 check('Back pauses first, then leaves', pausing)
@@ -289,7 +299,6 @@ def note():
     tap_text('^Secret note', wait=8)
     tap(find('note-red', by=1)); time.sleep(1); sh('input text Dinner?'); time.sleep(0.4)
     tap(find('note-blue', by=1)); time.sleep(0.6); sh('input text My%splace'); time.sleep(0.6); shot('note-typing')
-    sh('input keyevent BACK'); time.sleep(0.8); shot('note')
     tap(find('^Share$')); time.sleep(4); shot('note-sharing')
     files = sh(f'find /data/data/{PKG}/cache -name "*.png"').split()
     print('    shared pictures:', files)
@@ -302,8 +311,8 @@ check('secret note is drawn and shared', note)
 
 
 def kilim():
-    if not [n for n in nodes() if n[0] == 'Our kilim']:
-        sh(f'am force-stop {PKG}'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(2)
+    sh(f'am force-stop {PKG}'); sh(f'am start -W -n {PKG}/.MainActivity'); time.sleep(3)
+    lower()
     sh(f'rm -rf /data/data/{PKG}/cache/*.png /data/data/{PKG}/cache/ReactNative-snapshot*')
     tap_text('^Our kilim$'); shot('kilim')
     tap(find('^Share$')); time.sleep(4)
@@ -311,7 +320,8 @@ def kilim():
     assert files, 'no picture was made'
     adb('pull', files[-1], f'{OUT}/kilim-card.png')
     sh('input keyevent BACK'); time.sleep(0.8); sh('input keyevent BACK'); time.sleep(0.8)
-    find('^Our words$')
+    lower(); tap_text('^Our words$'); find('angry ant'); shot('words')
+    sh('input keyevent BACK'); time.sleep(0.8)
 
 
 check('progress survives a restart, kilim is shared', kilim)
@@ -319,10 +329,11 @@ check('progress survives a restart, kilim is shared', kilim)
 
 def tilt():
     """Settings, then the help for people who cannot lean: hold an edge and the board tips."""
-    tap_text('^Settings$'); shot('settings')
+    lower(); tap_text('^Settings$'); shot('settings')
     sh(f'input swipe {hand.w // 2} {hand.h * 0.75:.0f} {hand.w // 2} {hand.h * 0.4:.0f} 300'); time.sleep(0.6)
     tap_text('^Tilt it for me')
     sh('input keyevent BACK'); time.sleep(0.9)
+    sh(f'input swipe {hand.w // 2} {hand.h * 0.4:.0f} {hand.w // 2} {hand.h * 0.8:.0f} 300'); time.sleep(0.8)
     tap_text('^Match\\.'); sit(hand)
     for side, x, y in (('red', 0.4, 0.955), ('blue', 0.955, 0.5)):
         hand.press((0, hand.w * x, hand.h * y)); time.sleep(0.6); shot(f'tilt-{side}'); hand.lift(0); time.sleep(0.5)

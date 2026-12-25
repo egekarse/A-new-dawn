@@ -1,5 +1,6 @@
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -76,6 +77,7 @@ function Shell() {
       onTouchStart={(e) => { touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; }}
       {...(Platform.OS === 'web' ? { onMouseDown: (e: { nativeEvent: { pageX: number; pageY: number } }) => { touch.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }; } } : {})}>
       <StatusBar style={dark ? 'light' : 'dark'} />
+      <NavigationBar style={dark ? 'light' : 'dark'} />
       <Grow key={key} origin={origin} reduced={reduced}>{screen}</Grow>
     </View>
   );

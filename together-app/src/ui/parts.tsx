@@ -9,7 +9,7 @@ import { SPEED, TYPE, useTheme } from './theme';
 
 export function Txt({ kind = 'body', color, style, ...rest }: TextProps & { kind?: keyof typeof TYPE; color?: string; style?: StyleProp<TextStyle> }) {
   const t = useTheme();
-  return <Text maxFontSizeMultiplier={1.35} {...rest} style={[TYPE[kind], { color: color ?? t.ink }, style]} />;
+  return <Text maxFontSizeMultiplier={1.35} minimumFontScale={0.75} {...rest} style={[TYPE[kind], { color: color ?? t.ink }, style]} />;
 }
 
 /** Icons are drawn on the same stepped grid as the motifs. */
