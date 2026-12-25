@@ -126,6 +126,20 @@ print('cold start ms:', times)
 DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 time.sleep(2)
 check('home', lambda: (find(r'^(Play|Levels)\.'), shot('home')))
+
+
+def lab():
+    # Temporary: which kinds of drag arrive?
+    shot('lab')
+    for name, y in (('in', 100), ('out', 160)):
+        for i in range(7):
+            x, yy = int((8 + i * 50 + 23) * DEN), int((y + 23) * DEN)
+            sh(f'input swipe {x} {yy} {x} {yy + 400} 400')
+            time.sleep(0.3)
+    print('\n'.join(l for l in adb('logcat', '-d').splitlines() if 'LAB' in l))
+
+
+lab()
 check('open level 1', lambda: (tap(find(r'^(Play|Levels)\.')), time.sleep(1), shot('level-1')))
 
 
@@ -152,7 +166,10 @@ def slow_drag():
     time.sleep(0.6)
 
 
+top = sh('dumpsys activity top')
+print('\n'.join('VIEW ' + l for l in top.splitlines() if re.search(r'\{[0-9a-f]+ ', l))[:9000])
 check('drag step by step', slow_drag)
+print('\n'.join('LOG ' + l[:300] for l in adb('logcat', '-d').splitlines() if re.search(r'ReactNative|esture|eanimated|orklets|unknown:', l))[:9000])
 sh(f'dumpsys gfxinfo {PKG} reset')
 for i in range(1, 12):
     check(f'solve level {i + 1}', lambda i=i: (solve(i, DEN), time.sleep(0.8), i in (1, 6) and shot(f'won-{i + 1}'), tap(find(r'^Next level$')), time.sleep(0.6)))
