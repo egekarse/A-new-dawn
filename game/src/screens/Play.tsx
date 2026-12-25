@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, Share, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Platform, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { blobsOf, fitsAnywhere, levelGame, newGame, points, type Game, type Pair } from '../engine/game';
 import { hintFor, type Step } from '../engine/hint';
@@ -16,7 +16,7 @@ import { ShapeStrip } from '../ui/ShapeStrip';
 import { Txt } from '../ui/text';
 import { paperFor, useTheme } from '../ui/theme';
 import { useTaps } from '../ui/motion';
-import { Demo, TrayPiece } from '../ui/Tray';
+import { Demo, newMotion, PieceFace, TrayPiece, type Motion } from '../ui/Tray';
 import { useGame } from '../useGame';
 import type { Go } from './nav';
 
@@ -44,20 +44,28 @@ function Table({ c, layout, hint, demo }: { c: Controller; layout: ReturnType<ty
   }, [c.game, s]);
   const g = c.game;
   const kinds = hint && hint.kind !== 'x' ? g.tray.findIndex((p) => p?.kind === hint.kind) : -1;
+  // One set of values for each piece in the tray. A piece that comes back with undo starts afresh.
+  const motions = useRef(new Map<number, Motion>());
+  const next = new Map<number, Motion>();
+  for (const p of g.tray) if (p) next.set(p.id, motions.current.get(p.id) ?? newMotion());
+  motions.current = next;
   const demoSlot = demo ? g.tray.findIndex((p) => p?.kind === demo.kind) : -1;
   return (
     <>
       <View style={{ position: 'absolute', left: board.x, top: board.y }}>
         <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} onCut={c.onCut} onCell={taps ? c.onCell : undefined} />
       </View>
-      {demo && demoSlot >= 0 && !c.hover && (
-        <Demo
-          piece={g.tray[demoSlot]!}
-          rect={slots[demoSlot]!}
-          layout={layout}
-          to={{ x: Math.min(...demo.cells.map((q) => q % g.w)), y: Math.min(...demo.cells.map((q) => Math.floor(q / g.w))) }}
-        />
-      )}
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {demo && demoSlot >= 0 && !c.hover && (
+          <Demo
+            piece={g.tray[demoSlot]!}
+            rect={slots[demoSlot]!}
+            layout={layout}
+            to={{ x: Math.min(...demo.cells.map((q) => q % g.w)), y: Math.min(...demo.cells.map((q) => Math.floor(q / g.w))) }}
+          />
+        )}
+        {g.tray.map((p, i) => p && <PieceFace key={p.id} piece={p} rect={slots[i]!} u={u} fits={fitsAnywhere(g, p)} ring={i === kinds || i === c.picked} motion={next.get(p.id)!} />)}
+      </View>
       {g.tray.map(
         (p, i) =>
           p && (
@@ -68,7 +76,7 @@ function Table({ c, layout, hint, demo }: { c: Controller; layout: ReturnType<ty
               rect={slots[i]!}
               layout={layout}
               fits={fitsAnywhere(g, p)}
-              marked={i === kinds}
+              motion={next.get(p.id)!}
               onGrab={c.onGrab}
               onHover={c.onHover}
               onDrop={c.onDrop}

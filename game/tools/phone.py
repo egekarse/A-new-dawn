@@ -126,33 +126,17 @@ print('cold start ms:', times)
 DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 time.sleep(2)
 check('home', lambda: (find(r'^(Play|Levels)\.'), shot('home')))
-
-
-def lab():
-    # Temporary: which kinds of drag arrive?
-    shot('lab')
-    for name, y in (('in', 100), ('out', 160)):
-        for i in range(7):
-            x, yy = int((8 + i * 50 + 23) * DEN), int((y + 23) * DEN)
-            sh(f'input swipe {x} {yy} {x} {yy + 400} 400')
-            time.sleep(0.3)
-    print('\n'.join(l for l in adb('logcat', '-d').splitlines() if 'LAB' in l))
-
-
-lab()
 check('open level 1', lambda: (tap(find(r'^(Play|Levels)\.')), time.sleep(1), shot('level-1')))
 
 
 def slow_drag():
     """Moves the first piece by hand, step by step, with a picture on the way."""
     screen = nodes()
-    print([n for n in screen if n[1]])
     p = next(n[2:] for n in screen if n[1].endswith('piece-0'))
     b = next(n[2:] for n in screen if n[1].endswith('board'))
     x, y = (p[0] + p[2]) // 2, (p[1] + p[3]) // 2
     u = (b[2] - b[0]) / 5
     tx, ty = b[0] + 4.5 * u, b[1] + 4 * u + 46 * DEN
-    print('from', x, y, 'to', tx, ty, 'density', DEN)
     sh(f'input motionevent DOWN {x} {y}')
     for i in range(1, 11):
         sh(f'input motionevent MOVE {x + (tx - x) * i / 10:.0f} {y + (ty - y) * i / 10:.0f}')
@@ -166,10 +150,7 @@ def slow_drag():
     time.sleep(0.6)
 
 
-top = sh(f'dumpsys activity {PKG}')
-print('\n'.join('VIEW ' + l for l in top.splitlines() if re.search(r'\{[0-9a-f]+ ', l))[:20000])
 check('drag step by step', slow_drag)
-print('\n'.join('LOG ' + l[:300] for l in adb('logcat', '-d').splitlines() if re.search(r'ReactNative|RNGH|gesturehandler|eanimated|orklets|unknown:|AndroidRuntime|tipatip', l))[:9000])
 sh(f'dumpsys gfxinfo {PKG} reset')
 for i in range(1, 12):
     check(f'solve level {i + 1}', lambda i=i: (solve(i, DEN), time.sleep(0.8), i in (1, 6) and shot(f'won-{i + 1}'), tap(find(r'^Next level$')), time.sleep(0.6)))
@@ -212,5 +193,8 @@ log = adb('logcat', '-d')
 open(f'{OUT}/logcat.txt', 'w').write(log)
 bad = [l for l in log.splitlines() if re.search(r'FATAL EXCEPTION|ReactNativeJS.*(Error|Warn)|ANR in ' + PKG, l)]
 print('crashes and script errors:', len(bad), *bad[:10], sep='\n')
+if failed:
+    pid = sh(f'pidof {PKG}').strip()
+    print('\n'.join('LOG ' + l[:400] for l in adb('logcat', '-d', f'--pid={pid}').splitlines() if 'ReactNativeJS' in l or re.search(r' [EW] ', l))[-9000:])
 print('failed:', failed)
 sys.exit(bool(failed or bad))

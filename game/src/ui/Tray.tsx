@@ -1,7 +1,7 @@
 import { memo, useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, makeMutable, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { pieceCells, type Piece } from '../engine/game';
 import { useStrings } from '../i18n';
@@ -16,14 +16,55 @@ const SNAP_MS = 90;
 
 export type Landing = { x: number; y: number };
 
+/** Where a piece is on its way. Shared by the part you see and the part you touch. */
+export const newMotion = () => ({
+  tx: makeMutable(0),
+  ty: makeMutable(0),
+  scale: makeMutable(0),
+  spin: makeMutable(0),
+  held: makeMutable(0),
+  /** 0 on the finger, 1 fully above it. */
+  raise: makeMutable(0),
+});
+export type Motion = ReturnType<typeof newMotion>;
+
+const liftOf = (ph: number) => LIFT * (ph / 2 + 46);
+
+/** The visible piece. A held one comes to the front, so its neighbours must be faces only: changing the order of
+    touch areas in the middle of a drag makes the phone cancel that drag. */
+export const PieceFace = memo(function PieceFace({ piece, rect, u, fits, ring, motion }: { piece: Piece; rect: Rect; u: number; fits: boolean; ring: boolean; motion: Motion }) {
+  const t = useTheme();
+  const cells = pieceCells(piece);
+  const b = bounds(cells);
+  const lift = liftOf(b.h * u);
+  const { tx, ty, scale, spin, held, raise } = motion;
+  const move = useAnimatedStyle(() => ({
+    zIndex: held.value > 0 ? 30 : 10,
+    transform: [{ translateX: tx.value }, { translateY: ty.value - lift * raise.value }, { rotate: `${spin.value}deg` }, { scale: scale.value }],
+  }));
+  return (
+    <Animated.View
+      style={[{ position: 'absolute', left: rect.x + rect.w / 2 - (b.w / 2 + PAD) * u, top: rect.y + rect.h / 2 - (b.h / 2 + PAD) * u, opacity: fits ? 1 : 0.35 }, move]}
+    >
+      <Blob cells={cells} u={u} color={paperFor(t, cells.length)} />
+      {ring && (
+        <View style={{ position: 'absolute' }}>
+          <Blob cells={cells} u={u} color={t.ink} look="ring" />
+        </View>
+      )}
+    </Animated.View>
+  );
+});
+
+/** The touch area of a piece. It never moves. */
 export const TrayPiece = memo(function TrayPiece({
   piece,
   slot,
   rect,
   layout,
   fits,
-  marked,
   picked,
+  motion,
   onGrab,
   onHover,
   onDrop,
@@ -36,8 +77,8 @@ export const TrayPiece = memo(function TrayPiece({
   rect: Rect;
   layout: GameLayout;
   fits: boolean;
-  marked: boolean;
   picked: boolean;
+  motion: Motion;
   onGrab: (slot: number) => void;
   /** Position of the piece's corner on the board, in cells. */
   onHover: (slot: number, x: number, y: number) => void;
@@ -49,7 +90,6 @@ export const TrayPiece = memo(function TrayPiece({
   /** Given when pieces are placed with taps: a tap picks first and turns after that. */
   onPick?: (slot: number) => void;
 }) {
-  const t = useTheme();
   const s = useStrings();
   const calm = useCalm();
   const { u, rest, board } = layout;
@@ -60,16 +100,10 @@ export const TrayPiece = memo(function TrayPiece({
   const pw = b.w * u;
   const ph = b.h * u;
 
-  const tx = useSharedValue(0);
-  const ty = useSharedValue(0);
-  const scale = useSharedValue(calm ? rest : 0);
-  const spin = useSharedValue(0);
-  const held = useSharedValue(0);
+  const { tx, ty, scale, spin, held, raise } = motion;
   const last = useSharedValue(-1);
   const downX = useSharedValue(0);
   const downY = useSharedValue(0);
-  /** 0 on the finger, 1 fully above it. */
-  const raise = useSharedValue(0);
 
   useEffect(() => {
     scale.value = calm ? rest : withSpring(rest, { duration: 380, dampingRatio: 0.7 });
@@ -107,7 +141,7 @@ export const TrayPiece = memo(function TrayPiece({
     });
   };
 
-  const lift = LIFT * (ph / 2 + 46);
+  const lift = liftOf(ph);
   const pan = usePanGesture({
     minDistance: 5,
     maxPointers: 1,
@@ -159,25 +193,7 @@ export const TrayPiece = memo(function TrayPiece({
   });
   const gesture = useCompetingGestures(pan, tap);
 
-  const move = useAnimatedStyle(() => ({
-    zIndex: held.value > 0 ? 30 : 10,
-    transform: [{ translateX: tx.value }, { translateY: ty.value - lift * raise.value }, { rotate: `${spin.value}deg` }, { scale: scale.value }],
-  }));
-  const color = paperFor(t, cells.length);
-
   return (
-    <>
-      <Animated.View
-        pointerEvents="none"
-        style={[{ position: 'absolute', left: cx - pw / 2 - PAD * u, top: cy - ph / 2 - PAD * u, opacity: fits ? 1 : 0.35 }, move]}
-      >
-        <Blob cells={cells} u={u} color={color} />
-        {(marked || picked) && (
-          <View style={{ position: 'absolute' }}>
-            <Blob cells={cells} u={u} color={t.ink} look="ring" />
-          </View>
-        )}
-      </Animated.View>
       <GestureDetector gesture={gesture}>
         <View
           collapsable={false}
@@ -193,7 +209,6 @@ export const TrayPiece = memo(function TrayPiece({
           {...(Platform.OS === 'web' ? ({ tabIndex: 0, onKeyDown: (e: { key: string }) => e.key === 'Enter' && turn() } as object) : null)}
         />
       </GestureDetector>
-    </>
   );
 });
 

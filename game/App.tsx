@@ -5,7 +5,6 @@ import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
-import { Lab } from './src/Lab';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, BackHandler, Platform, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -41,7 +40,6 @@ function Screen({ route, go, calm }: { route: Route; go: (r: Route) => void; cal
   return (
     <Animated.View style={[{ flex: 1, transformOrigin: [from.x, from.y, 0] }, style]}>
       {route.name === 'home' && <HomeScreen go={go} />}
-      {route.name === 'home' && <Lab where="in" y={100} />}
       {route.name === 'levels' && <LevelsScreen go={go} />}
       {route.name === 'level' && <LevelScreen index={route.index} go={go} />}
       {(route.name === 'endless' || route.name === 'daily') && <LongScreen mode={route.name} go={go} />}
@@ -105,7 +103,6 @@ export default function App() {
               }}
             >
               {ready && <Screen key={route.name === 'level' ? `level ${route.index}` : route.name} route={route} go={go} calm={calm} />}
-              {route.name === 'home' && <Lab where="out" y={160} />}
             </View>
           </CalmContext.Provider>
         </ThemeContext.Provider>
