@@ -172,6 +172,11 @@ for _ in range(4):
     m = re.search(r'TotalTime: (\d+)', sh(f'am start -W -n {PKG}/.MainActivity'))
     times.append(int(m[1]) if m else -1)
 print('cold start ms:', times)
+if -1 in times:
+    # It dies before the first screen. Nothing else here can work, so say why and stop.
+    time.sleep(2)
+    print('\n'.join('LOG ' + l[:400] for l in adb('logcat', '-d').splitlines() if 'AndroidRuntime' in l or 'ReactNativeJS' in l)[:9000])
+    sys.exit(1)
 
 DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 time.sleep(2)
