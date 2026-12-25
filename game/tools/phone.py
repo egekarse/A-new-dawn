@@ -82,25 +82,22 @@ def cut(screen, w, cell):
     time.sleep(1)
 
 
-def lesson(must=False):
-    """A new rule comes with a card once. Looks at it and sends it away."""
-    time.sleep(0.6)
-    try:
-        ok = find('^Got it$', wait=6 if must else 0)
-    except RuntimeError:
-        if must:
-            raise
-        return
+def lesson():
+    """A new rule comes with a card once. It plays without end, and a moving screen cannot be read, so its button is tapped by place."""
+    time.sleep(1.5)
     shot('lesson')
-    tap(ok)
-    time.sleep(0.6)
+    w, h = (int(v) for v in re.findall(r'\d+', sh('wm size'))[-2:])
+    sh(f'input tap {w // 2} {int(h * 0.915)}')
+    time.sleep(0.8)
 
 
 def solve(i, density):
     level = LEVELS[i]
     w = level['b'].index('/')
     tray = list(level['p'])
-    lesson()
+    # As in src/data/lessons.ts.
+    if i + 1 in (3, 6, 8, 10):
+        lesson()
     for kind, *cells in level['a']:
         screen = nodes()
         if kind == 'x':
@@ -136,7 +133,7 @@ def daily(density):
             stone = True
             time.sleep(1.5)
             shot('stone')
-            lesson(must=True)
+            lesson()
     time.sleep(2)
     shot('daily-over')
     find(f'^{score}$')

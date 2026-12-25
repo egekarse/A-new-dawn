@@ -37,7 +37,8 @@ function Tile({ cells, u, color, label, note, text, big, intro, from, onPress }:
   };
   return (
     <Animated.View style={[{ position: 'absolute', left: b.x * u, top: b.y * u, width: b.w * u, height: b.h * u }, land]} pointerEvents="box-none">
-    <Animated.View style={move} pointerEvents="box-none">
+    {/* As large as its parent: Android finds nothing outside of the bounds of a view. */}
+    <Animated.View style={[{ flex: 1 }, move]} pointerEvents="box-none">
       <View style={{ position: 'absolute', left: -PAD * u, top: -PAD * u }} pointerEvents="none">
         <Blob cells={cells} u={u} color={color} />
       </View>
