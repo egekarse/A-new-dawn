@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from './Icon';
@@ -117,6 +117,17 @@ export function Sheet({ children, onClose, beside }: { children: ReactNode; onCl
   useEffect(() => {
     v.value = leaving ? withTiming(0, GO) : withTiming(1, COME);
   }, [v, leaving]);
+  // The system back button closes the card before it leaves the screen.
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (leaving) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      close.current?.();
+      return !!close.current;
+    });
+    return () => sub.remove();
+  }, [leaving]);
   const back = useAnimatedStyle(() => ({ opacity: v.value }));
   const card = useAnimatedStyle(() => ({
     opacity: Math.min(1, v.value * 1.6),

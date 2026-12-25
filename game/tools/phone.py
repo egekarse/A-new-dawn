@@ -259,11 +259,14 @@ def ultimate():
         sh('input swipe 540 1900 540 400 200')
     time.sleep(1)
     tap(find('^Show the Ultimate offer'))
-    find('^Get it')
-    time.sleep(1)
+    # Its countdown changes every second, and the screen can only be read when it stands still. So look at the picture.
+    time.sleep(4)
     shot('offer')
-    tap(find('^Not now$'))
-    time.sleep(1)
+    if '.MainActivity' not in sh('dumpsys activity activities | grep ResumedActivity'):
+        raise RuntimeError('the game is not in front')
+    # Back closes the offer and must not leave the game.
+    sh('input keyevent BACK')
+    time.sleep(2)
     find(r'^Endless\.')
 
 
