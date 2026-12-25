@@ -18,6 +18,8 @@ const DATA = { v: 1, solved: [...Array(48).keys()].filter((i) => i !== 41), albu
 const SHOTS = [
   { id: 'twin', bg: '#1C9C6B', en: 'Find the twin', tr: 'Eşini bul', data: { endless: S.pair.g }, run: async (p, d) => { await d.open('endless'); await d.drag(S.pair.m, 7); await p.mouse.up(); await p.waitForTimeout(370); } },
   { id: 'fuse', bg: '#3552DB', en: 'Pieces that touch become one', tr: 'Değen parçalar birleşir', data: { endless: S.pair.g }, run: async (p, d) => { await d.open('endless'); await d.drag(S.pair.m, 7); await p.waitForTimeout(250); } },
+  { id: 'won', bg: '#EE7FAB', dark: true, en: 'Clear the board', tr: 'Tahtayı boşalt', run: async (p, d) => d.open('levels'), level: 89, solve: true },
+  { id: 'stones', bg: '#A32652', en: 'Every fifth pair leaves a stone', tr: 'Her beşinci çift bir taş bırakır', data: { endless: S.stones }, run: async (p, d) => d.open('endless') },
   { id: 'levels', bg: '#F2583E', en: '120 levels, all solvable', tr: '120 bölüm, hepsi çözülebilir', run: async (p, d) => d.open('levels') },
   { id: 'cut', bg: '#8A3DB2', en: 'One cut leaves two twins', tr: 'Tek kesik, iki eş', run: async (p, d) => d.open('levels'), level: 35 },
   { id: 'shapes', bg: '#F7B02A', dark: true, en: '56 shapes to find', tr: 'Bulunacak 56 şekil', run: async (p, d) => d.open('shapes') },
@@ -70,6 +72,19 @@ const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Bölümler)\./
       const name = new RegExp(`^(Level|Bölüm) ${s.level}$`);
       await p.getByRole('button', { name }).click();
       await p.waitForTimeout(500);
+      // Only for levels whose pieces fit without a turn.
+      if (s.solve) {
+        const { b, p: tray, a } = LEVELS[s.level - 1];
+        const free = [...tray];
+        for (const [kind, ...cells] of a) {
+          const slot = free.indexOf(kind);
+          free[slot] = null;
+          await d.drag({ slot, cells }, b.indexOf('/'));
+          await p.mouse.up();
+          await p.waitForTimeout(250);
+        }
+        await p.waitForTimeout(1800);
+      }
     }
     const shot = (await p.screenshot()).toString('base64');
     await ctx.close();
