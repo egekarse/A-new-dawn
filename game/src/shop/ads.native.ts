@@ -15,6 +15,8 @@ const PATIENCE = 8000;
 
 type Slot = { ad: RewardedAd | InterstitialAd; at: number; loaded: boolean };
 const slots: Partial<Record<AdKind, Slot>> = {};
+/** The second of two ads in a row, loaded while the first one plays. */
+let spare: Slot | null = null;
 /** AdMob ads go stale after an hour. */
 const fresh = (s?: Slot) => !!s && Date.now() - s.at < 55 * 60_000;
 
@@ -42,14 +44,18 @@ function start(): Promise<boolean> {
 function load(kind: AdKind): Slot {
   const old = slots[kind];
   if (old && fresh(old)) return old;
+  return (slots[kind] = request(kind));
+}
+
+function request(kind: AdKind): Slot {
   const ad = kind === 'rewarded' ? RewardedAd.createForAdRequest(unit(kind), OPTIONS) : InterstitialAd.createForAdRequest(unit(kind), OPTIONS);
   const slot: Slot = { ad, at: Date.now(), loaded: false };
-  slots[kind] = slot;
   const ready = () => (slot.loaded = true);
   if (ad instanceof RewardedAd) ad.addAdEventListener(RewardedAdEventType.LOADED, ready);
   else ad.addAdEventListener(AdEventType.LOADED, ready);
   on(ad, AdEventType.ERROR, () => {
     if (slots[kind] === slot) delete slots[kind];
+    if (spare === slot) spare = null;
   });
   ad.load();
   return slot;
@@ -62,23 +68,28 @@ async function loadedIn(slot: Slot, ms: number, kind: AdKind) {
 
 export const ads: Ads = {
   prepare: () => void start().then((ok) => ok && (load('rewarded'), load('interstitial'))),
-  show: async (kind, wanted = () => true) => {
+  show: async (kind, wanted = () => true, more = false) => {
     // An ad between levels never makes anyone wait: it shows when it is ready or not at all. One that went stale is not ready.
     if (kind === 'interstitial' && !(slots.interstitial?.loaded && fresh(slots.interstitial))) return ads.prepare(), false;
-    if (!(await start())) return false;
-    const slot = load(kind);
-    if (!(await loadedIn(slot, PATIENCE, kind)) || !wanted()) return false;
+    const slot = (await start()) && load(kind);
+    // The ad before this one may have left the music off.
+    if (!slot || !(await loadedIn(slot, PATIENCE, kind)) || !wanted()) return music.ad(false), false;
     return new Promise<boolean>((resolve) => {
       let earned = kind === 'interstitial';
       const end = (ok: boolean) => {
-        music.ad(false);
+        if (!(more && ok)) music.ad(false);
         if (slots[kind] === slot) delete slots[kind];
+        if (more && spare) slots[kind] = spare;
+        spare = null;
         load(kind);
-        resolve(ok);
+        // The phone needs a moment to put one ad away before it can bring up the next.
+        if (more && ok) setTimeout(() => resolve(ok), 400);
+        else resolve(ok);
       };
       if (slot.ad instanceof RewardedAd) slot.ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => (earned = true));
       on(slot.ad, AdEventType.CLOSED, () => end(earned));
       music.ad(true);
+      if (more) spare = request(kind);
       slot.ad.show().catch(() => end(false));
     });
   },

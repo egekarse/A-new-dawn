@@ -75,12 +75,12 @@ export function Lives({ onPress }: { onPress?: () => void }) {
   );
 }
 
-/** A life for two ads. Each is a choice of its own, and it says how many are still to come. */
-export function WatchLife({ quiet, tile }: { quiet?: boolean; /** Half a row of the shop. */ tile?: boolean }) {
+/** A life for two ads, one after the other. The card in the shop only shows the life, so it asks first: `ask` gets what starts the ads. */
+export function WatchLife({ quiet, ask }: { quiet?: boolean; ask?: (start: () => void) => void }) {
   const s = useStrings();
   const { w } = useWallet();
   const more = LIFE_ADS - w.lifeAds;
-  return <WatchBtn label={more === 1 ? s.watchLifeLast : fill(s.watchLife, { n: more })} onEarned={wallet.lifeAd} quiet={quiet} tile={tile ? { art: 'heart', gain: s.gainLife } : undefined} begun={w.lifeAds > 0} />;
+  return <WatchBtn label={more === 1 ? s.watchLifeLast : fill(s.watchLife, { n: more })} onEarned={wallet.lifeAd} times={more} quiet={quiet} tile={ask && { art: 'heart', gain: s.gainLife, ask }} begun={w.lifeAds > 0} />;
 }
 
 /** Whether there is anything left to earn with ads today. */
@@ -90,7 +90,7 @@ export function useCanWatch() {
 }
 
 /** An ad by choice. It says what it pays, and only pays when it was watched to the end. */
-export function WatchBtn({ label, onEarned, quiet, begun, tile }: { label: string; onEarned: () => void; quiet?: boolean; /** Half a row of the shop, with what it brings. */ tile?: { art: 'heart' | 'hint'; gain: string }; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
+export function WatchBtn({ label, onEarned, times = 1, quiet, begun, tile }: { label: string; onEarned: () => void; /** So many ads, one after the other. Each one that was watched counts, also when the next does not come. */ times?: number; quiet?: boolean; /** Half a row of the shop, with what it brings. */ tile?: { art: 'heart' | 'hint'; gain: string; ask?: (start: () => void) => void }; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const { w } = useWallet();
@@ -105,16 +105,19 @@ export function WatchBtn({ label, onEarned, quiet, begun, tile }: { label: strin
   const watch = async () => {
     if (state === 'loading') return;
     setState('loading');
-    const ok = demoOn() || (await ads.show('rewarded', () => here.current));
-    setState(ok ? 'idle' : 'none');
-    if (!ok) return;
-    wallet.watched();
-    onEarned();
+    for (let i = 1; i <= times; i++) {
+      const ok = demoOn() || (await ads.show('rewarded', () => here.current, i < times));
+      // One that was watched is no failure, and the card can finish it later.
+      if (!ok) return setState(i > 1 ? 'idle' : 'none');
+      wallet.watched();
+      onEarned();
+    }
+    setState('idle');
   };
   const said = state === 'loading' ? s.adLoading : state === 'none' ? s.adNone : null;
   if (tile)
     return (
-      <Pressable onPress={watch} accessibilityRole="button" accessibilityLabel={said ?? label} style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}>
+      <Pressable onPress={() => (tile.ask && state !== 'loading' ? tile.ask(watch) : watch())} accessibilityRole="button" accessibilityLabel={said ?? label} style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}>
         <Slab face={t.surface} edge={t.under} r={15} deep={2} style={{ minHeight: 66, paddingHorizontal: 10, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
           <Icon name="ad" size={24} />
           {!said && <Icon name={tile.art} size={28} />}

@@ -152,3 +152,20 @@ it('does not bring up an ad for someone who has moved on', async () => {
   expect(ad.shown).toEqual([]);
   expect(await ads.show('rewarded', () => true)).toBe(true);
 });
+it('plays two ads in a row with the second one loaded meanwhile and no music in between', async () => {
+  vi.resetModules();
+  const { ads } = await import('./ads.native');
+  expect(await ads.show('rewarded', () => true, true)).toBe(true);
+  // From here on nothing more would load.
+  ad.load = false;
+  expect(await ads.show('rewarded', () => true)).toBe(true);
+  expect(ad.shown).toEqual(['rewarded', 'rewarded']);
+  expect(ad.quiet).toEqual([true, true, false]);
+});
+it('brings the music back when the second of two ads does not come up', async () => {
+  vi.resetModules();
+  const { ads } = await import('./ads.native');
+  expect(await ads.show('rewarded', () => true, true)).toBe(true);
+  expect(await ads.show('rewarded', () => false)).toBe(false);
+  expect(ad.quiet.at(-1)).toBe(false);
+});

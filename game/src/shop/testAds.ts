@@ -7,7 +7,7 @@ export type Ads = {
   prepare: () => void;
   /** Resolves when the ad is closed. True when it was watched to the end, false when it was not or when there was none.
       `wanted` is asked once the ad is there: by then the player may have gone on to something else. */
-  show: (kind: AdKind, wanted?: () => boolean) => Promise<boolean>;
+  show: (kind: AdKind, wanted?: () => boolean, /** Another one follows at once: it is loaded meanwhile, and the music stays off. */ more?: boolean) => Promise<boolean>;
   /** Opens the consent choices. null where the law asks for none. */
   choices: () => Promise<(() => void) | null>;
 };

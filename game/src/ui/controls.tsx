@@ -184,13 +184,13 @@ export function HelpBtn({ kind, label, left, disabled, nudge, small, onPress }: 
  * A card that rises from the bottom edge, or sits in the middle on wide screens. Put it in a Presence, so that it can leave too.
  * `beside` is for a card that must not hide the board: a place next to it, a lighter veil, and the screen's own buttons stay in use.
  */
-export function Sheet({ children, onClose, beside }: { children: ReactNode; onClose?: () => void; beside?: { x: number; w: number } | true }) {
+export function Sheet({ children, onClose, beside, middle }: { children: ReactNode; onClose?: () => void; /** A small card in the middle, on every screen. */ middle?: boolean; beside?: { x: number; w: number } | true }) {
   const t = useTheme();
   const calm = useCalm();
   const leaving = useLeaving();
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
-  const wide = width > 620;
+  const wide = middle || width > 620;
   const v = useSharedValue(0);
   useEffect(() => {
     v.value = leaving ? withTiming(0, GO) : withTiming(1, COME);
@@ -211,7 +211,7 @@ export function Sheet({ children, onClose, beside }: { children: ReactNode; onCl
     opacity: Math.min(1, v.value * 1.6),
     transform: [{ translateY: calm ? 0 : (1 - v.value) * (wide ? 28 : 90) }, { scale: calm || !wide ? 1 : 0.95 + 0.05 * v.value }],
   }));
-  const spot = beside && beside !== true && wide ? { position: 'absolute' as const, left: beside.x - 8, width: beside.w + 16 } : { width: '100%' as const, maxWidth: 520 };
+  const spot = beside && beside !== true && wide ? { position: 'absolute' as const, left: beside.x - 8, width: beside.w + 16 } : middle ? { width: Math.min(334, width - 40) } : { width: '100%' as const, maxWidth: 520 };
   return (
     <View
       style={[StyleSheet.absoluteFill, { zIndex: 50, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center' }]}

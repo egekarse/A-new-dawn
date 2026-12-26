@@ -11,7 +11,9 @@ import { Count, Hints, Lives, useBuy, useCanWatch, usePrices, WatchBtn, WatchLif
 import type { ArtName } from '../ui/art';
 import { Art, Icon } from '../ui/Icon';
 import { PackIcon } from '../ui/PackIcon';
+import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
+import { TwoAds } from '../ui/TwoAds';
 import { useTheme } from '../ui/theme';
 import type { Go, Route } from './nav';
 import { Page } from './Page';
@@ -156,63 +158,68 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
   const card = (p: Product): CardProps & { key: string } => ({ key: p.id, p, until: p.id === 'ultimate' && left ? fill(s.offerEnds, { t: clock(left) }) : undefined, price: prices?.[p.id], owned: (p.id === 'ultimate' && w.ultimate) || (p.id === 'no_ads' && w.noAds), busy: busy === p.id, onBuy: () => buy(p.id) });
   const all = onOffer(w, now);
   const ads = useCanWatch();
+  /** What starts the ads for a life, while the card asks. */
+  const [ask, setAsk] = useState<(() => void) | null>(null);
   const quiet = all.find((p) => p.id === 'no_ads');
   return (
-    <Page
-      title={s.shop}
-      go={go}
-      max={480}
-      up={back}
-      right={
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Lives />
-          <Hints />
-        </View>
-      }
-    >
-      <View style={{ gap: 11 }}>
-        {asked && !prices && <Txt>{s.shopClosed}</Txt>}
-        {all.filter((p) => isPack(p.id)).map((p) => {
-          const { key, ...c } = card(p);
-          return <Pack key={key} {...c} />;
-        })}
-        <Head>{s.singles}</Head>
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          {all.filter((p) => p.id === 'lives_5' || p.id === 'hints_5').map((p) => {
+    <>
+      <Page
+        title={s.shop}
+        go={go}
+        max={480}
+        up={back}
+        right={
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Lives />
+            <Hints />
+          </View>
+        }
+      >
+        <View style={{ gap: 11 }}>
+          {asked && !prices && <Txt>{s.shopClosed}</Txt>}
+          {all.filter((p) => isPack(p.id)).map((p) => {
             const { key, ...c } = card(p);
-            return <Single key={key} {...c} />;
+            return <Pack key={key} {...c} />;
           })}
+          <Head>{s.singles}</Head>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {all.filter((p) => p.id === 'lives_5' || p.id === 'hints_5').map((p) => {
+              const { key, ...c } = card(p);
+              return <Single key={key} {...c} />;
+            })}
+          </View>
+          {quiet && <Single {...(({ key: _, ...c }) => c)(card(quiet))} long />}
+          {ads && (
+            <>
+              <Head>{s.watchTitle}</Head>
+              <View style={{ flexDirection: 'row', gap: 10 }}>
+                <WatchLife ask={(start) => setAsk(() => start)} />
+                <WatchBtn label={s.watchHint} onEarned={() => wallet.addHints(1)} tile={{ art: 'hint', gain: s.gainHint }} />
+              </View>
+            </>
+          )}
         </View>
-        {quiet && <Single {...(({ key: _, ...c }) => c)(card(quiet))} long />}
-        {ads && (
-          <>
-            <Head>{s.watchTitle}</Head>
-            <View style={{ flexDirection: 'row', gap: 10 }}>
-              <WatchLife tile />
-              <WatchBtn label={s.watchHint} onEarned={() => wallet.addHints(1)} tile={{ art: 'hint', gain: s.gainHint }} />
-            </View>
-          </>
+        <Txt center accessibilityLiveRegion="polite" style={{ minHeight: 28, marginTop: 12 }}>
+          {said ?? ''}
+        </Txt>
+        <Btn label={s.restore} quiet onPress={() => billing.restore().then(setRestored)} />
+        <Txt kind="small" center style={{ marginTop: 14 }}>
+          {billing.test ? s.testShop : s.shopNote}
+        </Txt>
+        {billing.test && !w.noAds && (
+          <View style={{ marginTop: 14 }}>
+            <Btn
+              label={s.offerTry}
+              quiet
+              onPress={() => {
+                offer.preview();
+                go({ name: 'home' });
+              }}
+            />
+          </View>
         )}
-      </View>
-      <Txt center accessibilityLiveRegion="polite" style={{ minHeight: 28, marginTop: 12 }}>
-        {said ?? ''}
-      </Txt>
-      <Btn label={s.restore} quiet onPress={() => billing.restore().then(setRestored)} />
-      <Txt kind="small" center style={{ marginTop: 14 }}>
-        {billing.test ? s.testShop : s.shopNote}
-      </Txt>
-      {billing.test && !w.noAds && (
-        <View style={{ marginTop: 14 }}>
-          <Btn
-            label={s.offerTry}
-            quiet
-            onPress={() => {
-              offer.preview();
-              go({ name: 'home' });
-            }}
-          />
-        </View>
-      )}
-    </Page>
+      </Page>
+      <Presence>{ask && <TwoAds start={ask} close={() => setAsk(null)} />}</Presence>
+    </>
   );
 }
