@@ -4,8 +4,8 @@ import type { NoteKey } from './remind/plan';
 import { getData, useStore } from './store';
 
 /** What the packs are called, here and in every text that names them. */
-const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Move', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'No Ads' };
-const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'İlk Hamle', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamsız' };
+const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Match', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'No Ads' };
+const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'İlk Eşleşme', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamsız' };
 
 const en = {
   play: 'Play',
