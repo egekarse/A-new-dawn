@@ -1,7 +1,8 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { blobsOf, EMPTY, FAMILIES, fit, isNext, levelGame, newGame, place, points, preview, snip, status, STONE, STONE_EVERY, type Game } from './game';
-import { LEVELS } from '../data/levels';
+import { CHAPTERS, LEVELS, PER_CHAPTER } from '../data/levels';
+import { CHAPTER_PAPER } from '../ui/theme';
 import { hintFor, solutionPath } from './hint';
 import { allShapes, keySize, keyToPoints, shapeKey, turnBetween, turned, TURNS } from './shape';
 
@@ -105,6 +106,45 @@ function randomPlay(seed: number, picks: number[], check: (g: Game) => void) {
   return g;
 }
 
+describe('two layers', () => {
+  const make = (b: string, p: string, u?: string[]) => levelGame({ b, p, ...(u && { u }), a: [] });
+  it('leaves the lower sheet behind, and that can pair at once', () => {
+    const o = place(make('Oo..O/.....', '1'), 0, [3]);
+    expect(o.pairs.map((p) => [p.size, !!p.chained])).toEqual([[2, false], [1, true]]);
+    expect(status(o.game)).toBe('won');
+  });
+  it('keeps what has no twin yet, as shapes of their own', () => {
+    const o = place(make('OoO../...../oo...', '1'), 0, [12]);
+    expect(o.pairs).toHaveLength(2);
+    expect(blobsOf(o.game).size).toBe(0);
+    const alone = place(make('Ooo../...../oo...', '1'), 0, [12]);
+    expect(alone.pairs).toHaveLength(1);
+    expect([...blobsOf(alone.game).values()]).toEqual([[0]]);
+    expect(alone.game.under).toEqual([]);
+  });
+  it('does not count for the shape', () => {
+    expect(preview(make('OO.../...../o....', '1'), [11]).twin).toEqual([0, 1]);
+  });
+  it('gives the scissors one sheet at a time', () => {
+    const g = levelGame({ b: 'oOo', p: '', s: 2, a: [] });
+    const one = snip(g, 1);
+    expect(one.pairs).toEqual([]);
+    expect([...blobsOf(one.game).values()]).toEqual([[0, 1, 2]]);
+    expect(snip(one.game, 1).pairs).toHaveLength(1);
+  });
+  it('stops at a shape that has paired before', () => {
+    const o = place(make('Oo..O/.....', '1', ['1']), 0, [3]);
+    expect(o.pairs).toHaveLength(1);
+    expect(blobsOf(o.game).size).toBe(2);
+  });
+  it('leaves the game before the move as it was', () => {
+    const g = make('Oo..O/.....', '1');
+    const before = JSON.stringify(g);
+    place(g, 0, [3]);
+    expect(JSON.stringify(g)).toBe(before);
+  });
+});
+
 describe('random games', () => {
   it('keeps the board sound', () => {
     fc.assert(
@@ -145,7 +185,10 @@ describe('random games', () => {
 });
 
 describe('levels', () => {
-  it('has ten chapters of fifteen', () => expect(LEVELS).toHaveLength(150));
+  it('has whole chapters of fifteen, each with a colour', () => {
+    expect(LEVELS.length).toBe(CHAPTERS * PER_CHAPTER);
+    expect(CHAPTER_PAPER).toHaveLength(CHAPTERS);
+  });
   it('starts at rest: no twins are waiting on any board', () => {
     LEVELS.forEach((l, i) => {
       const g = levelGame(l);

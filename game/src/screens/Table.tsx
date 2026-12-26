@@ -30,7 +30,8 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
   const said = useRef(c.game.log.length);
   useEffect(() => {
     const { log } = c.game;
-    if (log.length > said.current) AccessibilityInfo.announceForAccessibility(fill(s.paired, { n: log.at(-1)! }));
+    const made = log.slice(said.current);
+    if (made.length) AccessibilityInfo.announceForAccessibility(made.map((n) => fill(s.paired, { n })).join('. '));
     said.current = log.length;
   }, [c.game, s]);
   const g = c.game;

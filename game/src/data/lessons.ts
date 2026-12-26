@@ -3,7 +3,7 @@ import { levelGame, type Game, type LevelData, type PieceKind } from '../engine/
 import { FREE_LEVELS } from '../shop/rules';
 import { LEVELS } from './levels';
 
-export type LessonId = 'match' | 'turn' | 'mirror' | 'once' | 'cut' | 'bridge' | 'lives' | 'stone' | 'both' | 'order' | 'fifth';
+export type LessonId = 'match' | 'turn' | 'mirror' | 'once' | 'cut' | 'bridge' | 'lives' | 'stone' | 'both' | 'order' | 'layers' | 'fifth';
 export type Move = { turn: true } | { put: PieceKind; at: number[] } | { cut: number };
 export type Scene = Omit<LevelData, 'a'> & { moves: Move[]; /** This pair is the fifth one of a long game. */ fifth?: boolean };
 
@@ -23,6 +23,7 @@ const NEEDS: Partial<Record<LessonId, (l: LevelData, i: number) => boolean>> = {
   stone: (l) => l.b.includes('#'),
   both: (l) => !!l.s && !!l.p,
   order: (l) => !!l.o,
+  layers: (l) => l.b.includes('O'),
 };
 
 export const SCENES: Record<Exclude<LessonId, 'lives'>, Scene> = {
@@ -35,6 +36,7 @@ export const SCENES: Record<Exclude<LessonId, 'lives'>, Scene> = {
   stone: { b: 'oo#o./.....', p: '1', moves: [{ put: '1', at: [4] }] },
   both: { b: 'oooo/....', p: '1', s: 1, moves: [{ cut: 1 }, { put: '1', at: [4] }] },
   order: { b: 'oo.../...../....o', p: '12', o: 1, moves: [{ put: '1', at: [2] }, { put: '2', at: [12, 13] }] },
+  layers: { b: 'Oo..O/.....', p: '1', moves: [{ put: '1', at: [3] }] },
   fifth: { b: 'oo..o/.....', p: '1', fifth: true, moves: [{ put: '1', at: [3] }] },
 };
 

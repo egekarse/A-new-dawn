@@ -100,6 +100,7 @@ const en = {
     stone: ['Stones', 'Nothing sticks to stone. Shapes on both sides of it stay apart.'],
     both: ['Pieces and scissors', 'Tap the scissors first, then the square you want to cut out.'],
     order: ['One after the other', 'The pieces go down from left to right. The pale ones wait for their turn.'],
+    layers: ['Two layers', 'A raised square has a second sheet below. When its shape leaves, that sheet stays and may find a twin at once.'],
     fifth: ['Every fifth pair leaves a stone', 'It stays on the board. The dots above count down to the next one.'],
   } as Record<LessonId, [string, string]>,
   /** The very first level, step by step. */
@@ -218,7 +219,7 @@ const en = {
   cancel: 'Cancel',
   del: 'Delete',
   scissors: 'Scissors',
-  chapters: ['Pairs', 'Bridges', 'Halves', 'Used up', 'Boards', 'From nothing', 'Stones', 'Scissors', 'In order', 'Everything'],
+  chapters: ['Pairs', 'Bridges', 'Halves', 'Used up', 'Boards', 'From nothing', 'Stones', 'Scissors', 'In order', 'Everything', 'Layers'],
   chapterNotes: [
     'Make two shapes match.',
     'One piece can join two shapes.',
@@ -230,6 +231,7 @@ const en = {
     'Build and cut.',
     'Pieces go down from left to right.',
     'All of it at once.',
+    'What lies below stays behind.',
   ],
   locked: 'Finish more levels to open this one',
   tips: {
@@ -265,6 +267,7 @@ const en = {
   stone: 'Stone',
   shapeOf: 'Shape {id}, squares: {n}',
   usedUp: 'used up',
+  twoSheets: 'two layers',
   aimed: 'Activate again to place',
   wouldPair: 'Makes a pair',
   paired: 'Pair, {n} squares',
@@ -361,6 +364,7 @@ const tr: typeof en = {
     stone: ['Taşlar', 'Taşa hiçbir şey yapışmaz. İki yanındaki şekiller ayrı kalır.'],
     both: ['Hem parça hem makas', 'Önce makasa, sonra kesmek istediğin kareye dokun.'],
     order: ['Sırayla', 'Parçalar soldan sağa sırayla konur. Soluk olanlar sırasını bekler.'],
+    layers: ['İki kat', 'Kabarık karenin altında bir kat daha var. Şekil gidince o kat kalır, belki hemen eşini bulur.'],
     fifth: ['Her beşinci çift bir taş bırakır', 'Taş tahtada kalır. Yukarıdaki noktalar sıradaki taşa kadar sayar.'],
   },
   guide: {
@@ -477,7 +481,7 @@ const tr: typeof en = {
   cancel: 'Vazgeç',
   del: 'Sil',
   scissors: 'Makas',
-  chapters: ['Çiftler', 'Köprüler', 'Yarımlar', 'Tükenenler', 'Kalıplar', 'Sıfırdan', 'Taşlar', 'Makas', 'Sırayla', 'Hepsi'],
+  chapters: ['Çiftler', 'Köprüler', 'Yarımlar', 'Tükenenler', 'Kalıplar', 'Sıfırdan', 'Taşlar', 'Makas', 'Sırayla', 'Hepsi', 'Katlar'],
   chapterNotes: [
     'İki şekli aynı yap.',
     'Bir parça iki şekli birleştirebilir.',
@@ -489,6 +493,7 @@ const tr: typeof en = {
     'Hem kur hem kes.',
     'Parçalar soldan sağa, sırayla konur.',
     'Hepsi bir arada.',
+    'Alttaki kat geride kalır.',
   ],
   locked: 'Bunu açmak için birkaç bölüm daha bitir',
   tips: {
@@ -523,6 +528,7 @@ const tr: typeof en = {
   stone: 'Taş',
   shapeOf: '{id}. şekil, {n} kare',
   usedUp: 'kullanılmış',
+  twoSheets: 'iki kat',
   aimed: 'Yerleştirmek için yeniden etkinleştir',
   wouldPair: 'Eşleşir',
   paired: '{n} karelik çift eşleşti',
