@@ -233,6 +233,17 @@ export const TrayPiece = memo(function TrayPiece({
   );
 });
 
+/** A finger that taps a place, again and again, until the player does. */
+export function TapHere({ x, y }: { x: number; y: number }) {
+  const t = useTheme();
+  const v = useSharedValue(0);
+  useEffect(() => {
+    v.value = withDelay(500, withRepeat(withSequence(withTiming(1, { duration: 380, easing: Easing.out(Easing.quad) }), withTiming(0.55, { duration: 130 }), withTiming(1, { duration: 170 }), withDelay(300, withTiming(0, { duration: 260 })), withDelay(700, withTiming(0, { duration: 1 }))), -1));
+  }, [v]);
+  const style = useAnimatedStyle(() => ({ opacity: Math.min(1, v.value * 2), transform: [{ translateY: (1 - v.value) * 10 }, { scale: 0.7 + 0.3 * v.value }] }));
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', zIndex: 14, left: x - 20, top: y - 20, width: 40, height: 40, borderRadius: 20, borderWidth: 3.5, borderColor: t.name === 'dark' ? t.onPaper : t.ink, backgroundColor: 'rgba(255,255,255,0.4)' }, style]} />;
+}
+
 /** Shows the very first move by doing it, again and again, until the player does. */
 export function Demo({ piece, rect, layout, to }: { piece: Piece; rect: Rect; layout: GameLayout; to: Landing }) {
   const t = useTheme();

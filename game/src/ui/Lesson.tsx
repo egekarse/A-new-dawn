@@ -175,20 +175,22 @@ function Hearts({ label }: { label: string }) {
   );
 }
 
-export function LessonCard({ id, onClose }: { id: LessonId; onClose: () => void }) {
+export function LessonCard({ id, again, onClose }: { id: LessonId; /** Looked up by the player. */ again?: boolean; onClose: () => void }) {
   const s = useStrings();
   const t = useTheme();
   const [title, body] = s.lessons[id];
   const done = () => {
-    update((d) => ({ seen: [...d.seen, id] }));
+    if (!again) update((d) => ({ seen: [...d.seen, id] }));
     onClose();
   };
   return (
     <Drawer onClose={done}>
       <View>
-        <Txt kind="small" center>
-          {s.newRule}
-        </Txt>
+        {!again && (
+          <Txt kind="small" center>
+            {s.newRule}
+          </Txt>
+        )}
         <Txt kind="title" center>
           {title}
         </Txt>

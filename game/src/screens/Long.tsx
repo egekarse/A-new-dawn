@@ -15,6 +15,7 @@ import { wallet } from '../shop/wallet';
 import { Chest, CHEST_MS } from '../ui/Chest';
 import { Btn, HelpBtn, IconBtn, Sheet } from '../ui/controls';
 import { LessonCard } from '../ui/Lesson';
+import { Rules } from '../ui/Rules';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
 import { BAR_H, GoalBar } from '../ui/GoalBar';
@@ -143,6 +144,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const joins = useFact('joins', () => !results.some((r) => r.day === day));
   // After a lost game that reached a stage, Endless opens with the question where to begin.
   const [sheet, setSheet] = useState<'used' | 'restart' | 'where' | null>(() => (!daily && !getData().endless && getData().stage ? 'where' : null));
+  const [rules, setRules] = useState(false);
   const { share, copied } = useShare();
   const leaving = useRef(false);
   const over = c.state === 'over';
@@ -249,6 +251,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
             </Txt>
           )}
         </View>
+        {layout.head.w >= 345 && (daily || layout.help) && <IconBtn name="help" label={s.rules} onPress={() => setRules(true)} />}
         {!daily && <IconBtn name="restart" label={s.restart} disabled={g.placed === 0} onPress={() => setSheet('restart')} />}
         {!daily && !layout.help && <IconBtn name="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />}
         {daily && !past && <IconBtn name="calendar" day={day} label={s.calendar} onPress={() => go({ name: 'days' })} />}
@@ -285,6 +288,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
         <ShapeStrip g={g} width={layout.info.w} height={Math.max(36, Math.min(92, layout.info.h - 60 - BAR_H))} onPress={() => setSheet('used')} />
       </View>
       <Table c={c} layout={layout} />
+      <Rules open={rules} onClose={() => setRules(false)} />
       <Presence>{card && <LessonCard id={card} key={card} onClose={() => setCard(card === 'match' ? firstRule() : null)} />}</Presence>
       <Presence>
         {sheet === 'used' && (

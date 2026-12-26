@@ -17,6 +17,7 @@ import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
 import { edgeOf, THEMES, useTheme, type ThemeName } from '../ui/theme';
 import type { Go } from './nav';
+import { Rules } from '../ui/Rules';
 import { Page } from './Page';
 
 /** The public address, the same as in the privacy text. */
@@ -144,6 +145,7 @@ export function SettingsScreen({ go }: { go: Go }) {
   const t = useTheme();
   const v = useStore((d) => d.settings);
   const [ask, setAsk] = useState(false);
+  const [rules, setRules] = useState(false);
   // Testers of a closed test should play the real thing, so seven taps on the version bring up the demo switch.
   const [secret, setSecret] = useState(false);
   const taps = useRef(0);
@@ -211,6 +213,7 @@ export function SettingsScreen({ go }: { go: Go }) {
         <View style={{ marginTop: 24, marginBottom: 20 }}>
           <Group>
             {(v.lang === 'tr' || turkishHere()) && <Row label={s.language} value={langs.find(([k]) => k === v.lang)![1]} onPress={() => setRead('lang')} />}
+            <Row label={s.rules} onPress={() => setRules(true)} />
             <Row label={s.howTo} onPress={() => setRead('how')} />
             <Row label={s.privacy} onPress={() => setRead('privacy')} />
           </Group>
@@ -246,6 +249,7 @@ export function SettingsScreen({ go }: { go: Go }) {
           </Sheet>
         )}
       </Presence>
+      <Rules open={rules} onClose={() => setRules(false)} />
       <Presence>
         {ask && (
           <Sheet title={s.reset} tone={t.card[1]} onClose={() => setAsk(false)}>
