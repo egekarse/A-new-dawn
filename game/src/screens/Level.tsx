@@ -336,7 +336,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const step = look ? 'look' : c.hover?.twin ? 'drop' : c.hover ? 'near' : 'drag';
   const [lesson, setLesson] = useState(() => (unlimited ? debutOf(index) : before ? null : lessonFor(index, getData())));
   const tip = s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
-  const line = c.hover?.tooLate ? s.already : c.cutting && !tip ? s.snipHere : guided && fresh ? s.guide[step] : tip;
+  const line = c.early ? s.otherFirst : c.hover?.tooLate ? s.already : c.cutting && !tip ? s.snipHere : guided && fresh ? s.guide[step] : tip;
 
   const toShop = () => go({ name: 'shop', back: { name: 'level', index } });
 

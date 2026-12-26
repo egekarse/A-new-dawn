@@ -222,3 +222,10 @@ describe('levels', () => {
     expect(hintFor(l, wrong, [g])).toEqual({ undo: 1, step: solutionPath(l)[0]!.step });
   });
 });
+
+it('lets a piece go in place of its twin where pieces go in order', () => {
+  const g = levelGame({ b: 'oo.../...../....o', p: '221', o: 1, a: [] });
+  expect([0, 1, 2].map((i) => isNext(g, i))).toEqual([true, true, false]);
+  const after = place(g, 1, [10, 11]).game;
+  expect([0, 1, 2].map((i) => isNext(after, i))).toEqual([true, false, false]);
+});

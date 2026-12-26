@@ -75,6 +75,7 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
               motion={next.get(p.id)!}
               wait={dealt.current ? 0 : 140 + i * 75}
               onGrab={c.onGrab}
+              onWait={c.onWait}
               onHover={c.onHover}
               onDrop={c.onDrop}
               onLand={c.onLand}

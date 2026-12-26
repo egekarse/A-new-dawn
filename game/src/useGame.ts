@@ -87,6 +87,8 @@ export function useGame({
   useEffect(() => {
     kept = { game, past, newShapes };
   }, [game, past, newShapes]);
+  /** A piece was tried before its turn, so the screen says whose turn it is. */
+  const [early, setEarly] = useState(false);
   /** Tap to place: the chosen piece, and where it would go. */
   const [picked, setPicked] = useState<number | null>(null);
   const aim = useRef<{ at: Landing; cells: number[] } | null>(null);
@@ -118,6 +120,7 @@ export function useGame({
 
   const show = useCallback((g: Game) => {
     live.current = g;
+    setEarly(false);
     setGame(g);
     change.current?.(g);
   }, []);
@@ -180,12 +183,18 @@ export function useGame({
   );
 
   const onGrab = useCallback(() => {
+    setEarly(false);
     shown.current = null;
     aim.current = null;
     play('lift');
     feel.tick();
     setCutting(false);
     setPicked(null);
+  }, []);
+
+  const onWait = useCallback(() => {
+    feel.no();
+    setEarly(true);
   }, []);
 
   const onHover = useCallback((slot: number, x: number, y: number) => {
@@ -330,5 +339,5 @@ export function useGame({
   );
 
   const state = useMemo(() => status(game), [game]);
-  return { game, past, fx, hover, cutting, setCutting, newShapes, state, settled, onGrab, onHover, onDrop, onLand, onTurn, onCut, picked, onPick, onCell, undo, restart };
+  return { game, past, fx, hover, cutting, setCutting, newShapes, state, settled, early, onGrab, onWait, onHover, onDrop, onLand, onTurn, onCut, picked, onPick, onCell, undo, restart };
 }

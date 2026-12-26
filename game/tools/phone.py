@@ -246,6 +246,29 @@ print('\n'.join(re.findall(r'(?:Total frames|Janky frames|\d+th percentile|\d+th
 check('back to the list', lambda: (sh('input keyevent BACK'), time.sleep(0.8), find('^Level 14$'), shot('levels')))
 
 
+def beside_hint():
+    """A hint is advice: the other piece can still be taken. Level 14 has two alike, the hint marks the left one."""
+    tap(find('^Level 14$'))
+    time.sleep(1.5)
+    level = LEVELS[13]
+    screen = nodes()
+    tap(next(n[2:] for n in screen if n[0].startswith('Hint')))
+    time.sleep(1)
+    # The mark on the board breathes, so from here on places are used that were read before.
+    shot('hint')
+    move(screen, level['b'].index('/'), DEN, 1, 'I', 0, level['a'][1][1:])
+    time.sleep(1)
+    left = [n[1] for n in nodes() if 'piece-' in n[1]]
+    shot('hint-beside')
+    if len(left) != 2 or any(i.endswith('piece-1') for i in left):
+        raise RuntimeError(f'the piece beside the hint did not go: {left}')
+    sh('input keyevent BACK')
+    time.sleep(0.8)
+
+
+check('another piece than the hinted one', beside_hint)
+
+
 def back_home():
     """After eight solved levels the menu brings up the phone's own question, with nothing of ours before it."""
     sh('input keyevent BACK')

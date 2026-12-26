@@ -73,6 +73,7 @@ export const TrayPiece = memo(function TrayPiece({
   motion,
   wait,
   onGrab,
+  onWait,
   onHover,
   onDrop,
   onLand,
@@ -91,6 +92,8 @@ export const TrayPiece = memo(function TrayPiece({
   /** ms until it comes into the tray. */
   wait: number;
   onGrab: (slot: number) => void;
+  /** Someone tried to take a piece that has to wait. */
+  onWait: () => void;
   /** Position of the piece's corner on the board, in cells. */
   onHover: (slot: number, x: number, y: number) => void;
   /** Returns where the piece settles, or null when it goes back. */
@@ -156,7 +159,6 @@ export const TrayPiece = memo(function TrayPiece({
 
   const lift = liftOf(ph);
   const pan = usePanGesture({
-    enabled: !waits,
     minDistance: 5,
     maxPointers: 1,
     onBegin: (e) => {
@@ -168,6 +170,7 @@ export const TrayPiece = memo(function TrayPiece({
     },
     onActivate: () => {
       'worklet';
+      if (waits) return scheduleOnRN(onWait);
       held.value = 1;
       last.value = -1;
       scale.value = withTiming(1, { duration: 130 });

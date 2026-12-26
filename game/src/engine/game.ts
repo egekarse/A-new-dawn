@@ -134,8 +134,8 @@ export function fit(g: Game, p: Piece, x: number, y: number): number[] | null {
   return out;
 }
 
-/** Whether it is this piece's turn. Only levels in order make a piece wait. */
-export const isNext = (g: Pick<Game, 'inOrder' | 'tray'>, slot: number) => !g.inOrder || g.tray.findIndex(Boolean) === slot;
+/** Whether it is this piece's turn. Only levels in order make a piece wait, and never one that is just like the piece whose turn it is. */
+export const isNext = (g: Pick<Game, 'inOrder' | 'tray'>, slot: number) => !g.inOrder || (!!g.tray[slot] && g.tray[slot].kind === g.tray.find(Boolean)?.kind);
 
 export function fitsAnywhere(g: Game, p: Piece): boolean {
   for (let rot = 0; rot < 4; rot++)
