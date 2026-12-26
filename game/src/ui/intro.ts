@@ -3,16 +3,21 @@
  * part, each grows the arm it lacks, and there are two Ts, exactly alike. They fly to their places in the name, their letters
  * come at the same moment, the A is wedged in between, and the menu closes up below. Only on a real start, never when the
  * player comes back to the home screen. Everything reads one clock, so nothing can drift apart on a slow phone.
+ * This is the opening of TIPA TIP. TWINZLE has its own, see Twinzle.tsx.
  */
 import { Easing, makeMutable, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useCalm } from './motion';
 
 /** When things begin, in ms. */
 export const AT = { part: 200, fly: 620, land: 1040, letters: 960, a: 1130, menu: 1100, end: 1850 };
-export const clock = makeMutable(0);
-export const startClock = () => {
-  clock.value = 0;
-  clock.value = withTiming(AT.end, { duration: AT.end, easing: Easing.linear });
+/** The same for TWINZLE, but counted from its own start: it needs `lead` ms more before the menu comes. The times of the letters are when their halves meet. */
+export const TW = { lead: 350, lean: 170, meet: 390, open: 450, w: 650, i: 730, n: 810, tip: 870, z: 1130, l: 1180, e: 1250, lift: 1290, rise: 380, wave: 14, end: 1760 };
+/** Far below zero until an opening starts it, so that nothing has begun. */
+export const clock = makeMutable(-1000);
+/** lead: how much longer the name takes before the menu comes. The clock starts that much below zero. */
+export const startClock = (lead = 0) => {
+  clock.value = -lead;
+  clock.value = withTiming(AT.end, { duration: AT.end + lead, easing: Easing.linear });
 };
 
 /** How far a move that begins at `from` and takes `ms` is, 0 to 1. */

@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useLang, useStrings, type Lang } from '../i18n';
 import { Blob, PAD } from './Blob';
-import { AT, clock, nameIsAt, settle, stage, useLanding } from './intro';
+import { AT, clock, nameIsAt, settle, stage, TW, useLanding } from './intro';
 import { useCalm } from './motion';
 import { edgeOf, useTheme } from './theme';
 
@@ -30,53 +30,53 @@ const W: Halves = [
   'M3.555 2.655Q3.555 2.955 3.255 2.955L2.045 2.955Q1.845 2.955 1.845 2.755L1.845 1.14Q1.845 1 1.985 1L2.145 1Q2.305 1 2.305 1.16L2.305 1.92Q2.305 2.05 2.435 2.05L2.55 2.05Q2.68 2.05 2.68 1.92L2.68 .285Q2.68 .045 2.92 .045L3.315 .045Q3.555 .045 3.555 .285Z',
 ];
 
-/** wide: of a path, in squares. paper: the colour, or both colours of the halves. at: when it comes, in ms. from: where from, in squares. */
-type Part = { x: number; y?: number; look: Cell[] | string | Halves; wide?: number; paper: number | [number, number]; at: number; from: { x?: number; y?: number; turn?: number }; /** Which way it makes room for the A. */ give?: -1 | 1 };
-type Word = { wide: number; /** Where the two Ts of the opening land, and how much later the second does. */ twins: [number, number]; gap: number; parts: Part[] };
+/** wide: of a path, in squares. paper: the colour, or both colours of the halves. at: when it comes, in ms. from: where from, in squares; without it the opening brings the letter and leaves it here at that moment. */
+export type Part = { x: number; y?: number; look: Cell[] | string | Halves; wide?: number; paper: number | [number, number]; at: number; from?: { x?: number; y?: number; turn?: number }; /** Which way it makes room for the A. */ give?: -1 | 1 };
+type Word = { wide: number; parts: Part[] };
 const under = { y: 2.2 };
 const right = { x: 2.4 };
-const WORDS: Record<Lang, Word> = {
+/** Where the two Ts of TIPA TIP stand. The opening lands them there. */
+export const TWINS = [0, 8.5] as const;
+const NAMED = TW.end - TW.lead;
+export const WORDS: Record<Lang, Word> = {
   // TIPA TIP: Turkish for "exactly alike", and a twin itself, so both TIPs look and move exactly alike. The A is wedged in last.
   tr: {
     wide: 13.5,
-    twins: [0, 8.5],
-    gap: 0,
     parts: [
-      { x: 0, look: T, paper: 1, at: 0, from: {}, give: -1 },
+      { x: TWINS[0], look: T, paper: 1, at: AT.land, give: -1 },
       { x: 2, y: 1, look: I, paper: 0, at: AT.letters + 60, from: under, give: -1 },
       { x: 3, look: P, wide: 2, paper: 4, at: AT.letters + 120, from: right, give: -1 },
       { x: 4.74, look: A, wide: 3.2, paper: [1, 3], at: AT.a, from: { y: 3.4 } },
-      { x: 8.5, look: T, paper: 1, at: 0, from: {}, give: 1 },
+      { x: TWINS[1], look: T, paper: 1, at: AT.land, give: 1 },
       { x: 10.5, y: 1, look: I, paper: 0, at: AT.letters + 60, from: under, give: 1 },
       { x: 11.5, look: P, wide: 2, paper: 4, at: AT.letters + 120, from: right, give: 1 },
     ],
   },
-  // TWINZLE: both Ts land in the same place, one after the other. N and Z come as twins, and one of them turns.
+  // TWINZLE: the whole name comes from the opening, see Twinzle.tsx.
   en: {
     wide: 17.6,
-    twins: [0, 0],
-    gap: 130,
     parts: [
-      { x: 0, look: T, paper: 1, at: 0, from: {} },
-      { x: 3, look: W, wide: 3.6, paper: [3, 1], at: AT.letters + 150, from: { y: 2.6 } },
-      { x: 6.6, look: TALL, paper: 0, at: AT.letters + 210, from: { y: 2.6 } },
-      { x: 7.6, look: N, wide: 3, paper: 4, at: AT.letters + 270, from: { y: 3 } },
-      { x: 10.6, look: Z, wide: 3, paper: 4, at: AT.letters + 270, from: { y: 3, turn: -90 } },
-      { x: 13.6, look: L, paper: 2, at: AT.letters + 340, from: right },
-      { x: 15.6, look: E, wide: 2, paper: 5, at: AT.letters + 400, from: right },
+      { x: 0, look: T, paper: 1, at: NAMED },
+      { x: 3, look: W, wide: 3.6, paper: [3, 1], at: NAMED },
+      { x: 6.6, look: TALL, wide: 1, paper: 0, at: NAMED },
+      { x: 7.6, look: N, wide: 3, paper: 4, at: NAMED },
+      { x: 10.6, look: Z, wide: 3, paper: 4, at: NAMED },
+      { x: 13.6, look: L, paper: 2, at: NAMED },
+      { x: 15.6, look: E, wide: 2, paper: 5, at: NAMED },
     ],
   },
 };
 export const useWord = () => WORDS[useLang()];
 export const LOGO_H = 3;
 
-function Drawn({ d, wide, u, color }: { d: string; wide: number; u: number; color: string }) {
+/** turn: an SVG transform for the drawing. Its cut edge stays below. */
+export function Drawn({ d, wide, u, color, turn = '' }: { d: string; wide: number; u: number; color: string; turn?: string }) {
   const w = wide + 2 * PAD;
   const h = 3 + 2 * PAD;
   return (
     <Svg width={w * u} height={h * u} viewBox={`${-PAD} ${-PAD} ${w} ${h}`}>
-      <Path d={d} fill={edgeOf(color)} fillRule="evenodd" transform="translate(0 0.075)" />
-      <Path d={d} fill={color} fillRule="evenodd" />
+      <Path d={d} fill={edgeOf(color)} fillRule="evenodd" transform={`translate(0 0.075) ${turn}`} />
+      <Path d={d} fill={color} fillRule="evenodd" transform={turn || undefined} />
     </Svg>
   );
 }
@@ -94,22 +94,21 @@ function Half({ way, d, wide, at, u, color, still }: { way: -1 | 1; d: string; w
   );
 }
 
-function Letter({ p, u, gap, intro }: { p: Part; u: number; gap: number; intro: boolean }) {
+function Letter({ p, u, intro }: { p: Part; u: number; intro: boolean }) {
   const t = useTheme();
   const still = useCalm() || !intro;
-  const isT = p.look === T;
+  const carried = !p.from;
   const wedge = p.look === A;
-  const { look, wide = 2, give, at } = p;
+  const { look, wide = 2, give, at, from = {} } = p;
   const paper = (i: 0 | 1) => t.paper[typeof p.paper === 'number' ? p.paper : p.paper[i]]!;
-  const land = useLanding(intro && !isT, at, { x: (p.from.x ?? 0) * u, y: (p.from.y ?? 0) * u, turn: p.from.turn });
-  // The opening carries the Ts here. They give a little when they land, and all make room for the A.
+  const land = useLanding(intro && !carried, at, { x: (from.x ?? 0) * u, y: (from.y ?? 0) * u, turn: from.turn });
+  // The Ts of TIPA TIP give a little when they land, and all make room for the A.
   const soft = useAnimatedStyle(() => {
     if (still) return { opacity: 1, transform: [{ translateX: 0 }, { scaleX: 1 }, { scaleY: 1 }] };
     const now = clock.value;
-    const bump = (from: number) => Math.sin(Math.PI * stage(now, from, 200));
-    const hit = isT ? Math.max(bump(AT.land), gap ? bump(AT.land + gap) : 0) : wedge ? bump(at + 170) : 0;
+    const hit = give && carried ? Math.sin(Math.PI * stage(now, at, 200)) : wedge ? Math.sin(Math.PI * stage(now, at + 170, 200)) : 0;
     const room = give ? Math.sin(Math.PI * stage(now, AT.a + 90, 260)) * give * 0.16 * u : 0;
-    return { opacity: isT && now < AT.land ? 0 : 1, transform: [{ translateX: room }, { scaleX: 1 + 0.05 * hit }, { scaleY: 1 - 0.09 * hit }] };
+    return { opacity: carried && now < at ? 0 : 1, transform: [{ translateX: room }, { scaleX: 1 + 0.05 * hit }, { scaleY: 1 - 0.09 * hit }] };
   });
   return (
     <Animated.View style={[{ position: 'absolute', left: (p.x - PAD) * u, top: ((p.y ?? 0) - PAD) * u }, land]}>
@@ -118,8 +117,8 @@ function Letter({ p, u, gap, intro }: { p: Part; u: number; gap: number; intro: 
           <Drawn d={look} wide={wide} u={u} color={paper(0)} />
         ) : typeof look[0] === 'string' ? (
           <View style={{ width: (wide + 2 * PAD) * u, height: (3 + 2 * PAD) * u }}>
-            <Half way={-1} d={look[0]} wide={wide} at={at} u={u} color={paper(0)} still={still} />
-            <Half way={1} d={look[1] as string} wide={wide} at={at} u={u} color={paper(1)} still={still} />
+            <Half way={-1} d={look[0]} wide={wide} at={at} u={u} color={paper(0)} still={still || carried} />
+            <Half way={1} d={look[1] as string} wide={wide} at={at} u={u} color={paper(1)} still={still || carried} />
           </View>
         ) : (
           <Blob cells={look as Cell[]} u={u} color={paper(0)} />
@@ -145,7 +144,7 @@ export function Logo({ u, intro = false }: { u: number; intro?: boolean }) {
       accessibilityLabel={game}
     >
       {word.parts.map((p) => (
-        <Letter key={p.x} p={p} u={u} gap={word.gap} intro={intro} />
+        <Letter key={p.x} p={p} u={u} intro={intro} />
       ))}
     </View>
   );
