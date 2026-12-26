@@ -49,17 +49,27 @@ export const FRESH_MS = 500;
 /** How far the board gives, and which way. */
 const newKick = () => ({ v: makeMutable(0), x: makeMutable(0), y: makeMutable(0) });
 
+/** Between two pairs of one move, and between a pair and the one that comes out from under it. */
+const PAIR_GAP = 300;
+const CHAIN_GAP = 620;
+
+/** When each pair of one move begins. */
+export function delaysOf(pairs: readonly Pair[]): number[] {
+  let at = 0;
+  return pairs.map((p, i) => (at += !i ? 0 : p.chained ? CHAIN_GAP : PAIR_GAP));
+}
+
 const place = (cells: readonly (readonly [number, number])[], u: number) => {
   const b = bounds(cells);
   return { position: 'absolute' as const, left: (b.x - PAD) * u, top: (b.y - PAD) * u };
 };
 
 /** Steps back when a level is done, to leave the stage to its pairs. */
-function Stage({ clear, children }: { clear: boolean; children: ReactNode }) {
+function Stage({ clear, delay, children }: { clear: boolean; delay: number; children: ReactNode }) {
   const v = useSharedValue(clear ? 0 : 1);
   useEffect(() => {
-    v.value = clear ? withDelay(MEET_MS + 200, withTiming(0, { duration: 420 })) : withTiming(1, { duration: 160 });
-  }, [clear, v]);
+    v.value = clear ? withDelay(delay + MEET_MS + 200, withTiming(0, { duration: 420 })) : withTiming(1, { duration: 160 });
+  }, [clear, delay, v]);
   const style = useAnimatedStyle(() => ({ opacity: v.value }));
   return <Animated.View style={[StyleSheet.absoluteFill, style]}>{children}</Animated.View>;
 }
@@ -114,7 +124,7 @@ function Paper({ g, u, cells, look, color, number, come }: { g: Game; u: number;
   const move = useAnimatedStyle(() => ({ opacity: how === 'back' ? v.value : 1, transform: [{ scale: how === 'land' ? 1 + grow * (1 - v.value) : 1 }] }));
   return (
     <Animated.View style={[place(pts, u), move]} pointerEvents="none">
-      <Blob cells={pts} u={u} color={color} look={look} />
+      <Blob cells={pts} u={u} color={color} look={look} high={g.under && points(g, cells.filter((c) => g.under!.includes(c)))} />
       {number !== undefined && (
         <Txt
           kind="button"
@@ -195,7 +205,7 @@ function StoneDrop({ v, g, u, cell }: { v: SharedValue<number>; g: Game; u: numb
 }
 
 /** The new shape turns, lands on its twin and both are gone. Shows why the two are the same. */
-function PairFx({ g, u, pair, delay, label, fresh, last, kick }: { g: Game; u: number; pair: Pair; delay: number; label: string; fresh: boolean; /** The level ends with it, and the wave of the end takes over. */ last: boolean; kick: ReturnType<typeof newKick> }) {
+function PairFx({ g, u, pair, delay, label, fresh, last, kick, z }: { g: Game; u: number; pair: Pair; delay: number; label: string; fresh: boolean; /** The level ends with it, and the wave of the end takes over. */ last: boolean; kick: ReturnType<typeof newKick>; z: number }) {
   const t = useTheme();
   const s = useStrings();
   const calm = useCalm();
@@ -241,6 +251,14 @@ function PairFx({ g, u, pair, delay, label, fresh, last, kick }: { g: Game; u: n
     const s = interpolate(ms, [MEET_MS - 40, MEET_MS + 60, PAIR_MS], [1, 1.12, 0.2], 'clamp');
     return { opacity: interpolate(ms, [MEET_MS + 90, PAIR_MS], [1, 0], 'clamp'), transform: [{ scale: s }] };
   });
+  // The bulge of a second sheet flattens as the upper one lifts off.
+  const flat = useAnimatedStyle(() => ({ opacity: interpolate(v.value, [0, 110], [1, 0], 'clamp') }));
+  const bulge = (cells: readonly number[], at: typeof a, look: string) =>
+    pair.stay?.some((c) => cells.includes(c)) && (
+      <Animated.View style={[StyleSheet.absoluteFill, flat]}>
+        <Blob cells={at} u={u} color={look} high={points(g, cells.filter((c) => pair.stay!.includes(c)))} />
+      </Animated.View>
+    );
   const text = useAnimatedStyle(() => ({
     opacity: interpolate(v.value, [MEET_MS, MEET_MS + 80, PAIR_MS + 160 + stay, PAIR_MS + 340 + stay], [0, 1, 1, 0], 'clamp'),
     transform: [
@@ -262,16 +280,18 @@ function PairFx({ g, u, pair, delay, label, fresh, last, kick }: { g: Game; u: n
     return c === EMPTY && d <= reach ? [{ i, d }] : [];
   });
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 5 }]} pointerEvents="none">
+    <View style={[StyleSheet.absoluteFill, { zIndex: z }]} pointerEvents="none">
       {lit.map(({ i, d }) => (
         <Drop key={i} v={v} g={g} u={u} cell={i} at={MEET_MS + d * 42} color={color} bright={0.7 * (1 - d / (reach + 0.8))} />
       ))}
       {pair.stone !== null && !calm && <StoneDrop v={v} g={g} u={u} cell={pair.stone} />}
       <Animated.View style={[place(b, u), wait]}>
         <Blob cells={b} u={u} color={color} />
+        {bulge(pair.b, b, color)}
       </Animated.View>
       <Animated.View style={[place(a, u), { zIndex: 2 }, move]}>
         <Blob cells={a} u={u} color={mix(color, '#FFFFFF', 0.16)} />
+        {bulge(pair.a, a, mix(color, '#FFFFFF', 0.16))}
       </Animated.View>
       {!calm && (
         <View style={{ position: 'absolute', left: cx, top: cy }}>
@@ -335,7 +355,7 @@ function Cells({ g, u, hover, onCell }: { g: Game; u: number; hover: Preview | n
   for (const cells of blobsOf(g).values()) {
     const used = g.used.includes(shapeKey(points(g, cells)));
     const name = fill(s.shapeOf, { id: ++n, n: cells.length }) + (used ? `, ${s.usedUp}` : '');
-    for (const c of cells) what[c] = name;
+    for (const c of cells) what[c] = g.under?.includes(c) ? `${name}, ${s.twoSheets}` : name;
   }
   for (const c of hover?.cells ?? []) what[c] = hover!.twin ? `${s.wouldPair}. ${hover!.stone === null ? '' : `${s.leavesStone}. `}${s.aimed}` : s.aimed;
   return (
@@ -407,7 +427,7 @@ export function Board({
     <GestureDetector gesture={tap}>
       <View testID="board" importantForAccessibility="yes" style={{ width: w * u, height: h * u }} collapsable={false}>
         <Animated.View style={[StyleSheet.absoluteFill, give]}>
-        <Stage clear={!!finished}>
+        <Stage clear={!!finished} delay={last?.delay ?? 0}>
           <Wells g={g} u={u} />
         </Stage>
         {blobs.map(([id, cells]) => {
@@ -426,9 +446,10 @@ export function Board({
         {teach && hover?.twin && <Ring g={g} u={u} cells={hover.twin} color={t.ink} />}
         {hint && !hover && <Ring g={g} u={u} cells={hint} color={t.ink} />}
         {finished && <Finish g={g} u={u} shapes={finished.pairs} star={finished.star} from={last?.b[0] ?? 0} delay={last ? last.delay + MEET_MS : null} />}
-        {fx.map((f) =>
+        {/* What comes out from under a pair lies below it until it has left. */}
+        {fx.map((f, i) =>
           f.kind === 'pair' ? (
-            <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} fresh={!!f.fresh} last={!!finished} kick={kick} />
+            <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} fresh={!!f.fresh} last={!!finished} kick={kick} z={5 + fx.length - i} />
           ) : f.kind === 'fade' ? (
             <Fade key={f.id} g={g} u={u} look={f.look} cells={f.cells} size={f.size} />
           ) : null,

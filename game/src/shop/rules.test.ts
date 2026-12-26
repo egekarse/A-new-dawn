@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, spendLife, startOffer, watched } from './rules';
+import { giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, spendLife, startOffer, watched } from './rules';
 
 const T0 = 1_800_000_000_000;
 const D = '2027-01-15';
@@ -27,18 +27,18 @@ it('keeps bought lives above the usual five', () => {
 });
 it('hands every purchase out once', () => {
   const a = grant(NEW_WALLET, 'big_pack', 'r1', T0);
-  expect([a.lives, a.hints]).toEqual([45, 45]);
-  expect(spendLife(a, T0 + 1).lives).toBe(44);
+  expect([a.lives, a.hints]).toEqual([15, 20]);
+  expect(spendLife(a, T0 + 1).lives).toBe(14);
   expect(grant(a, 'big_pack', 'r1', T0)).toBe(a);
-  expect(grant(a, 'big_pack', 'r2', T0).lives).toBe(85);
+  expect(grant(a, 'big_pack', 'r2', T0).lives).toBe(25);
   expect(grant(a, 'something else', 'r3', T0)).toBe(a);
   const u = grant(grant(NEW_WALLET, 'no_ads', 'n1', T0), 'ultimate', 'u1', T0);
-  expect([u.lives, u.hints, u.noAds]).toEqual([55, 55, true]);
-  expect(spendLife(u, T0 + 1).lives).toBe(55);
-  expect(spendLife(u, T0 + 25 * 3_600_000).lives).toBe(54);
+  expect([u.lives, u.hints, u.noAds]).toEqual([20, 25, true]);
+  expect(spendLife(u, T0 + 1).lives).toBe(20);
+  expect(spendLife(u, T0 + 3 * 3_600_000).lives).toBe(19);
   // Restored from the store account: nothing is handed out a second time.
-  expect(grant(u, 'ultimate', 'u2', T0 + 1)).toMatchObject({ lives: 55, hints: 55, freeUntil: u.freeUntil });
-  expect(onOffer(u, T0).map((p) => p.id)).toEqual(['ultimate', 'starter', 'big_pack', 'lives_10', 'hints_15']);
+  expect(grant(u, 'ultimate', 'u2', T0 + 1)).toMatchObject({ lives: 20, hints: 25, freeUntil: u.freeUntil });
+  expect(onOffer(u, T0).map((p) => p.id)).toEqual(['ultimate', 'starter', 'big_pack', 'small_pack', 'lives_5', 'hints_5']);
 });
 it('spaces ads by levels, time and day, and never shows one to a buyer', () => {
   let w = finished(finished(NEW_WALLET));
@@ -75,4 +75,10 @@ it('offers Ultimate on a schedule of its own and really takes it away again', ()
   }
   const paid = grant(w, 'no_ads', 'n', at);
   expect([offerLeft(paid, at), offerDue(paid, 99, at + 9999 * H)]).toEqual([0, false]);
+});
+
+it('gives something for every day in a row, and starts over after seven', () => {
+  for (let n = 1; n <= 14; n++) expect(giftOf(n).lives + giftOf(n).hints).toBeGreaterThan(0);
+  expect(giftOf(8)).toEqual(giftOf(1));
+  expect([giftsHad(0, false), giftsHad(1, true), giftsHad(7, true), giftsHad(7, false), giftsHad(8, true)]).toEqual([0, 1, 7, 0, 1]);
 });

@@ -266,11 +266,11 @@ def shop():
     shot('shop')
     sh('input swipe 540 1800 540 700 300')
     time.sleep(1)
-    tap(find(r'^Lives\. '))
+    tap(find(r'^5 Lives\. '))
     find('^Thank you')
     sh('input swipe 540 700 540 1900 300')
     time.sleep(1)
-    find('^15 lives$')
+    find('^10 lives$')
     tap(find('^Watch an ad for a hint$'))
     time.sleep(12)
     shot('ad')
@@ -281,7 +281,7 @@ def shop():
     sh(f'am start -W -n {PKG}/.MainActivity')
     time.sleep(2)
     tap(find('^Shop$'))
-    find('^15 lives$')
+    find('^10 lives$')
     sh('input keyevent BACK')
     time.sleep(1)
 
@@ -339,7 +339,7 @@ def ultimate():
     for _ in range(3):
         sh('input swipe 540 1900 540 400 200')
     time.sleep(1)
-    tap(find('^Show the Ultimate offer'))
+    tap(find('^Show the .* offer'))
     # Its countdown changes every second, and the screen can only be read when it stands still. So look at the picture.
     time.sleep(4)
     shot('offer')
