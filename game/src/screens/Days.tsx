@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { pressed as answer } from '../feel';
 import { FIRST_DAY, goalOf, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { GIFTS, giftsHad } from '../shop/rules';
@@ -109,7 +110,11 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
             <Pressable
               key={day}
               disabled={!can(day)}
-              onPress={() => (r ? setOpen(day) : go(day === today ? { name: 'daily' } : { name: 'daily', day }))}
+              onPress={() => {
+                answer();
+                if (r) setOpen(day);
+                else go(day === today ? { name: 'daily' } : { name: 'daily', day });
+              }}
               accessibilityRole="button"
               accessibilityLabel={`${longDate(day, lang)}, ${r ? `${num(r.score, lang)}${met(r) ? `, ${s.goalMet}` : ''}${r.late ? `, ${s.dayLate}` : ''}` : s.dayOpen}`}
               accessibilityState={{ disabled: !can(day), selected: !!mark }}

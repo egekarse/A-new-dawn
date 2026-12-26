@@ -20,7 +20,7 @@ import { parentOf, type Route } from './src/screens/nav';
 import { ShopScreen } from './src/screens/Shop';
 import { SettingsScreen } from './src/screens/Settings';
 import { music } from './src/music';
-import { prepareSounds } from './src/sound';
+import { play, prepareSounds } from './src/sound';
 import { flush, load, useStore } from './src/store';
 import { billing } from './src/shop/billing';
 import { offer } from './src/shop/offer';
@@ -145,6 +145,8 @@ export default function App() {
   }, [theme.bg]);
 
   const go = useCallback((r: Route) => {
+    if (wayTo(place, r) === 'out') play('back');
+    else if (keyOf(place) !== keyOf(r) && ['level', 'endless', 'daily'].includes(r.name)) play('start');
     place = r;
     leaveGame();
     // Whoever comes in through a reminder, or is quicker than the opening, does not see its end over another screen.

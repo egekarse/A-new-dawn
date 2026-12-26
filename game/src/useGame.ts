@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { blobsOf, EMPTY, fit, isNext, pieceCells, place, points, preview, snip, status, type Game, type Outcome, type Preview } from './engine/game';
 import { shapeKey } from './engine/shape';
-import { feel } from './feel';
+import { feel, refused } from './feel';
 import { play } from './sound';
 import { pairSound, type SoundName } from './soundFiles';
 import { dayKey } from './days';
@@ -148,6 +148,8 @@ export function useGame({
           if (pair.family) later(260, () => play('family'));
           else if (fresh) later(300, () => play('new'));
         });
+        // The twins shrink away, and what was below them lies open.
+        if (pair.stay) later(delay + MEET_MS + 120, () => play('layer'));
         if (pair.stone !== null)
           later(delay + STONE_MS - 20, () => {
             play('drop');
@@ -193,7 +195,7 @@ export function useGame({
   }, []);
 
   const onWait = useCallback(() => {
-    feel.no();
+    refused();
     setEarly(true);
   }, []);
 
@@ -252,16 +254,14 @@ export function useGame({
   const onCut = useCallback(
     (cell: number) => {
       const g = live.current;
-      if (g.snips <= 0 || g.cells[cell]! <= 0) {
-        feel.no();
-        return;
-      }
+      if (g.snips <= 0 || g.cells[cell]! <= 0) return refused();
       play('snip');
+      if (g.under?.includes(cell)) later(120, () => play('layer'));
       feel.fuse();
       setCutting(false);
       apply(snip(g, cell), { id: ++fxId.current, kind: 'fade', look: 'paper', cells: [cell], size: blobsOf(g).get(g.cells[cell]!)!.length });
     },
-    [apply],
+    [apply, later],
   );
 
   const onPick = useCallback(
@@ -286,7 +286,7 @@ export function useGame({
       aim.current = aimAt(live.current, picked, cell);
       setHover(aim.current && preview(live.current, aim.current.cells));
       if (aim.current) feel.tick();
-      else feel.no();
+      else refused();
     },
     [cutting, picked, onCut, onLand],
   );
@@ -331,6 +331,7 @@ export function useGame({
 
   const restart = useCallback(
     (g: Game) => {
+      play('restart');
       reset(g);
       setPast([]);
       setNewShapes([]);

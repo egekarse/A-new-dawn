@@ -2,12 +2,16 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
+import { feel } from '../feel';
+import { play, ready } from '../sound';
 import type { ArtName } from './art';
 import { Art } from './Icon';
 import { useCalm } from './motion';
 
 /** The designer's timing, in ms. */
 export const CHEST_MS = 1020;
+/** The chest comes down from its hop. */
+const LAND_MS = 440;
 /** Back to front. The pictures share one square of 128. */
 const LAYERS = ['chest1', 'chest2', 'chest3', 'chest4', 'chest5', 'chest6', 'chest7', 'chest8'] as const satisfies readonly ArtName[];
 
@@ -87,6 +91,9 @@ export function Chest({ size, at }: { size: number; at: number }) {
   const t = useSharedValue(calm ? CHEST_MS : 0);
   useEffect(() => {
     if (!calm) t.value = withDelay(at, withTiming(CHEST_MS, { duration: CHEST_MS, easing: Easing.linear }));
+    ready('chest');
+    const ids = [setTimeout(() => play('chest'), at), setTimeout(feel.pair, at + LAND_MS)];
+    return () => ids.forEach(clearTimeout);
     // It opens once.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

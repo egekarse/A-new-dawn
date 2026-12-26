@@ -39,3 +39,9 @@ export const pressed = () => {
   play('tap');
   feel.key();
 };
+
+/** Not here, or not yet. */
+export const refused = () => {
+  play('no');
+  feel.no();
+};

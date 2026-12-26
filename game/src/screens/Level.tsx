@@ -191,7 +191,7 @@ function Failed({ title, beside, limited, undo, startOver, toShop, go }: { title
   const costs = limited && !isFree(w, now);
   const none = limited && !canSpend(w, now);
   return (
-    <Sheet title={title} tone={t.card[1]} beside={beside}>
+    <Sheet quiet title={title} tone={t.card[1]} beside={beside}>
       {costs && <LifeLost left={grown(w, now).lives} />}
       {none ? (
         <MoreLives toShop={toShop} go={go} />
@@ -328,6 +328,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     // The board effect above clears hints, so show this one after it.
     setTimeout(() => {
       setHint(h.step);
+      play('hint');
       if (h.step.kind === 'x') c.setCutting(true);
     }, 30);
   };

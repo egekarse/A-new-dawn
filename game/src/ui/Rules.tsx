@@ -19,18 +19,20 @@ export function Rules({ open, level, drawer, onClose }: { open: boolean; level?:
   return (
     <>
       <Presence>
-        {open && !card && drawer && (
-          <Drawer onClose={onClose}>
-            <Txt kind="title">{s.rules}</Txt>
-            <Tiles level={level} pick={setCard} />
-            <Btn label={s.close} quiet onPress={onClose} />
-          </Drawer>
-        )}
-        {open && !card && !drawer && (
-          <Sheet title={s.rules} onClose={onClose}>
-            <Tiles level={level} pick={setCard} />
-          </Sheet>
-        )}
+        {/* One child, not two: a list is never empty, and the window would vanish instead of leaving. */}
+        {open &&
+          !card &&
+          (drawer ? (
+            <Drawer onClose={onClose}>
+              <Txt kind="title">{s.rules}</Txt>
+              <Tiles level={level} pick={setCard} />
+              <Btn label={s.close} quiet onPress={onClose} />
+            </Drawer>
+          ) : (
+            <Sheet title={s.rules} onClose={onClose}>
+              <Tiles level={level} pick={setCard} />
+            </Sheet>
+          ))}
       </Presence>
       <Presence>{open && card && <LessonCard key={card} id={card} again onClose={() => setCard(null)} />}</Presence>
     </>

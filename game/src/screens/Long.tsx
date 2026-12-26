@@ -36,6 +36,8 @@ import { Scissors, Table, useFrame } from './Table';
 /** The last score climbs from nothing: when it starts, how long it takes, and when it has as good as arrived. */
 const CLIMB = { delay: 320, ms: 1000 };
 const ARRIVED = CLIMB.delay + CLIMB.ms * 0.75;
+/** The day joins its week after the score, and after the star of a goal. */
+const JOINS = CLIMB.delay + CLIMB.ms;
 
 const newSeed = () => (Date.now() ^ (Math.random() * 2 ** 31)) | 0;
 
@@ -196,6 +198,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** The seventh gift comes out of a chest, once the score has been counted. */
   const chest = daily && !past && joins && played.has(day) && streak % GIFTS.length === 0;
   const met = goal !== null && g.score >= goal;
+  const dayAt = met ? JOINS + 400 : JOINS;
   /** What the bar under the score fills up to. */
   const target = daily ? (goal ?? 0) : record.best;
   const firstTime = best === 0 && results.length === 0 && g.placed < 2;
@@ -309,6 +312,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       <Presence>
         {over && c.settled && (
           <Sheet
+            quiet
             title={past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : newBest ? s.newBest : s.over}
             tone={newBest || met ? t.card[0] : daily ? t.card[5] : t.card[1]}
             art={newBest && <Art name="trophy" size={height < 700 ? 84 : 124} />}
@@ -341,10 +345,10 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               {goal ? <Stat label={s.goalLabel} value={num(goal, lang)} /> : <Stat label={s.biggest} value={String(top)} />}
               {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
             </View>
-            {chest && <Chest size={Math.max(96, Math.min(150, layout.board.h * 0.36))} at={CLIMB.delay + CLIMB.ms} />}
-            {daily && !past && !chest && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
+            {chest && <Chest size={Math.max(96, Math.min(150, layout.board.h * 0.36))} at={JOINS} />}
+            {daily && !past && !chest && <Strip rings wait={dayAt} done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
             {daily && !past && joins && played.has(day) && (
-              <Pop at={chest ? CLIMB.delay + CLIMB.ms + CHEST_MS - 400 : 0} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <Pop at={chest ? JOINS + CHEST_MS - 400 : dayAt + 200} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 <Txt kind="button" center>
                   {`${fill(s.giftDay, { n: streak })}: ${giftText(giftOf(streak))}`}
                 </Txt>

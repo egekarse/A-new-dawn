@@ -92,3 +92,65 @@ save('stamp', mix((0, THUD, 1), *CHORD), 0.66)
 save('star', mix((0, THUD, 1), *CHORD, *[(0.09 + k * 0.065, note(f, 0.9, 0.8), 0.3) for k, f in enumerate((1046.5, 1318.5, 1568, 2093))]), 0.68)
 # A shape that was never paired before: two bright notes, a step apart.
 save('new', mix((0, note(987.77, 0.6), 0.6), (0.075, note(1318.5, 0.9), 0.8)), 0.34)
+
+# The moments that were silent or had only the tap of their button. No two equal notes here: those are the twins.
+
+
+def knock(hz, bend, sec, die, quick=60):
+    """Wood: it starts `bend` above its pitch and drops onto it, or climbs when that is negative."""
+    x = t(sec)
+    return np.sin(2 * np.pi * (hz + bend * np.exp(-x * quick)) * x) * np.exp(-x * die)
+
+
+def tick(sec, lo, hi, die):
+    return noise(sec, lo, hi) * np.exp(-t(sec) * die)
+
+
+def ring(freq, sec=0.9, soft=0.8):
+    """A note that dies away before its end."""
+    y = note(freq, sec, soft)
+    return y * np.minimum(1, (sec - t(sec)[: len(y)]) / (sec * 0.35))
+
+
+def tune(*notes, soft=0.8):
+    """Parts for mix, written as (time, pitch, gain)."""
+    return [(at, ring(f, 1.0, soft), g) for at, f, g in notes]
+
+
+def block(hz):
+    """A hollow block. Its second tone is what the small speaker of a phone can play."""
+    return mix((0, knock(hz, hz * 0.25, 0.13, 44), 1), (0, knock(hz * 2.76, hz * 0.3, 0.13, 78), 0.6), (0, tick(0.025, 600, 2000, 130), 0.4))
+
+
+# A level begins: the board is laid down, and the first two notes of the win ask what the other two will answer.
+save('start', mix((0, sweep(0.22, 480, 1500), 0.3), *tune((0.07, 392, 0.6), (0.16, 523.25, 0.8), (0.16, 1046.5, 0.1), soft=0.55)), 0.3)
+# A light goes on: one chord, strummed.
+save('hint', mix(*tune(*[(k * 0.028, f, g) for k, (f, g) in enumerate(((659.26, 0.5), (783.99, 0.55), (1046.5, 0.6), (1318.5, 0.7)))], soft=0.6)), 0.3)
+# The pieces are swept off the board and tumble back into the tray.
+save('restart', mix((0, sweep(0.3, 2400, 520), 0.55), *[(at, knock(hz, 90, 0.06, 80), g) for at, hz, g in ((0.09, 587.3, 0.45), (0.15, 440, 0.5), (0.215, 370, 0.55))], (0.29, block(220), 0.6)), 0.22)
+# A window: paper that comes up with a small pop, and that slips away again.
+save('open', mix((0, sweep(0.17, 480, 1900), 0.6), (0.045, knock(440, -170, 0.08, 50, 70), 0.7)), 0.16)
+save('close', mix((0, sweep(0.15, 1700, 460), 0.6), (0.02, knock(293.7, 110, 0.08, 56), 0.6)), 0.13)
+# A screen is pulled away, longer and lower than a window.
+save('back', mix((0, sweep(0.24, 1500, 380), 0.6), (0.03, knock(440, 70, 0.05, 85), 0.6), (0.1, knock(293.7, 70, 0.07, 70), 0.7)), 0.16)
+# A wooden switch: up is on, down is off.
+save('on', mix((0, knock(370, 90, 0.04, 105), 0.7), (0, tick(0.015, 1800, 5200, 220), 0.25), (0.075, knock(554.4, 110, 0.06, 85), 1), (0.075, tick(0.015, 2000, 6000, 220), 0.3)), 0.2)
+save('off', mix((0, knock(554.4, 90, 0.04, 105), 0.8), (0, tick(0.015, 1800, 5200, 220), 0.25), (0.075, knock(370, 90, 0.06, 80), 1), (0.075, tick(0.015, 1200, 3600, 220), 0.35)), 0.2)
+# Not yet: two dull knocks on a closed box.
+save('no', mix((0, block(246.9), 1), (0.1, block(220), 0.8)), 0.32)
+# The lower sheet comes to light: the upper one is peeled off in small rips.
+save('layer', mix((0, sweep(0.24, 1100, 3600, 0.9), 0.5), *[(at, tick(0.016, 2200, 7000, 180), g) for at, g in ((0.015, 0.25), (0.06, 0.35), (0.1, 0.42), (0.134, 0.5), (0.162, 0.56), (0.186, 0.62))], (0.215, block(370), 0.7)), 0.22)
+# A day joins the row: it clicks into its place and rings, a sixth up.
+save('streak', mix((0, block(293.7), 0.7), *tune((0.05, 523.25, 0.6), (0.15, 880, 0.75), (0.15, 1760, 0.08))), 0.42)
+# Something falls into your box: two light notes, the bottom of it, and a warm chord out of the box.
+BOX = mix((0, knock(146.8, 75, 0.12, 34), 0.9), (0, block(220), 0.6))
+save('gain', mix(*tune((0, 1046.5, 0.4), (0.06, 1318.5, 0.45)), (0.16, BOX, 0.7), *tune((0.17, 523.25, 0.5), (0.17, 783.99, 0.4), soft=0.5)), 0.45)
+# A chest: the lock, the lid, and what is in it comes up note by note. The daily one keeps time with its picture (src/ui/Chest.tsx),
+# the ones from the shop are shorter and say how much is in them.
+LOCK = mix((0, tick(0.02, 2600, 8000, 160), 0.6), (0, knock(740, 120, 0.04, 110), 0.5))
+LID = sweep(0.33, 420, 1900)
+CREAK = LID[: int(SR * 0.2)] * np.minimum(1, (0.2 - t(0.2)) / 0.05)
+save('chest', mix((0.03, LOCK, 0.4), (0.11, LOCK, 0.6), (0.14, LID, 0.35), (0.44, BOX, 0.8), *tune((0.39, 659.26, 0.5), (0.465, 783.99, 0.55), (0.55, 1046.5, 0.7), (0.68, 1318.5, 0.22), (0.75, 1568, 0.2))), 0.5)
+save('pack1', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.8), *tune((0.17, 523.25, 0.55), (0.25, 659.26, 0.6), (0.33, 783.99, 0.75))), 0.42)
+save('pack2', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.85), *tune((0.17, 392, 0.5), (0.245, 523.25, 0.55), (0.32, 659.26, 0.6), (0.395, 783.99, 0.65), (0.47, 1046.5, 0.8))), 0.48)
+save('pack3', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, THUD, 0.8), *tune((0.17, 392, 0.5), (0.235, 523.25, 0.55), (0.3, 659.26, 0.6), (0.365, 783.99, 0.65), (0.43, 1046.5, 0.7), (0.495, 1318.5, 0.75)), *tune(*[(0.6 + k * 0.06, f, 0.22) for k, f in enumerate((1568, 2093, 1568, 2093))])), 0.55)

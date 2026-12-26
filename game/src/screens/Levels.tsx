@@ -6,7 +6,7 @@ import { chapterOf, CHAPTERS, isOpen, LEVELS, nextLevel, PER_CHAPTER } from '../
 import { useDemo } from '../demo';
 import { levelGame } from '../engine/game';
 import { fill, useStrings } from '../i18n';
-import { pressed as answer } from '../feel';
+import { pressed as answer, refused } from '../feel';
 import { useStore } from '../store';
 import { Icon, LOCK, PLAY } from '../ui/Icon';
 import { FREE_LEVELS } from '../shop/rules';
@@ -87,14 +87,15 @@ const Chapter = memo(function Chapter({ ch, u, solved, stars, next, go }: { ch: 
           return (
             <Pressable
               key={i}
-              disabled={!free}
               onPress={() => {
+                if (!free) return refused();
                 answer();
                 go({ name: 'level', index: i });
               }}
               accessibilityRole="button"
               accessibilityLabel={`${fill(s.level, { n: i + 1 })}${stars.has(i) ? `, ${s.starred}` : ''}`}
-              accessibilityState={{ disabled: !free, checked: solved.has(i) }}
+              aria-disabled={!free}
+              accessibilityState={{ checked: solved.has(i) }}
               accessibilityHint={free ? undefined : s.locked}
               style={({ pressed }) => ({ position: 'absolute', left: x * u, top: y * u, width: u, height: u, alignItems: 'center', paddingTop: free && !solved.has(i) && i !== next ? u * 0.32 : u * 0.17, opacity: pressed ? 0.6 : 1 })}
             >

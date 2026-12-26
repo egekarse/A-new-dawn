@@ -2,8 +2,10 @@ import Constants from 'expo-constants';
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 import { DEMO } from '../demo';
+import { feel, pressed as answer } from '../feel';
 import { fill, useStrings, turkishHere } from '../i18n';
 import { resetProgress, setSetting, useStore, type Settings } from '../store';
+import { ready } from '../sound';
 import { cloud } from '../cloud/cloud';
 import { remind } from '../remind/remind';
 import { ads } from '../shop/ads';
@@ -45,7 +47,18 @@ function Group({ children }: { children: ReactNode }) {
 /** A row with a switch. */
 function Flag({ label, note, value, onPick }: { label: string; note?: string; value: boolean; onPick: (v: boolean) => void }) {
   return (
-    <Pressable onPress={() => onPick(!value)} accessibilityRole="switch" accessibilityLabel={label} accessibilityHint={note} accessibilityState={{ checked: value }} style={{ minHeight: 60, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+    <Pressable
+      onPress={() => {
+        // The switch itself makes the sound.
+        feel.key();
+        onPick(!value);
+      }}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={note}
+      accessibilityState={{ checked: value }}
+      style={{ minHeight: 60, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 14 }}
+    >
       <View style={{ flex: 1 }}>
         <Txt kind="button">{label}</Txt>
         {note && <Txt kind="small">{note}</Txt>}
@@ -59,7 +72,15 @@ function Flag({ label, note, value, onPick }: { label: string; note?: string; va
 function Row({ label, value, onPress }: { label: string; value?: string; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label} style={({ pressed }) => ({ minHeight: 58, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}>
+    <Pressable
+      onPress={() => {
+        answer();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${label}, ${value}` : label}
+      style={({ pressed }) => ({ minHeight: 58, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
+    >
       <Txt kind="button" style={{ flex: 1 }}>
         {label}
       </Txt>
@@ -117,6 +138,7 @@ export function SettingsScreen({ go }: { go: Go }) {
   const t = useTheme();
   const v = useStore((d) => d.settings);
   const [ask, setAsk] = useState(false);
+  useEffect(() => (ready('on'), ready('off')), []);
   const [rules, setRules] = useState(false);
   // Testers of a closed test should play the real thing, so seven taps on the version bring up the demo switch.
   const [secret, setSecret] = useState(false);

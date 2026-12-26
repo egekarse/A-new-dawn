@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { feel } from '../feel';
+import { play, ready } from '../sound';
 import { useCalm } from './motion';
 import { outline } from './outline';
 import { edgeOf, useTheme } from './theme';
@@ -9,7 +11,7 @@ import { edgeOf, useTheme } from './theme';
 export const JOIN_MS = 320;
 
 /** One row of squares, for a chapter or a week. Finished ones are paper and fuse. The one at `joins` drops in while you watch. */
-export function Strip({ done, joins, color, width, label, wait = 200 }: { done: readonly boolean[]; joins: number | null; color: string; width: number; label: string; /** When it drops in, in ms. */ wait?: number }) {
+export function Strip({ done, joins, color, width, label, wait = 200, rings }: { done: readonly boolean[]; joins: number | null; color: string; width: number; label: string; /** When it drops in, in ms. */ wait?: number; /** It is heard when it lands. */ rings?: boolean }) {
   const t = useTheme();
   const calm = useCalm();
   const u = Math.min(30, width / done.length);
@@ -21,6 +23,17 @@ export function Strip({ done, joins, color, width, label, wait = 200 }: { done: 
     const id = setTimeout(() => setJoined(true), wait + JOIN_MS);
     return () => clearTimeout(id);
   }, [joined, v, wait]);
+  useEffect(() => {
+    if (!rings || joins === null) return;
+    ready('streak');
+    const id = setTimeout(() => {
+      play('streak');
+      feel.fuse();
+    }, wait + JOIN_MS * 0.38);
+    return () => clearTimeout(id);
+    // It joins once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const pop = useAnimatedStyle(() => ({ transform: [{ scale: v.value }] }));
   const all = done.map((_, i) => i);
   const full = all.filter((i) => done[i] && (joined || i !== joins));

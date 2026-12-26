@@ -245,13 +245,28 @@ print('\n'.join(re.findall(r'(?:Total frames|Janky frames|\d+th percentile|\d+th
 check('back to the list', lambda: (sh('input keyevent BACK'), time.sleep(0.8), find('^Level 14$'), shot('levels')))
 
 
+def rings(box):
+    """Taps this until one more sound is at work than the music. A tap is over by then, so it comes from one of the players that change
+    their sound all the time (src/sound.ts)."""
+    pid = sh(f'pidof {PKG}').strip()
+    at_work = lambda: len(re.findall(rf'u/pid:\d+/{pid} state:started', sh('dumpsys audio')))
+    before = at_work()
+    for _ in range(4):
+        tap(box)
+        time.sleep(0.3)
+        if at_work() > before:
+            return
+        time.sleep(1.2)
+    raise RuntimeError(f'no sound but the {before} from before')
+
+
 def beside_hint():
     """A hint is advice: the other piece can still be taken. Level 14 has two alike, the hint marks the left one."""
     tap(find('^Level 14$'))
     time.sleep(1.5)
     level = LEVELS[13]
     screen = nodes()
-    tap(next(n[2:] for n in screen if n[0].startswith('Hint')))
+    rings(next(n[2:] for n in screen if n[0].startswith('Hint')))
     time.sleep(1)
     # The mark on the board breathes, so from here on places are used that were read before.
     shot('hint')

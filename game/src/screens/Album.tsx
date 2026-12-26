@@ -3,6 +3,7 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ALBUM_TOTAL, FAMILIES } from '../engine/game';
 import { keySize } from '../engine/shape';
+import { pressed as answer } from '../feel';
 import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
 import { Btn, Sheet, Slab } from '../ui/controls';
@@ -63,7 +64,7 @@ export function AlbumScreen({ go }: { go: Go }) {
               {g.list.map((k) => {
                 const has = !!album[k];
                 return (
-                  <Pressable key={k} onPress={() => setOpen(k)} accessibilityRole="button" accessibilityLabel={`${g.title}. ${has ? fill(s.timesPaired, { n: album[k]! }) : s.notYet}`} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                  <Pressable key={k} onPress={() => (answer(), setOpen(k))} accessibilityRole="button" accessibilityLabel={`${g.title}. ${has ? fill(s.timesPaired, { n: album[k]! }) : s.notYet}`} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
                     <Slab face={has ? t.raised : t.surface} edge={has ? t.line : t.under} r={15} deep={2} style={{ width: tile, height: tile, alignItems: 'center', justifyContent: 'center' }}>
                       <Glyph shape={k} size={tile * 0.76} cell={tile * 0.19} look={has ? 'paper' : 'off'} />
                     </Slab>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
+import { pressed as answer } from '../feel';
 import { fill, useStrings } from '../i18n';
 import { billing } from '../shop/billing';
 import { offer } from '../shop/offer';
@@ -31,7 +32,10 @@ function useCard({ p, price, owned, busy, onBuy }: CardProps) {
   const what = [p.lives && fill(s.nLives, { n: p.lives }), p.hints && fill(s.nHints, { n: p.hints }), p.hours && fill(s.nHours, { n: p.hours })].filter(Boolean).join(', ');
   return {
     disabled: owned || busy || !price,
-    onPress: onBuy,
+    onPress: () => {
+      answer();
+      onBuy();
+    },
     accessibilityRole: 'button' as const,
     accessibilityLabel: [s.packs[p.id], s.packNotes[p.id], what, owned ? s.owned : (price ?? '')].filter(Boolean).join('. '),
     accessibilityState: { disabled: owned || !price },

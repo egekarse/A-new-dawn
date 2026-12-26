@@ -20,6 +20,22 @@ export const SOUNDS = {
   stamp: require('../assets/sounds/stamp.mp3'),
   star: require('../assets/sounds/star.mp3'),
   new: require('../assets/sounds/new.mp3'),
+  start: require('../assets/sounds/start.mp3'),
+  hint: require('../assets/sounds/hint.mp3'),
+  restart: require('../assets/sounds/restart.mp3'),
+  open: require('../assets/sounds/open.mp3'),
+  close: require('../assets/sounds/close.mp3'),
+  back: require('../assets/sounds/back.mp3'),
+  on: require('../assets/sounds/on.mp3'),
+  off: require('../assets/sounds/off.mp3'),
+  no: require('../assets/sounds/no.mp3'),
+  layer: require('../assets/sounds/layer.mp3'),
+  streak: require('../assets/sounds/streak.mp3'),
+  gain: require('../assets/sounds/gain.mp3'),
+  chest: require('../assets/sounds/chest.mp3'),
+  pack1: require('../assets/sounds/pack1.mp3'),
+  pack2: require('../assets/sounds/pack2.mp3'),
+  pack3: require('../assets/sounds/pack3.mp3'),
 } as const satisfies Record<string, number>;
 
 /** The music. Where it comes from: assets/music/README.md. */

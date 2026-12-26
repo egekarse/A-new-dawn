@@ -24,6 +24,9 @@ export function prepareSounds() {
   window.addEventListener('pointerdown', start, true);
 }
 
+/** Everything is loaded already. */
+export function ready(_: SoundName) {}
+
 export function play(name: SoundName) {
   const buffer = buffers.get(name);
   if (!ctx || !buffer || !getData().settings.sound) return;

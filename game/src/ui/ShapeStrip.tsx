@@ -2,6 +2,7 @@ import { memo, useEffect, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { FAMILIES, untilStone, type Game } from '../engine/game';
+import { pressed as answer } from '../feel';
 import { fill, useStrings } from '../i18n';
 import { MEET_MS } from './Board';
 import { Glyph } from './Glyph';
@@ -45,7 +46,7 @@ export function ShapeStrip({ g, width, height, onPress }: { g: Game; width: numb
   const list = tier.length > max ? tier.filter((k) => !used.includes(k)).slice(0, max) : tier;
   const size = Math.floor(Math.min(56, room / Math.ceil(list.length / rows), height / rows));
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${s.used}, ${fill(s.found, { n: done, total: tier.length })}. ${left === 1 ? s.stoneNext : fill(s.stoneIn, { n: left })}`} hitSlop={6}>
+    <Pressable onPress={() => (answer(), onPress())} accessibilityRole="button" accessibilityLabel={`${s.used}, ${fill(s.found, { n: done, total: tier.length })}. ${left === 1 ? s.stoneNext : fill(s.stoneIn, { n: left })}`} hitSlop={6}>
       <View style={{ flexDirection: 'row', alignItems: 'center', height }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: size * Math.ceil(list.length / rows) }}>
         {list.map((k) => (

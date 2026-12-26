@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { dayKey } from '../days';
+import { feel, pressed as answer } from '../feel';
 import { fill, useStrings } from '../i18n';
 import { ads } from '../shop/ads';
 import { billing } from '../shop/billing';
@@ -9,6 +10,8 @@ import { canWatch, grown, isFree, LIFE_ADS, MAX_LIVES, nextLife, type ProductId 
 import { stage } from '../shop/testAds';
 import type { Bought } from '../shop/testBilling';
 import { useWallet, wallet } from '../shop/wallet';
+import { play } from '../sound';
+import type { SoundName } from '../soundFiles';
 import { demoOn } from '../demo';
 import { ART } from './art';
 import { clock } from './clock';
@@ -17,6 +20,15 @@ import { GiftTime } from './GiftTime';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './text';
 import { useTheme } from './theme';
+
+/** A pack is a chest, and the fuller it is, the more there is to hear. Anything else drops in as one thing. */
+const SOUND: Record<ProductId, SoundName> = { starter: 'pack1', small_pack: 'pack1', big_pack: 'pack2', ultimate: 'pack3', lives_5: 'gain', hints_5: 'gain', no_ads: 'gain' };
+/** The store or the ad is still leaving the screen. */
+const cheer = (name: SoundName) =>
+  setTimeout(() => {
+    play(name);
+    feel.pair();
+  }, 250);
 
 /** Hints in the top row, like the lives. */
 export function Hints() {
@@ -56,7 +68,10 @@ export function Lives({ onPress }: { onPress?: () => void }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.surface, borderRadius: 13, paddingLeft: 9, paddingRight: 13, height: 38 }}>
       <Pressable
-        onPress={onPress}
+        onPress={() => {
+          answer();
+          onPress?.();
+        }}
         disabled={!onPress}
         hitSlop={{ top: 8, bottom: 8, left: 12, right: gift ? 0 : 12 }}
         accessibilityRole={onPress ? 'button' : undefined}
@@ -112,12 +127,22 @@ export function WatchBtn({ label, onEarned, times = 1, quiet, begun, tile }: { l
       wallet.watched();
       onEarned();
     }
+    cheer('gain');
     setState('idle');
   };
   const said = state === 'loading' ? s.adLoading : state === 'none' ? s.adNone : null;
   if (tile)
     return (
-      <Pressable onPress={() => (tile.ask && state !== 'loading' ? tile.ask(watch) : watch())} accessibilityRole="button" accessibilityLabel={said ?? label} style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}>
+      <Pressable
+        onPress={() => {
+          answer();
+          if (tile.ask && state !== 'loading') tile.ask(watch);
+          else void watch();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={said ?? label}
+        style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}
+      >
         <Slab face={t.surface} edge={t.under} r={15} deep={2} style={{ minHeight: 66, paddingHorizontal: 10, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
           <Icon name="ad" size={24} />
           {!said && <Icon name={tile.art} size={28} />}
@@ -160,7 +185,9 @@ export function useBuy(onDone?: () => void) {
     const r = await billing.buy(id);
     setBusy(null);
     setLast(r);
-    if (r === 'done') onDone?.();
+    if (r !== 'done') return;
+    cheer(SOUND[id]);
+    onDone?.();
   };
   return { busy, last, buy };
 }

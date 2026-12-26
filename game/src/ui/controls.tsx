@@ -4,6 +4,7 @@ import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, w
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pressed as answer } from '../feel';
 import { useStrings } from '../i18n';
+import { play } from '../sound';
 import { ART } from './art';
 import { DayIcon, Icon, type IconName } from './Icon';
 import { Nudge } from './juice';
@@ -24,8 +25,12 @@ export function Slab({ face, edge, r = 20, deep = 3, style, children }: { face: 
 export function Toggle({ on }: { on: boolean }) {
   const t = useTheme();
   const v = useSharedValue(on ? 1 : 0);
+  const was = useRef(on);
   useEffect(() => {
     v.value = withTiming(on ? 1 : 0, { duration: 160 });
+    // It clicks when it moves, not when it is touched: the phone may still say no to a reminder.
+    if (was.current !== on) play(on ? 'on' : 'off');
+    was.current = on;
   }, [on, v]);
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * 21 }] }));
   const green = useAnimatedStyle(() => ({ opacity: v.value }));
@@ -199,6 +204,14 @@ function useBack(onClose: (() => void) | undefined, leaving: boolean) {
   }, [leaving]);
 }
 
+/** Windows rustle when they come and go. A `quiet` one comes together with a sound that says more. */
+function useRustle(leaving: boolean, quiet?: boolean) {
+  useEffect(() => {
+    if (leaving) play('close');
+    else if (!quiet) play('open');
+  }, [leaving, quiet]);
+}
+
 /** A card that rises from the bottom edge, or sits in the middle on wide screens. For the cards that teach a rule, where the board stays in sight above them, and for the settings. */
 export function Drawer({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const t = WINDOW;
@@ -213,6 +226,7 @@ export function Drawer({ children, onClose }: { children: ReactNode; onClose: ()
     v.value = leaving ? withTiming(0, GO) : withTiming(1, COME);
   }, [v, leaving]);
   useBack(onClose, leaving);
+  useRustle(leaving);
   const back = useAnimatedStyle(() => ({ opacity: v.value }));
   const card = useAnimatedStyle(() => ({
     opacity: Math.min(1, v.value * 1.6),
@@ -248,6 +262,7 @@ export function Sheet({
   children,
   onClose,
   beside,
+  quiet,
 }: {
   title: string;
   /** Colour of the plate. */
@@ -257,6 +272,8 @@ export function Sheet({
   children: ReactNode;
   onClose?: () => void;
   beside?: { x: number; w: number } | true;
+  /** It comes with a sound of its own. */
+  quiet?: boolean;
 }) {
   const t = WINDOW;
   const s = useStrings();
@@ -276,6 +293,7 @@ export function Sheet({
     if (!leaving && !calm) pop.value = withSpring(1, POP);
   }, [v, pop, leaving, calm]);
   useBack(onClose, leaving);
+  useRustle(leaving, quiet);
   const back = useAnimatedStyle(() => ({ opacity: v.value }));
   const card = useAnimatedStyle(() => ({ opacity: Math.min(1, v.value * 1.8), transform: [{ scale: calm ? 1 : (0.72 + 0.28 * pop.value) * (0.9 + 0.1 * v.value) }] }));
   return (
