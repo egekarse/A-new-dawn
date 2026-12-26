@@ -24,7 +24,7 @@ it('brings everything to a new phone', () => {
   const b = phone('b');
   sync(b, cloud);
   expect(b.d.solved).toEqual([0, 1, 2]);
-  expect(b.d.wallet).toMatchObject({ lives: 55, hints: 55, noAds: true, ultimate: true, receipts: ['r1'] });
+  expect(b.d.wallet).toMatchObject({ lives: 20, hints: 25, noAds: true, ultimate: true, receipts: ['r1'] });
   expect(b.d.results).toHaveLength(1);
   // Reading the same thing again changes nothing.
   const was = b.d;
@@ -38,20 +38,20 @@ it('adds up what two phones did while both were offline', () => {
   const b = phone('b');
   sync(a, cloud);
   sync(b, cloud);
-  a.d = { ...a.d, solved: [0, 1], wallet: grant(a.d.wallet, 'lives_10', 'x', T0) };
-  b.d = { ...b.d, solved: [0, 5], wallet: { ...spendLife(grant(b.d.wallet, 'hints_15', 'y', T0), T0), hints: 18 } };
+  a.d = { ...a.d, solved: [0, 1], wallet: grant(a.d.wallet, 'lives_5', 'x', T0) };
+  b.d = { ...b.d, solved: [0, 5], wallet: { ...spendLife(grant(b.d.wallet, 'hints_5', 'y', T0), T0), hints: 8 } };
   sync(a, cloud);
   sync(b, cloud);
   sync(a, cloud);
   for (const p of [a, b]) {
-    expect(p.d.wallet).toMatchObject({ lives: 14, hints: 18 });
+    expect(p.d.wallet).toMatchObject({ lives: 9, hints: 8 });
     expect([...p.d.solved].sort()).toEqual([0, 1, 5]);
   }
 });
 it('writes the same text on both phones once they know the same, so that neither answers the other for ever', () => {
   const cloud = { save: null as Save | null };
-  const a = phone('b', { ...none, solved: [2, 0, 1], album: { '7': 1, '3': 1 } as never, seen: ['turn', 'cut'], wallet: grant(none.wallet, 'lives_10', 'x', T0) });
-  const b = phone('a', { ...none, solved: [5, 0], album: { '10103': 1, '3': 2 } as never, seen: ['cut', 'stone'], wallet: grant(none.wallet, 'hints_15', 'y', T0) });
+  const a = phone('b', { ...none, solved: [2, 0, 1], album: { '7': 1, '3': 1 } as never, seen: ['turn', 'cut'], wallet: grant(none.wallet, 'lives_5', 'x', T0) });
+  const b = phone('a', { ...none, solved: [5, 0], album: { '10103': 1, '3': 2 } as never, seen: ['cut', 'stone'], wallet: grant(none.wallet, 'hints_5', 'y', T0) });
   for (const p of [a, b, a, b]) sync(p, cloud);
   const text = JSON.stringify(cloud.save);
   for (const p of [a, b, a]) {

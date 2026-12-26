@@ -1,8 +1,12 @@
 import type { LevelData } from '../engine/game';
+import layers from './layers.json';
 import raw from './levels.json';
 
-/** Ten chapters of fifteen. All but the first four come from tools/levelgen.cpp. */
-export const LEVELS = raw as LevelData[];
+/**
+ * Chapters of fifteen. All but the first four levels come from tools/levelgen.cpp, "Layers" from tools/layers.cpp.
+ * Solved levels are saved by number, so once a version is out, new levels may only go to the very end.
+ */
+export const LEVELS = [...raw, ...layers] as LevelData[];
 export const PER_CHAPTER = 15;
 export const CHAPTERS = Math.ceil(LEVELS.length / PER_CHAPTER);
 export const chapterOf = (i: number) => Math.floor(i / PER_CHAPTER);

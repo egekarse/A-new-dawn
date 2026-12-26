@@ -7,6 +7,8 @@
  * 4. A pair of SNIP_SIZE cells or more earns a snip, which cuts one cell out of a blob.
  * 5. In endless and daily games every STONE_EVERY-th pair leaves a stone behind. A stone never goes away,
  *    so a game always ends, and few large pairs are worth more than many small ones (see tools/bots.cpp).
+ * 6. In the levels of "Layers" some squares hold two sheets. A pair or a cut takes the upper one; the lower one stays,
+ *    and what is left may find a twin at once, so one piece can set off several pairs.
  */
 import { nextRandom } from './rng';
 import { allShapes, normalize, shapeKey, turnPoint, type Pt, type Turn, turnBetween } from './shape';
@@ -46,6 +48,8 @@ export type Game = {
   h: number;
   /** Blob id per cell, EMPTY, STONE or VOID. */
   cells: number[];
+  /** Cells that have a second sheet of paper below the one that shows. */
+  under?: number[];
   nextId: number;
   tray: (Piece | null)[];
   /** The pieces have to be placed from left to right. */
@@ -75,6 +79,10 @@ export type Pair = {
   snip: boolean;
   /** Cell where this pair leaves a stone. */
   stone: number | null;
+  /** Cells where a lower sheet stays behind. */
+  stay?: number[];
+  /** Made by what an earlier pair of the same move left behind. */
+  chained?: boolean;
 };
 
 export type Outcome = {
@@ -157,8 +165,45 @@ function stoneSpot(g: Game, a: readonly number[], b: readonly number[]): number 
   return b.reduce((best, c) => (free(c) < free(best) ? c : best));
 }
 
+/** Takes the upper sheet off these cells and gives back the shapes that were below. Changes g. */
+function lift(g: Game, cells: readonly number[]): number[][] {
+  const stay = new Set(cells.filter((c) => g.under?.includes(c)));
+  for (const c of cells) g.cells[c] = EMPTY;
+  if (!stay.size) return [];
+  g.under = g.under!.filter((c) => !stay.has(c));
+  const parts: number[][] = [];
+  for (const c of [...stay].sort((a, b) => a - b)) {
+    if (g.cells[c]! > 0) continue;
+    const id = g.nextId++;
+    const part = [c];
+    g.cells[c] = id;
+    for (let i = 0; i < part.length; i++)
+      for (const n of neighbours(g, part[i]!))
+        if (stay.has(n) && g.cells[n] === EMPTY) {
+          g.cells[n] = id;
+          part.push(n);
+        }
+    parts.push(part.sort((a, b) => a - b));
+  }
+  return parts;
+}
+
+/** Pairs these shapes, and then whatever each pair leaves behind. Changes g. */
+function settle(g: Game, parts: number[][]): Pair[] {
+  const pairs: Pair[] = [];
+  const queue = parts.map((part) => ({ part, chained: false }));
+  for (const { part, chained } of queue) {
+    if (g.cells[part[0]!]! <= 0) continue; // already left with an earlier pair
+    const made = pairUp(g, part);
+    if (!made) continue;
+    pairs.push(chained ? { ...made.pair, chained } : made.pair);
+    for (const p of made.below) queue.push({ part: p, chained: true });
+  }
+  return pairs;
+}
+
 /** Pairs the blob with its twin, if it has one and the shape is unused. Changes g. */
-function pairUp(g: Game, blob: number[]): Pair | null {
+function pairUp(g: Game, blob: number[]): { pair: Pair; below: number[][] } | null {
   const key = shapeKey(points(g, blob));
   if (g.used.includes(key)) return null;
   const own = g.cells[blob[0]!]!;
@@ -167,8 +212,7 @@ function pairUp(g: Game, blob: number[]): Pair | null {
     const turn = turnBetween(points(g, blob), points(g, other));
     if (!turn) continue;
     const stone = stoneSpot(g, blob, other);
-    for (const c of blob) g.cells[c] = EMPTY;
-    for (const c of other) g.cells[c] = EMPTY;
+    const below = lift(g, [...blob, ...other]);
     if (stone !== null) g.cells[stone] = STONE;
     g.used.push(key);
     const size = blob.length;
@@ -179,12 +223,12 @@ function pairUp(g: Game, blob: number[]): Pair | null {
     const bonus = done ? size * size * fam!.length : 0;
     if (snip) g.snips++;
     g.score += size * size + bonus;
-    return { key, size, a: blob, b: other, turn, points: size * size, family: done ? size : 0, bonus, snip, stone };
+    return { pair: { key, size, a: blob, b: other, turn, points: size * size, family: done ? size : 0, bonus, snip, stone, ...(below.length && { stay: below.flat() }) }, below };
   }
   return null;
 }
 
-const copy = (g: Game): Game => ({ ...g, cells: g.cells.slice(), tray: g.tray.slice(), used: g.used.slice(), log: g.log.slice() });
+const copy = (g: Game): Game => ({ ...g, cells: g.cells.slice(), tray: g.tray.slice(), used: g.used.slice(), log: g.log.slice(), ...(g.under && { under: g.under.slice() }) });
 
 function deal(g: Game): Piece | null {
   if (g.deck !== null) {
@@ -214,13 +258,17 @@ export function place(before: Game, slot: number, cells: readonly number[]): Out
   g.tray[slot] = g.mode === 'level' ? null : deal(g);
   g.placed++;
   const blob = flood(g, cells[0]!);
-  const pair = pairUp(g, blob);
-  return { game: g, blob, joined: touched.size, pairs: pair ? [pair] : [] };
+  return { game: g, blob, joined: touched.size, pairs: settle(g, [blob]) };
 }
 
 export function snip(before: Game, cell: number): Outcome {
   const g = copy(before);
   g.snips--;
+  // A second sheet keeps the square as it was, one sheet lower.
+  if (g.under?.includes(cell)) {
+    g.under = g.under.filter((c) => c !== cell);
+    return { game: g, blob: [cell], joined: 0, pairs: [] };
+  }
   g.cells[cell] = EMPTY;
   const parts: number[][] = [];
   for (const n of neighbours(g, cell)) {
@@ -230,13 +278,7 @@ export function snip(before: Game, cell: number): Outcome {
     for (const c of part) g.cells[c] = id;
     parts.push(part);
   }
-  const pairs: Pair[] = [];
-  for (const part of parts) {
-    if (g.cells[part[0]!]! <= 0) continue; // already left with an earlier pair
-    const pair = pairUp(g, part);
-    if (pair) pairs.push(pair);
-  }
-  return { game: g, blob: [cell], joined: 0, pairs };
+  return { game: g, blob: [cell], joined: 0, pairs: settle(g, parts) };
 }
 
 export type Status = 'playing' | 'stuck' | 'over' | 'won';
@@ -277,7 +319,7 @@ export function newGame(mode: 'endless' | 'daily', seed: number): Game {
 }
 
 export type LevelData = {
-  /** Rows split by '/': '.' empty, 'o' paper, '#' stone, '_' no square at all. */
+  /** Rows split by '/': '.' empty, 'o' paper, 'O' two sheets of paper, '#' stone, '_' no square at all. */
   b: string;
   /** Pieces, one letter each. */
   p: string;
@@ -310,7 +352,9 @@ export function levelGame(l: LevelData): Game {
     placed: 0,
     log: [],
   };
-  const paper = [...rows.join('')].map((c) => c === 'o');
+  const paper = [...rows.join('')].map((c) => c === 'o' || c === 'O');
+  const under = [...rows.join('')].flatMap((c, i) => (c === 'O' ? [i] : []));
+  if (under.length) g.under = under;
   // Mark all paper first, so flood can see it, then give each blob its own id.
   paper.forEach((o, i) => o && (g.cells[i] = 1));
   const done = new Set<number>();

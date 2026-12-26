@@ -89,7 +89,7 @@ it('brings back only what lasts on a new phone, on both systems', async () => {
   expect((await phone()).w().lives).toBeGreaterThan(5);
 });
 it('does not let one stubborn purchase hold up the others', async () => {
-  store.owned = [bought('l', 'lives_10'), bought('n', 'no_ads')];
+  store.owned = [bought('l', 'lives_5'), bought('n', 'no_ads')];
   store.finish = async (id) => {
     if (id === 'l') throw new Error('no network');
   };
@@ -116,8 +116,8 @@ it('brings a purchase that is already owned instead of an error', async () => {
 it('reports a purchase that was handed out as done, also when the store does not answer after it', async () => {
   const { billing, w } = await phone();
   store.finish = () => Promise.reject(new Error('no network'));
-  store.request = async () => store.bought.forEach((f) => f(bought('h', 'hints_15')));
-  expect(await billing.buy('hints_15')).toBe('done');
+  store.request = async () => store.bought.forEach((f) => f(bought('h', 'hints_5')));
+  expect(await billing.buy('hints_5')).toBe('done');
   expect(w().hints).toBeGreaterThan(5);
 });
 it('listens once, also when Android builds the window again', async () => {
