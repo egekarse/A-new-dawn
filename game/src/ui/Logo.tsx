@@ -75,7 +75,7 @@ export function Drawn({ d, wide, u, color, turn = '' }: { d: string; wide: numbe
   const h = 3 + 2 * PAD;
   return (
     <Svg width={w * u} height={h * u} viewBox={`${-PAD} ${-PAD} ${w} ${h}`}>
-      <Path d={d} fill={edgeOf(color)} fillRule="evenodd" transform={`translate(0 0.075) ${turn}`} />
+      <Path d={d} fill={edgeOf(color)} fillRule="evenodd" transform={turn ? `translate(0 0.075) ${turn}` : 'translate(0 0.075)'} />
       <Path d={d} fill={color} fillRule="evenodd" transform={turn || undefined} />
     </Svg>
   );

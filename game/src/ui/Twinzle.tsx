@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { feel } from '../feel';
 import { Blob, PAD } from './Blob';
 import { clock, glide, stage, startClock, TW, whenNamed } from './intro';
 import { Drawn, WORDS, type Part } from './Logo';
 import { MARK_H, MARK_L, MARK_R } from './mark';
-import { THEMES, useTheme } from './theme';
+import { edgeOf, mix, THEMES, useTheme } from './theme';
 
 /** As large as on the start picture, see Opening.tsx. */
 const U = 32;
@@ -45,13 +46,15 @@ function useRide(i: number, x: number, wide: number, b: number, goal: Goal | nul
     // The row is as wide as what is in it, and always in the middle.
     const row = 3 + (Z.x - 3) * glide(stage(now, TW.open, TW.n - TW.open)) + (WIDE - Z.x) * glide(stage(now, TW.tip, TW.e - TW.tip));
     const k = glide(stage(now, TW.lift + i * TW.wave, TW.rise));
-    const size = 1 + (b / own - 1) * glide(stage(now, TW.open, TW.w - TW.open));
+    const size = 1 + (b / own - 1) * (1 - Math.pow(1 - stage(now, TW.meet + 20, 190), 3));
+    // The floor shakes when the Z lands.
+    const hop = i < 4 ? Math.sin(Math.PI * stage(now, TW.z + (3 - i) * 22, 150)) * 0.16 * b : 0;
     const g = goal ?? { x: -(WIDE / 2) * b, y: 0, u: b };
     return {
       opacity: now >= TW.end ? 0 : goal ? 1 : 1 - k,
       transform: [
         { translateX: ((WIDE - row) / 2) * b * (1 - k) + (g.x + (x + wide / 2) * g.u - from * b) * k },
-        { translateY: (g.y + 1.5 * g.u) * k },
+        { translateY: (g.y + 1.5 * g.u) * k - hop },
         { scale: size * (1 + (g.u / b - 1) * k) },
       ],
     };
@@ -147,25 +150,37 @@ function Closing({ i, p, cut, at, b, goal }: { i: number; p: Part; cut?: Cut; at
 /** The twin of the N. It tips over its corner, like any block of three by three, and lands next to it as the Z. */
 function Tipping({ i, b, goal }: { i: number; b: number; goal: Goal | null }) {
   const t = useTheme();
+  const color = t.paper[Z.paper as number]!;
   const ride = useRide(i, Z.x, 3, b, goal);
-  const tip = useAnimatedStyle(() => {
-    const now = clock.value + TW.lead;
+  const tip = (now: number, deep: number) => {
+    'worklet';
     const k = stage(now, TW.tip, TW.z - TW.tip);
     // It bounces a little on its new side.
-    const deg = 90 * Math.pow(k, 2.2) - 5 * Math.sin(Math.PI * stage(now, TW.z, 130));
+    const deg = 90 * Math.pow(k, 2.2) - 4 * Math.sin(Math.PI * stage(now, TW.z, 120));
     const a = (deg * Math.PI) / 180;
     // Seen from the corner it turns on, its middle is 1.5 up and goes from 1.5 left to 1.5 right.
     return {
       opacity: now >= TW.tip ? 1 : 0,
-      transform: [{ translateX: 1.5 * b * (Math.sin(a) - Math.cos(a) - 1) }, { translateY: 1.5 * b * (1 - Math.sin(a) - Math.cos(a)) }, { rotate: `${deg - 90}deg` }],
+      transform: [{ translateX: 1.5 * b * (Math.sin(a) - Math.cos(a) - 1) }, { translateY: 1.5 * b * (1 - Math.sin(a) - Math.cos(a)) + deep * b }, { rotate: `${deg - 90}deg` }],
     };
-  });
+  };
+  const face = useAnimatedStyle(() => tip(clock.value + TW.lead, 0));
+  // Its cut edge stays below while it turns.
+  const edge = useAnimatedStyle(() => tip(clock.value + TW.lead, 0.075));
+  // As in the game, the twin that moves is a little lighter.
+  const light = useAnimatedStyle(() => ({ opacity: Math.min(stage(clock.value + TW.lead, TW.tip, 70), 1 - stage(clock.value + TW.lead, TW.z, 140)) }));
+  const box = { position: 'absolute' as const, left: -PAD * b, top: -PAD * b, width: (3 + 2 * PAD) * b, height: (3 + 2 * PAD) * b };
+  const sheet = (fill: string) => (
+    <Svg width={box.width} height={box.height} viewBox={`${-PAD} ${-PAD} ${3 + 2 * PAD} ${3 + 2 * PAD}`}>
+      <Path d={Z.look as string} fill={fill} />
+    </Svg>
+  );
   return (
     <Animated.View style={[spot(Z.x, b), { width: 3 * b, height: 3 * b }, ride]}>
-      <Animated.View style={[{ width: 3 * b, height: 3 * b }, tip]}>
-        <View style={{ position: 'absolute', left: -PAD * b, top: -PAD * b }}>
-          <Drawn d={Z.look as string} wide={3} u={b} color={t.paper[Z.paper as number]!} />
-        </View>
+      <Animated.View style={[box, edge]}>{sheet(edgeOf(color))}</Animated.View>
+      <Animated.View style={[box, face]}>
+        {sheet(color)}
+        <Animated.View style={[StyleSheet.absoluteFill, light]}>{sheet(mix(color, '#FFFFFF', 0.18))}</Animated.View>
       </Animated.View>
     </Animated.View>
   );
@@ -216,12 +231,12 @@ export function Twinzle({ onDone }: { onDone: () => void }) {
       <View style={{ width: WIDE * b, height: 3 * b }}>
         {on && (
           <>
-            <Tipping i={4} b={b} goal={goal} />
             <Closing i={3} p={N} cut={CUTS.n} at={TW.n} b={b} goal={goal} />
             <Closing i={2} p={I} cut={CUTS.i} at={TW.i} b={b} goal={goal} />
             <Closing i={1} p={W} at={TW.w} b={b} goal={goal} />
             <Closing i={5} p={L} cut={CUTS.l} at={TW.l} b={b} goal={goal} />
             <Closing i={6} p={E} cut={CUTS.e} at={TW.e} b={b} goal={goal} />
+            <Tipping i={4} b={b} goal={goal} />
           </>
         )}
         <First b={b} goal={goal} />

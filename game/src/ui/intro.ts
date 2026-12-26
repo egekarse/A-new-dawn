@@ -11,7 +11,7 @@ import { useCalm } from './motion';
 /** When things begin, in ms. */
 export const AT = { part: 200, fly: 620, land: 1040, letters: 960, a: 1130, menu: 1100, end: 1850 };
 /** The same for TWINZLE, but counted from its own start: it needs `lead` ms more before the menu comes. The times of the letters are when their halves meet. */
-export const TW = { lead: 350, lean: 170, meet: 390, open: 450, w: 650, i: 730, n: 810, tip: 870, z: 1130, l: 1180, e: 1250, lift: 1290, rise: 380, wave: 14, end: 1760 };
+export const TW = { lead: 370, lean: 160, meet: 370, open: 410, w: 640, i: 720, n: 800, tip: 860, z: 1110, l: 1180, e: 1250, lift: 1300, rise: 380, wave: 8, end: 1740 };
 /** Far below zero until an opening starts it, so that nothing has begun. */
 export const clock = makeMutable(-1000);
 /** lead: how much longer the name takes before the menu comes. The clock starts that much below zero. */
