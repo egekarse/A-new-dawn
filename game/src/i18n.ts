@@ -3,6 +3,10 @@ import type { LessonId } from './data/lessons';
 import type { NoteKey } from './remind/plan';
 import { getData, useStore } from './store';
 
+/** What the packs are called, here and in every text that names them. */
+const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Move', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'No Ads' };
+const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'İlk Hamle', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamsız' };
+
 const en = {
   play: 'Play',
   levels: 'Levels',
@@ -51,14 +55,14 @@ const en = {
   giftHad: 'received',
   giftBody: 'Finish the daily game several days in a row and every day brings a gift. After day seven the row starts over.',
   writeUs: 'Write to us',
-  packs: { ultimate: 'Ultimate', no_ads: 'No ads', starter: 'Starter pack', big_pack: 'Big pack', small_pack: 'Small pack', lives_5: 'Lives', hints_5: 'Hints' },
+  packs: PACKS_EN,
   packNotes: { ultimate: 'No ads between levels, for good.', no_ads: 'No more ads between levels. For good.', starter: 'Only once.', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
   offer: 'For a limited time',
   offerBuy: 'Get it',
   offerTell: 'Tell me before it ends',
   offerTold: 'We will tell you before it ends',
   offerEnds: 'On sale for another {t}',
-  offerTry: 'Show the Ultimate offer (test)',
+  offerTry: `Show the ${PACKS_EN.ultimate} offer (test)`,
   remind: 'Reminders',
   remindOffers: 'News of an offer that ends',
   remindNote: 'Up to two reminders a day, never at night.',
@@ -81,7 +85,7 @@ const en = {
     twins: ['Two shapes, exactly alike', 'They are on the board. Can you see them?'],
     fingers: ['One level, then on with the day', 'You know you want to.'],
     break: ['Stuck on a level?', 'A fresh look often does it.'],
-    offer: ['Your Ultimate offer is about to end', '15 lives, 20 hints and no ads between levels. On sale until {t}.'],
+    offer: [`${PACKS_EN.ultimate} is about to go`, '15 lives, 20 hints and no ads between levels. On sale until {t}.'],
   } as Record<NoteKey, [string, string]>,
   newRule: 'New',
   gotIt: 'Got it',
@@ -120,7 +124,7 @@ const en = {
   restore: 'Restore purchases',
   restored: 'Your purchases are back.',
   shopClosed: 'The store cannot be reached right now.',
-  shopNote: 'Ultimate and No ads always come back with your store account.',
+  shopNote: `${PACKS_EN.ultimate} and ${PACKS_EN.no_ads} always come back with your store account.`,
   testShop: 'Test shop. Nothing is charged.',
   back: 'Back',
   close: 'Close',
@@ -312,7 +316,7 @@ const tr: typeof en = {
   giftHad: 'alındı',
   giftBody: 'Günün oyununu üst üste bitirdiğin her gün bir hediye getirir. Yedinci günden sonra sıra baştan başlar.',
   writeUs: 'Bize yaz',
-  packs: { ultimate: 'Ultimate', no_ads: 'Reklamsız', starter: 'Başlangıç paketi', big_pack: 'Büyük paket', small_pack: 'Küçük paket', lives_5: 'Can', hints_5: 'İpucu' },
+  packs: PACKS_TR,
   packNotes: { ultimate: 'Bölüm aralarında reklam çıkmaz, kalıcı.', no_ads: 'Bölüm aralarında reklam çıkmaz. Kalıcı.', starter: 'Yalnızca bir kez alınır.', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
   owned: 'Sende',
   offer: 'Sınırlı süreli teklif',
@@ -320,7 +324,7 @@ const tr: typeof en = {
   offerTell: 'Bitmeden haber ver',
   offerTold: 'Bitmeden haber vereceğiz',
   offerEnds: '{t} sonra satıştan kalkacak',
-  offerTry: 'Ultimate teklifini göster (deneme)',
+  offerTry: `${PACKS_TR.ultimate} teklifini göster (deneme)`,
   remind: 'Hatırlatmalar',
   remindOffers: 'Biten teklifi haber ver',
   remindNote: 'Günde en çok iki hatırlatma, gece asla.',
@@ -342,7 +346,7 @@ const tr: typeof en = {
     twins: ['İki şekil, tıpatıp aynı', 'İkisi de tahtada. Görebiliyor musun?'],
     fingers: ['Bir bölüm çöz, güne devam et', 'Canın çekti, biliyoruz.'],
     break: ['Bir bölümde mi takıldın?', 'Bazen ara verip yeniden bakmak yeter.'],
-    offer: ['Ultimate teklifin bitmek üzere', '15 can, 20 ipucu ve bölüm aralarında sıfır reklam. Son saat {t}.'],
+    offer: [`${PACKS_TR.ultimate} teklifin bitmek üzere`, '15 can, 20 ipucu ve bölüm aralarında sıfır reklam. Son saat {t}.'],
   },
   newRule: 'Yeni',
   gotIt: 'Anladım',
@@ -379,7 +383,7 @@ const tr: typeof en = {
   restore: 'Satın alınanları geri yükle',
   restored: 'Satın aldıkların geri geldi.',
   shopClosed: 'Mağazaya şu an ulaşılamıyor.',
-  shopNote: 'Ultimate ve Reklamsız her zaman mağaza hesabınla geri gelir.',
+  shopNote: `${PACKS_TR.ultimate} ve ${PACKS_TR.no_ads} her zaman mağaza hesabınla geri gelir.`,
   testShop: 'Deneme mağazası. Senden para alınmaz.',
   back: 'Geri',
   close: 'Kapat',

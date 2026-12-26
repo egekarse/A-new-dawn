@@ -87,13 +87,13 @@ export type Product = {
   try: string;
 };
 export const PRODUCTS: readonly Product[] = [
-  // Ege set the packs and the lira prices on 26 December 2026. Ultimate is only on sale during an offer.
-  { id: 'ultimate', once: true, lives: 15, hints: 20, hours: 2, usd: '$6.99', try: '₺299,99' },
+  // Ege set the packs and the prices on 26 December 2026. Ultimate is only on sale during an offer.
+  { id: 'ultimate', once: true, lives: 15, hints: 20, hours: 2, usd: '$8.99', try: '₺299,99' },
   // Offered a single time, but sold as a consumable, because it holds lives and hints.
   { id: 'starter', once: false, lives: 5, hints: 5, usd: '$0.99', try: '₺49,99' },
   { id: 'big_pack', once: false, lives: 10, hints: 15, usd: '$4.99', try: '₺249,99' },
   { id: 'small_pack', once: false, lives: 5, hints: 5, usd: '$2.49', try: '₺129,99' },
-  { id: 'no_ads', once: true, usd: '$2.99', try: '₺149,99' },
+  { id: 'no_ads', once: true, usd: '$3.99', try: '₺149,99' },
   { id: 'lives_5', once: false, lives: 5, usd: '$1.99', try: '₺99,99' },
   { id: 'hints_5', once: false, hints: 5, usd: '$0.99', try: '₺49,99' },
 ];
