@@ -20,7 +20,7 @@ import { BAR_H, GoalBar } from '../ui/GoalBar';
 import { useGiftText } from '../ui/Gifts';
 import { GiftTime } from '../ui/GiftTime';
 import { Strip } from '../ui/Strip';
-import { MEET_MS } from '../ui/Board';
+import { MEET_MS, PAIR_MS } from '../ui/Board';
 import { Climb, Gold, Pop } from '../ui/juice';
 import { Burst } from '../ui/Medal';
 import { Presence } from '../ui/motion';
@@ -34,6 +34,8 @@ import { Scissors, Table, useFrame } from './Table';
 /** The last score climbs from nothing: when it starts, how long it takes, and when it has as good as arrived. */
 const CLIMB = { delay: 320, ms: 1000 };
 const ARRIVED = CLIMB.delay + CLIMB.ms * 0.75;
+/** From the pair that ends a stage to its card. A new rule's card (after 1400) comes before it. */
+const STAGE_REST = PAIR_MS + 740;
 
 const newSeed = () => (Date.now() ^ (Math.random() * 2 ** 31)) | 0;
 
@@ -115,6 +117,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   );
   /** The stage before the last one, for the one move that can be taken back. */
   const earlier = useFact('earlier', () => ({ stage: null as Game | null }));
+  /** The last stage whose beginning was celebrated. A move taken back and made again does not celebrate twice. */
+  const passed = useFact('passed', () => ({ n: stageOf(start) }));
   const onChange = useCallback(
     (g: Game) => {
       if (daily) return update({ [slot]: { day, game: g } });
@@ -139,6 +143,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   // After a lost game that reached a stage, Endless opens with the question where to begin.
   const [sheet, setSheet] = useState<'used' | 'restart' | 'where' | null>(() => (!daily && !getData().endless && getData().stage ? 'where' : null));
   const { share, copied } = useShare();
+  const leaving = useRef(false);
   const over = c.state === 'over';
   const g = c.game;
 
@@ -173,6 +178,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     record.counted = false;
     record.cheered = false;
     if (!daily && !from) update({ stage: null });
+    passed.n = from ? stageOf(from) : 1;
     c.restart(from ? fromStage(from, newSeed()) : fresh());
     setSheet(null);
   };
@@ -199,8 +205,29 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     if (c.cutting && !knows('cut', getData())) setCard('cut');
   }, [c.cutting]);
   const lesson = useLesson(g, setCard);
-  /** The move that began the second stage says what stages are for. The next move brings the score back. */
-  const begun = !daily && !over && stage !== null && stageOf(g) === 2 && g.placed === stage.placed && c.past.length > 0;
+  // A stage ends like a level: with a card, once the stone lies there.
+  const n = stageOf(g);
+  const [ended, setEnded] = useState<{ n: number; won: number } | null>(null);
+  useEffect(() => {
+    if (daily || over || card || n <= passed.n) return;
+    const id = setTimeout(() => {
+      passed.n = n;
+      wallet.finished(LONG_GAME);
+      setEnded({ n: n - 1, won: g.score - (earlier.stage?.score ?? 0) });
+      play('star');
+      feel.pair();
+    }, STAGE_REST);
+    return () => clearTimeout(id);
+  }, [daily, over, card, n, g.score, passed, earlier]);
+  /** The ad comes after the tap that goes on, never in the middle of a move. The first stage of a game ends without one. */
+  const onward = async () => {
+    if (!ended || leaving.current) return;
+    leaving.current = true;
+    if (ended.n > 1 && wallet.adDue() && (await ads.show('interstitial'))) wallet.adShown();
+    leaving.current = false;
+    setEnded(null);
+  };
+
   const starts = (first: ReactNode) => (
     <>
       {stage && <Btn label={fill(s.fromStage, { n: stageOf(stage) })} color={t.paper[1]} onPress={() => again(stage)} />}
@@ -233,9 +260,9 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
                 {s.already}
               </Txt>
             </>
-          ) : c.cutting || c.state === 'stuck' || firstTime || lesson || begun ? (
+          ) : c.cutting || c.state === 'stuck' || firstTime || lesson ? (
             <Txt style={{ flex: 1 }} numberOfLines={2}>
-              {c.cutting ? s.snipHere : c.state === 'stuck' ? s.stuck : begun ? fill(s.stageNew, { n: stageOf(g) }) : lesson ? s[lesson] : s.endlessTip}
+              {c.cutting ? s.snipHere : c.state === 'stuck' ? s.stuck : lesson ? s[lesson] : s.endlessTip}
             </Txt>
           ) : (
             <>
@@ -285,6 +312,19 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               />
             ))}
             <Btn label={s.cancel} quiet onPress={() => setSheet(null)} />
+          </Sheet>
+        )}
+      </Presence>
+      <Presence>
+        {ended && !over && (
+          <Sheet>
+            <View style={{ alignItems: 'center', gap: 6 }}>
+              <Gold icon="star" label={fill(s.stageDone, { n: ended.n })} />
+              <Climb to={ended.won} from={0} {...CLIMB} center label={fill(s.stageWon, { p: num(ended.won, lang) })} style={{ fontSize: 56, lineHeight: 66 }} />
+              <Txt center>{s.stageWonNote}</Txt>
+            </View>
+            <Txt center>{fill(s.stageNew, { n: ended.n + 1 })}</Txt>
+            <Btn label={fill(s.toStage, { n: ended.n + 1 })} color={t.paper[1]} onPress={onward} />
           </Sheet>
         )}
       </Presence>
