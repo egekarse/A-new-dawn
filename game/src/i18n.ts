@@ -89,7 +89,7 @@ const en = {
     stone: ['Stones', 'Nothing sticks to stone. Shapes on both sides of it stay apart.'],
     both: ['Pieces and scissors', 'Tap the scissors first, then the square you want to cut out.'],
     order: ['One after the other', 'The pieces go down from left to right. The pale ones wait for their turn.'],
-    layers: ['Two layers', 'A raised square has a second sheet below. When its shape leaves, that sheet stays and may find a twin at once.'],
+    layers: ['Two layers', 'A raised square has two layers. When twins leave, the lower one stays and can find a twin of its own.'],
     fifth: ['Every fifth pair leaves a stone', 'It stays on the board. The dots above count down to the next one.'],
   } as Record<LessonId, [string, string]>,
   /** The very first level, step by step. */
@@ -346,7 +346,7 @@ const tr: typeof en = {
     stone: ['Taşlar', 'Taşa hiçbir şey yapışmaz. İki yanındaki şekiller ayrı kalır.'],
     both: ['Hem parça hem makas', 'Önce makasa, sonra kesmek istediğin kareye dokun.'],
     order: ['Sırayla', 'Parçalar soldan sağa sırayla konur. Soluk olanlar sırasını bekler.'],
-    layers: ['İki kat', 'Kabarık karenin altında bir kat daha var. Şekil gidince o kat kalır, belki hemen eşini bulur.'],
+    layers: ['İki kat', 'Kabarık karede iki kat var. Eşler gidince alttaki kat kalır ve kendi eşini arar.'],
     fifth: ['Her beşinci çift bir taş bırakır', 'Taş tahtada kalır. Yukarıdaki noktalar sıradaki taşa kadar sayar.'],
   },
   guide: {
