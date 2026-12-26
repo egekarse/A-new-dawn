@@ -12,6 +12,7 @@ import { clock, useBuy, usePrices } from './Goods';
 import { Icon, type IconName } from './Icon';
 import { Burst } from './Medal';
 import { Presence } from './motion';
+import { PackIcon } from './PackIcon';
 import { Txt } from './text';
 import { edgeOf, useTheme } from './theme';
 
@@ -49,6 +50,9 @@ function Pack({ onClose }: { onClose: () => void }) {
       <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
         {s.offer}
       </Txt>
+      <View style={{ alignItems: 'center' }}>
+        <PackIcon id="ultimate" size={96} />
+      </View>
       <Txt kind="hero" center>
         {s.packs.ultimate}
       </Txt>
