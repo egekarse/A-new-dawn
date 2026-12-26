@@ -66,10 +66,15 @@ class Phone:
 
     def call(self, method, path, body=None):
         q = urllib.request.Request(f'http://127.0.0.1:{self.port}{path}', method=method, headers={'Content-Type': 'application/json'}, data=None if body is None else json.dumps(body).encode())
-        try:
-            return json.load(urllib.request.urlopen(q, timeout=90))['value']
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(e.read().decode()[:400])
+        # A busy Mac now and then lets a question wait for more than a minute. Looking twice does no harm, touching twice would.
+        for last in (method != 'GET', True):
+            try:
+                return json.load(urllib.request.urlopen(q, timeout=90))['value']
+            except urllib.error.HTTPError as e:
+                raise RuntimeError(e.read().decode()[:400])
+            except TimeoutError:
+                if last:
+                    raise
 
     def open(self, *words):
         simctl('terminate', self.id, PKG)
@@ -78,6 +83,18 @@ class Phone:
         # Some outlines breathe without end, so do not wait for a quiet screen.
         self.call('POST', self.session + '/appium/settings', {'settings': {'waitForIdleTimeout': 0, 'animationCoolOffTimeout': 0}})
         time.sleep(3)
+        self.settle()
+
+    def settle(self):
+        """Waits until the buttons of the home screen have kept their places for longer than the opening leaves them alone. Until then they are on their way, and the app is still busy starting."""
+        before, since, end = None, time.time(), time.time() + 60
+        while time.time() < end:
+            now = [tuple(round(v) for v in n[2:]) for n in self.nodes() if re.match(r'(Settings|Ayarlar)$|(Play|Levels|Klasik)\.', n[0]) and n[4] > n[2]]
+            if len(now) < 2 or now != before:
+                before, since = now, time.time()
+            elif time.time() - since > 4:
+                return
+            time.sleep(0.5)
 
     def shot(self, name):
         simctl('io', self.id, 'screenshot', f'{OUT}/{self.kind}-{name}.png')
