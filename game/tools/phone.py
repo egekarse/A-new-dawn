@@ -329,7 +329,7 @@ def music():
 check('music', music)
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
-# It lasts 139 seconds, and that game takes longer.
+# It lasts 58 seconds, and that game takes longer.
 check('the music goes round', lambda: plays(True))
 
 

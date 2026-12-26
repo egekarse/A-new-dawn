@@ -39,7 +39,7 @@ it('comes in softly after a quiet second and goes round', () => {
   pass(1.1);
   expect(heard()).toBeLessThan(0.1);
   pass(2);
-  expect(heard()).toBe(0.4);
+  expect(heard()).toBe(0.45);
   expect((phone.players[0] as Player).loop).toBe(true);
   expect(phone.claimed).toBe(true);
 });
@@ -52,7 +52,7 @@ it('does not play over what the player listens to, and comes in on a later scree
   phone.others = false;
   music.again();
   pass(3);
-  expect(heard()).toBe(0.4);
+  expect(heard()).toBe(0.45);
 });
 it('does not take a short gap between two songs for silence', () => {
   phone.others = true;
@@ -75,7 +75,7 @@ it('makes way when others start and comes back when they are done, still able to
   phone.others = false;
   phone.say({ others: false });
   pass(3);
-  expect(heard()).toBe(0.4);
+  expect(heard()).toBe(0.45);
 });
 it('is quiet at once in the background, and during an ad also when the app comes back before its end', () => {
   music.want(true);
@@ -89,7 +89,7 @@ it('is quiet at once in the background, and during an ad also when the app comes
   expect(heard()).toBe(0);
   music.away(false);
   pass(3);
-  expect(heard()).toBe(0.4);
+  expect(heard()).toBe(0.45);
   music.ad(true);
   pass(0.5);
   expect(heard()).toBe(0);
@@ -100,7 +100,7 @@ it('is quiet at once in the background, and during an ad also when the app comes
   expect(heard()).toBe(0);
   music.ad(false);
   pass(3);
-  expect(heard()).toBe(0.4);
+  expect(heard()).toBe(0.45);
   expect(phone.players).toHaveLength(1);
 });
 it('goes on with the next screen after the phone was on silent', () => {
@@ -110,7 +110,7 @@ it('goes on with the next screen after the phone was on silent', () => {
   expect(heard()).toBe(0);
   phone.silent = false;
   music.again();
-  expect(heard()).toBe(0.4);
+  expect(heard()).toBe(0.45);
 });
 it('fades out and lets go of its player when it is switched off, also when it is on again at once', () => {
   music.want(true);
@@ -128,5 +128,5 @@ it('fades out and lets go of its player when it is switched off, also when it is
   music.want(false);
   music.want(true);
   pass(5);
-  expect(heard()).toBe(0.4);
+  expect(heard()).toBe(0.45);
 });
