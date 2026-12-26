@@ -107,6 +107,22 @@ struct St {
   int snip;
   vector<u64> spent;
 };
+// The same for turned copies only, so that twins which match only in the mirror can be told apart.
+static u64 turnKey(u64 m) {
+  static unordered_map<u64, u64> seen;
+  static int w = 0, h = 0;
+  if (w != W || h != H || seen.size() > 2000000) seen.clear(), w = W, h = H;
+  auto [it, fresh] = seen.try_emplace(m, ~0ull);
+  if (fresh) {
+    Pts p = pts(m);
+    for (int k = 0; k < 4; k++) it->second = min(it->second, norm8(tr(p, k)));
+  }
+  return it->second;
+}
+// Set to count only solutions where every pair needs the mirror.
+static bool FLIPS = false;
+// Set to count only solutions with a single pair.
+static bool ONCE = false;
 static bool isSpent(const vector<u64>& s, u64 c) { return find(s.begin(), s.end(), c) != s.end(); }
 // resolve: blob touching 'seed' against all others. returns true if pair cleared
 static bool resolve(St& s, u64 seed) {
@@ -119,6 +135,12 @@ static bool resolve(St& s, u64 seed) {
     u64 f = flood(rest & -rest, s.b);
     rest &= ~f;
     if (__builtin_popcountll(f) == n && canon(f) == c) {
+      if ((FLIPS && turnKey(f) == turnKey(me)) || (ONCE && (s.b & ~(me | f) || s.p != array<signed char, 4>{} || s.snip))) {
+        // Not the kind of pair that is asked for: paper stays and nothing is left to play, so this way is dead.
+        s.p = {};
+        s.snip = 0;
+        return true;
+      }
       s.b &= ~(me | f);
       s.spent.push_back(c);
       sort(s.spent.begin(), s.spent.end());
@@ -126,6 +148,20 @@ static bool resolve(St& s, u64 seed) {
     }
   }
   return false;
+}
+// Takes out cell c. The parts look for a twin in the order of neighbours() in src/engine/game.ts: left, right, up, down.
+// It matters when three equal shapes meet. Returns the pairs that left.
+static int cutOut(St& z, u64 c) {
+  z.b &= ~c;
+  const u64 b = z.b, side[4] = {(c & NOTL) >> 1, (c & NOTR) << 1, c >> W, (c << W) & FULL};
+  u64 seen = 0;
+  int got = 0;
+  for (u64 q : side)
+    if (q & b & ~seen) {
+      seen |= flood(q, b);
+      if (q & z.b) got += resolve(z, q);
+    }
+  return got;
 }
 static bool atRest(u64 b, const vector<u64>& spent) {
   set<u64> seen;
@@ -156,6 +192,8 @@ static VI SEQ;
 static inline bool turnOf(int t, int left) { return SEQ.empty() || SEQ[SEQ.size() - left] == t; }
 // Squares that a board with a shape of its own does not have. The solver sees them as stones.
 static u64 HOLES = 0;
+// Set to prove that a level needs a cut that frees two pairs at once.
+static bool NOCHAIN = false;
 static int left(const St& s) { return s.p[0] + s.p[1] + s.p[2] + s.p[3]; }
 static R solve(const St& s) {
   int L = left(s);
@@ -169,13 +207,20 @@ static R solve(const St& s) {
   if (++nodes > NLIM) return {0, 0};
   double sum = 0, sol = 0;
   long n = 0;
-  if (L == 1 && s.snip == 0) {  // cheap prune: total must split into pairs
+  if (L == 1 && s.snip == 0) {  // the last piece has to leave exactly two twins
     int t = 0;
     while (!s.p[t]) t++;
     int tot = __builtin_popcountll(s.b) + (int)PC[t].size();
-    if (tot & 1) {
-      return memo[k] = {0, 0};
+    if (tot & 1) return memo[k] = {0, 0};
+    for (u64 m : placeOf[t]) {
+      if (m & s.b) continue;
+      n++;
+      u64 all = s.b | m, me = flood(m, all), rest = all & ~me;
+      if (__builtin_popcountll(me) * 2 != tot || flood(rest & -rest, rest) != rest) continue;
+      u64 c = canon(me);
+      if (c == canon(rest) && !isSpent(s.spent, c) && !(FLIPS && turnKey(me) == turnKey(rest))) sol++;
     }
+    return memo[k] = {n ? sol / n : 0, sol};
   }
   for (int t = 0; t < 4; t++)
     if (s.p[t] && turnOf(t, L))
@@ -185,8 +230,7 @@ static R solve(const St& s) {
         St z = s;
         z.p[t]--;
         z.b |= m;
-        bool c = resolve(z, m);
-        if (L == 1 && !c && s.snip == 0) continue;
+        resolve(z, m);
         R r = solve(z);
         sum += r.p;
         sol += r.sol;
@@ -199,15 +243,7 @@ static R solve(const St& s) {
       n++;
       St z = s;
       z.snip--;
-      z.b &= ~c;
-      u64 nb = grow(c) & z.b;
-      while (nb) {
-        u64 q = nb & -nb;
-        u64 f = flood(q, z.b);
-        nb &= ~f;
-        if (q & z.b) resolve(z, q);
-        nb &= z.b;
-      }
+      if (cutOut(z, c) > 1 && NOCHAIN) continue;
       R r = solve(z);
       sum += r.p;
       sol += r.sol;
@@ -246,15 +282,7 @@ static bool findSol(const St& s, vector<Act>& out) {
       b &= ~c;
       St z = s;
       z.snip--;
-      z.b &= ~c;
-      u64 nb = grow(c) & z.b;
-      while (nb) {
-        u64 q = nb & -nb;
-        u64 f = flood(q, z.b);
-        nb &= ~f;
-        if (q & z.b) resolve(z, q);
-        nb &= z.b;
-      }
+      cutOut(z, c);
       R q = solve(z);
       if (q.sol > 0) {
         out.push_back({-1, c});
@@ -309,6 +337,9 @@ struct Cfg {
   int w, h, pmin, pmax, pairMin, pairMax, smin, smax, snips, stones, used;
   double lo, hi;
   bool bridge, mirror;
+  /** Every pair is only a pair in the mirror. */
+  bool flips = false;
+  bool order = false;
 };
 // lo..hi: window for -log10(chance that random play solves it)
 static const Cfg CH[] = {{5, 5, 1, 2, 1, 1, 2, 4, 0, 0, 0, 0.6, 2.6, false, false},    // 1 Pairs
@@ -321,7 +352,14 @@ static const Cfg CH[] = {{5, 5, 1, 2, 1, 1, 2, 4, 0, 0, 0, 0.6, 2.6, false, fals
                          {7, 7, 4, 6, 3, 4, 3, 8, 2, 2, 0, 0, 99, false, false},       // 8 Everything, too big to solve fully
                          {5, 5, 2, 3, 2, 3, 2, 4, 0, 0, 0, 0.6, 4.6, false, false},    // 9 Two or three small pairs, for the first chapters
                          {0, 0, 2, 4, 1, 3, 3, 7, 0, 0, 0, 2.2, 7.0, false, false},    // 10 Shapes: boards from BOARDS
-                         {5, 5, 3, 5, 1, 3, 2, 6, 0, 0, 0, 2.0, 7.0, false, false}};   // 11 In order
+                         {5, 5, 3, 5, 1, 3, 2, 6, 0, 0, 0, 2.0, 7.0, false, false},    // 11 In order
+                         {6, 6, 2, 3, 1, 2, 4, 7, 0, 0, 0, 1.6, 7.0, false, true, true},          // 12 Mirrors
+                         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, false},                   // 13 Chains: see chains()
+                         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, false},                   // 14 Letters: see letters()
+                         {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, false},                   // 15 Second look: see blocked()
+                         {5, 5, 2, 4, 2, 3, 2, 6, 1, 0, 0, 1.6, 8.0, false, false, false, true},  // 16 The right moment: in order, with one cut
+                         {6, 6, 2, 4, 1, 1, 8, 11, 0, 0, 0, 1.6, 9.0, false, false},              // 17 Giants: one large pair
+                         {0, 0, 4, 6, 3, 5, 3, 8, 2, 2, 2, 0, 99, false, false}};                 // 18 Everything again, on boards from LARGE
 
 static const vector<vector<string>> BOARDS = {
     {"_..._", ".....", ".....", ".....", "_..._"},                                // round
@@ -344,6 +382,40 @@ static const vector<vector<string>> BOARDS = {
     {".._..", ".....", "_..._", ".....", ".._.."},                                // butterfly
 };
 
+// The chapter of letters spells both names of the game, and ends with a heart.
+static const vector<vector<string>> LETTERS = {
+    {".....", ".....", "__.__", "__.__", "__.__"},                      // T
+    {"._._.", "._._.", "._._.", ".....", "_._._"},                      // W
+    {"....", "_.._", "_.._", "_.._", "...."},                           // I
+    {".___.", "..__.", "..._.", "._...", ".__..", ".___."},             // N
+    {"....", "__..", "_.._", "..__", "...."},                           // Z
+    {"..__", "..__", "..__", "....", "...."},                           // L
+    {"....", "..__", "....", "..__", "...."},                           // E
+    {"......", "......", "__..__", "__..__", "__..__"},                 // T
+    {".....", "_..._", "_..._", "....."},                               // I
+    {"....", ".._.", "....", "..__", "..__"},                           // P
+    {"_.._", "....", ".__.", "....", ".__."},                           // A
+    {".....", ".....", "_..._", "_..._"},                               // T
+    {"....", "....", "_.._", "_.._", "....", "...."},                   // I
+    {"...._", ".__..", ".__..", "...._", "..___", "..___"},             // P
+    {"_._._", ".....", ".....", "_..._", "__.__"},                      // heart
+};
+static const vector<vector<string>> LARGE = {
+    {"_....._", ".......", ".......", ".......", ".......", ".......", "_....._"},  // cushion
+    {".......", ".......", ".......", "...._..", ".......", ".......", "......."},  // a hole off the middle
+    {"__...__", "__...__", ".......", ".......", ".......", "__...__", "__...__"},  // plus
+    {".......", ".......", "..___..", "..___..", "..___..", ".......", "......."},  // frame
+    {"..._...", "..._...", ".......", ".......", ".......", "..._...", "..._..."},  // H
+    {".......", ".......", "_....._", "__...__", "_....._", ".......", "......."},  // hourglass
+    {"_.._.._", ".......", ".......", ".......", "_....._", "__...__", "___.___"},  // heart
+    {"....___", "....___", ".......", ".......", ".......", "___....", "___...."},  // two rooms
+    {"___.___", "__...__", "_....._", ".......", "_....._", "__...__", "___.___"},  // diamond
+    {"_....._", ".......", "._..._.", ".......", ".......", "_....._", "_._._._"},  // skull
+    {"._..._.", ".......", "..._...", ".......", "..._...", ".......", "._..._."},  // eyes
+    {"......_", "......_", "..__...", "..__...", ".......", "_......", "_......"},  // slanted
+};
+
+static int GROUP = -1;
 static string rowsOf(u64 b, u64 st) {
   string rows;
   for (int i = 0; i < N; i++) {
@@ -362,7 +434,9 @@ static void print(int ch, double d, double sols, int pairs, u64 b, u64 st, const
     q &= ~flood(q & -q, q);
     blobs++;
   }
-  printf("{\"c\":%d,\"d\":%.2f,\"sol\":%.0f,\"blobs\":%d,\"pairs\":%d,\"b\":\"%s\",\"p\":\"%s\",\"o\":%d,\"s\":%d,\"u\":[", ch, d, sols, blobs, pairs,
+  if (GROUP >= 0) printf("{\"g\":%d,", GROUP);
+  else printf("{");
+  printf("\"c\":%d,\"d\":%.2f,\"sol\":%.0f,\"blobs\":%d,\"pairs\":%d,\"b\":\"%s\",\"p\":\"%s\",\"o\":%d,\"s\":%d,\"u\":[", ch, d, sols, blobs, pairs,
          rowsOf(b, st).c_str(), ps.c_str(), (int)!SEQ.empty(), s.snip);
   for (size_t i = 0; i < s.spent.size(); i++) printf("%s\"%llx\"", i ? "," : "", (unsigned long long)s.spent[i]);
   printf("],\"a\":[");
@@ -385,14 +459,7 @@ static bool playThrough(St s, const vector<Act>& acts, int& pairs) {
       pairs += resolve(s, a.m);
     } else {
       if (!(a.m & s.b)) return false;
-      s.b &= ~a.m;
-      for (u64 nb = grow(a.m) & s.b; nb;) {
-        u64 q = nb & -nb;
-        u64 fl = flood(q, s.b);
-        nb &= ~fl;
-        pairs += resolve(s, q);
-        nb &= s.b;
-      }
+      pairs += cutOut(s, a.m);
     }
   }
   return !s.b;
@@ -445,6 +512,215 @@ static void scratch(double secs) {
     print(4, -log10(r.p), r.sol, pairs, 0, st, s, sol);
   }
 }
+static bool boardOf(const vector<string>& rows) {
+  if (W != (int)rows[0].size() || H != (int)rows.size()) cm.clear();
+  setup(rows[0].size(), rows.size());
+  HOLES = 0;
+  for (int i = 0; i < N; i++)
+    if (rows[i / W][i % W] == '_') HOLES |= 1ull << i;
+  return true;
+}
+static double secondsSince(chrono::steady_clock::time_point t0) { return chrono::duration<double>(chrono::steady_clock::now() - t0).count(); }
+/** Chapter 14: empty boards in the shape of letters, like scratch(). */
+static void letters(double secs) {
+  auto t0 = chrono::steady_clock::now();
+  set<string> seen;
+  for (long tries = 0; secondsSince(t0) < secs; tries++) {
+    GROUP = tries % LETTERS.size();
+    boardOf(LETTERS[GROUP]);
+    int room = N - __builtin_popcountll(HOLES);
+    mkPlace(HOLES);
+    St s{0, {0, 0, 0, 0}, 0, {}};
+    int cells = 0;
+    for (int n = 3 + ri(5); n > 0; n--) {
+      int t = ri(4);
+      if (t == 0 && ri(3) == 0) t = 3;
+      s.p[t]++;
+      cells += PC[t].size();
+    }
+    if (cells & 1 || cells < room * 0.5 || cells > room * 1.7) continue;
+    if (!seen.insert(to_string(GROUP) + string((char*)s.p.data(), 4)).second) continue;
+    memo.clear();
+    nodes = 0;
+    NLIM = 120000;
+    R r = solve(s);
+    if (nodes > NLIM || r.sol <= 0) continue;
+    vector<Act> sol;
+    if (!findSol(s, sol)) continue;
+    int pairs;
+    playThrough(s, sol, pairs);
+    print(14, -log10(r.p), r.sol, pairs, 0, HOLES, s, sol);
+  }
+}
+/** Chapter 13: one cut lets two pairs go at once. */
+static void chains(double secs) {
+  auto t0 = chrono::steady_clock::now();
+  set<string> seen;
+  static const int SZ[][2] = {{5, 5}, {5, 6}, {6, 6}, {6, 6}};
+  while (secondsSince(t0) < secs) {
+    auto z = SZ[ri(4)];
+    if (z[0] != W || z[1] != H || cm.size() > 2000000) cm.clear();
+    setup(z[0], z[1]);
+    mkPlace(0);
+    St s{0, {0, 0, 0, 0}, 1 + (ri(2) == 0), {}};
+    vector<u64> made;
+    bool ok = true;
+    for (int k = 0; k < s.snip && ok; k++) {
+      u64 free = FULL & ~grow(s.b);
+      if (!free) ok = false;
+      if (!ok) break;
+      int n = ri(__builtin_popcountll(free));
+      u64 q = free;
+      while (n--) q &= q - 1;
+      u64 cut = q & -q;
+      free &= ~cut;
+      u64 all = 0;
+      // Two pairs for the last cut. A cut before it only frees one, for want of room.
+      for (int j = 0; j < (k ? 1 : 2) && ok; j++) {
+        // One twin touches the cut, the other is anywhere.
+        u64 room = free & ~grow(all), A = randBlob((k ? 1 : 2) + ri(k ? 3 : j ? 4 : 5), room);
+        if (!A || !(grow(cut) & A)) {
+          ok = false;
+          break;
+        }
+        u64 c = canon(A);
+        if (isSpent(made, c)) ok = false;
+        u64 B = randCopy(A, room & ~grow(A));
+        if (!B) ok = false;
+        made.push_back(c);
+        all |= A | B;
+      }
+      s.b |= all | cut;
+    }
+    if (!ok) continue;
+    // Then some paper goes back into the hand.
+    int np = s.snip > 1 ? ri(2) : ri(8) ? 1 + ri(2) : 0;
+    for (int i = 0, a = 0; i < np && a < 60; a++) {
+      int t = ri(4);
+      u64 m = placeOf[t][ri(placeOf[t].size())];
+      if (m & ~s.b) continue;
+      s.b &= ~m;
+      s.p[t]++;
+      i++;
+    }
+    if (left(s) != np || !s.b || !atRest(s.b, {}) || __builtin_popcountll(s.b) > N * 0.66) continue;
+    if (!seen.insert(rowsOf(s.b, 0)).second) continue;
+    memo.clear();
+    nodes = 0;
+    NLIM = 60000;
+    NOCHAIN = false;
+    R r = solve(s);
+    if (nodes > NLIM || r.sol <= 0) continue;
+    vector<Act> sol;
+    if (!findSol(s, sol)) continue;
+    memo.clear();
+    nodes = 0;
+    NOCHAIN = true;
+    R q = solve(s);
+    bool slow = nodes > NLIM;
+    NOCHAIN = false;
+    if (slow || q.sol > 0) continue;
+    int pairs;
+    playThrough(s, sol, pairs);
+    print(13, -log10(r.p), r.sol, pairs, s.b, 0, s, sol);
+  }
+}
+/** The shapes that pair on any way to a solution. */
+static void shapesOf(const St& s, map<u64, int>& keys, unordered_set<string>& seen) {
+  if (!seen.insert(key(s)).second) return;
+  auto on = [&](const St& z) {
+    if (z.b || left(z)) {
+      if (solve(z).sol <= 0) return;
+      shapesOf(z, keys, seen);
+    }
+    for (u64 c : z.spent)
+      if (!isSpent(s.spent, c)) keys[c]++;
+  };
+  for (int t = 0; t < 4; t++)
+    if (s.p[t])
+      for (u64 m : placeOf[t]) {
+        if (m & s.b) continue;
+        St z = s;
+        z.p[t]--;
+        z.b |= m;
+        resolve(z, m);
+        on(z);
+      }
+  if (s.snip)
+    for (u64 b = s.b; b; b &= b - 1) {
+      u64 c = b & -b;
+      St z = s;
+      z.snip--;
+      cutOut(z, c);
+      on(z);
+    }
+}
+/** Chapter 15: boards with more than one answer, where the easy ones are blocked by shapes that are used up. */
+static void blocked(double secs) {
+  auto t0 = chrono::steady_clock::now();
+  set<string> seen;
+  static const int SZ[][2] = {{5, 5}, {5, 6}, {6, 6}};
+  while (secondsSince(t0) < secs) {
+    auto z = SZ[ri(3)];
+    if (z[0] != W || z[1] != H || cm.size() > 2000000) cm.clear();
+    setup(z[0], z[1]);
+    mkPlace(0);
+    // One piece of paper, or two, that falls apart into twins after some cuts. Now and then a piece as well.
+    St s{0, {0, 0, 0, 0}, 1 + ri(3), {}};
+    u64 b = randBlob(8 + ri(12), FULL);
+    if (!b) continue;
+    if (ri(3) == 0) {
+      u64 b2 = randBlob(3 + ri(5), FULL & ~grow(b));
+      if (!b2) continue;
+      b |= b2;
+    }
+    s.b = b;
+    int cells = __builtin_popcountll(b);
+    if (ri(3) == 0) {
+      int t = ri(4);
+      s.p[t]++;
+      cells += PC[t].size();
+    }
+    if ((cells - s.snip) & 1 || !atRest(b, {}) || !seen.insert(rowsOf(b, 0)).second) continue;
+    memo.clear();
+    nodes = 0;
+    NLIM = 40000;
+    R r = solve(s);
+    if (nodes > NLIM || r.sol < 3) continue;
+    map<u64, int> keys;
+    unordered_set<string> been;
+    shapesOf(s, keys, been);
+    // Take away the shape that leaves the fewest answers, then perhaps a second one.
+    double now = r.sol;
+    St best = s;
+    for (int round = 0; round < 2; round++) {
+      St from = best;
+      double least = now;
+      for (auto& [c, n] : keys) {
+        if (isSpent(from.spent, c)) continue;
+        St q = from;
+        q.spent.push_back(c);
+        sort(q.spent.begin(), q.spent.end());
+        if (!atRest(b, q.spent)) continue;
+        memo.clear();
+        nodes = 0;
+        double sol = solve(q).sol;
+        if (sol > 0 && sol < least) least = sol, best = q;
+      }
+      now = least;
+      if (now <= 2) break;
+    }
+    if (best.spent.empty() || now > 8 || now > r.sol / 2) continue;
+    memo.clear();
+    nodes = 0;
+    R q = solve(best);
+    vector<Act> sol;
+    if (!findSol(best, sol)) continue;
+    int pairs;
+    playThrough(best, sol, pairs);
+    print(15, -log10(q.p), q.sol, pairs, b, 0, best, sol);
+  }
+}
 int main(int c, char** v) {
   int ch = atoi(v[1]) - 1;
   rng.seed(atoi(v[2]) * 1000 + ch);
@@ -454,7 +730,11 @@ int main(int c, char** v) {
     scratch(secs);
     return 0;
   }
-  const bool big = ch == 7, shapes = ch == 9, order = ch == 10;
+  if (ch >= 12 && ch <= 14) {
+    ch == 12 ? chains(secs) : ch == 13 ? letters(secs) : blocked(secs);
+    return 0;
+  }
+  const bool last = ch == 17, big = ch == 7 || last, shapes = ch == 9 || last;
   auto t0 = chrono::steady_clock::now();
   if (!shapes) setup(g.w, g.h);
   set<string> seen;
@@ -464,13 +744,10 @@ int main(int c, char** v) {
     if (cm.size() > 2000000) cm.clear();
     u64 st = 0;
     SEQ.clear();
+    // The last chapter has the pieces in order on every third board.
+    const bool order = ch == 10 || g.order || (last && tries / LARGE.size() % 2 == 0);
     if (shapes) {
-      auto& rows = BOARDS[ri(BOARDS.size())];
-      if (W != (int)rows[0].size() || H != (int)rows.size()) cm.clear();
-      setup(rows[0].size(), rows.size());
-      HOLES = 0;
-      for (int i = 0; i < N; i++)
-        if (rows[i / W][i % W] == '_') HOLES |= 1ull << i;
+      boardOf(last ? LARGE[GROUP = tries % LARGE.size()] : BOARDS[ri(BOARDS.size())]);
       st = HOLES;
     }
     int how = ri(3);
@@ -530,6 +807,10 @@ int main(int c, char** v) {
         for (int k2 = 0; k2 < 4; k2++)
           if (norm8(tr(pa, k2)) == nb) rot = true;
         if (!rot) gotMirror = true;
+        if (rot && g.flips) {
+          ok = false;
+          break;
+        }
         made.push_back(k);
         b |= A | B;
         did++;
@@ -579,7 +860,8 @@ int main(int c, char** v) {
     if (fill < 2 || fill > (N - __builtin_popcountll(HOLES)) * 0.62) continue;
     if (!atRest(b, used)) continue;
     if (order) {
-      for (auto a = back.rbegin(); a != back.rend(); ++a) SEQ.push_back(a->t);
+      for (auto a = back.rbegin(); a != back.rend(); ++a)
+        if (a->t >= 0) SEQ.push_back(a->t);
       if (set<int>(SEQ.begin(), SEQ.end()).size() < 2) continue;  // equal pieces have no order
     }
     // no stone may be useless clutter in the far corner only: fine
@@ -594,7 +876,7 @@ int main(int c, char** v) {
       int got;
       if (!playThrough(s, back, got) || got < pairs) continue;
       if (!seen.insert(rowsOf(b, st)).second) continue;
-      print(8, np + snips + pairs, 0, got, b, st, s, back);
+      print(ch + 1, np + snips + pairs, 0, got, b, st, s, back);
       continue;
     }
     memo.clear();
@@ -609,6 +891,15 @@ int main(int c, char** v) {
       z.snip = 0;
       if (solve(z).sol > 0) continue;
     }  // scissors must be needed
+    if (g.flips || ch == 16) {
+      auto keep = memo;
+      memo.clear();
+      (g.flips ? FLIPS : ONCE) = true;
+      R q = solve(s);
+      FLIPS = ONCE = false;
+      memo = keep;
+      if (q.sol != r.sol) continue;
+    }  // no way around the mirror, or around the one large pair
     if (ch == 4) {
       St z = s;
       z.spent.clear();
@@ -623,6 +914,7 @@ int main(int c, char** v) {
     vector<Act> sol;
     if (!findSol(s, sol)) continue;
     if (!seen.insert(rowsOf(b, st)).second) continue;
+    if (ch > 10) playThrough(s, sol, did);
     print(ch + 1, d, r.sol, did, b, st, s, sol);
   }
   fprintf(stderr, "chapter %d tries %ld kept %zu\n", ch + 1, tries, seen.size());

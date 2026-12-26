@@ -13,7 +13,7 @@ static bool isU(const G&g,u64 c){return binary_search(g.used.begin(),g.used.end(
 // pair up blob at seed
 static int pairG(G&g,u64 seed){u64 me=flood(seed,g.b);u64 c=canon(me);if(isU(g,c))return 0;int n=__builtin_popcountll(me);u64 rest=g.b&~me;while(rest){u64 f=flood(rest&-rest,g.b);rest&=~f;if(__builtin_popcountll(f)==n&&canon(f)==c){g.b&=~(me|f);if(EVERY&&(g.log.size()+1)%EVERY==0){int bn=9;u64 bc=0;for(u64 q=f;q;q&=q-1){u64 c1=q&-q;int k=__builtin_popcountll(grow(c1)&~c1&~g.st);if(k<bn)bn=k,bc=c1;}g.st|=bc;}g.used.insert(lower_bound(g.used.begin(),g.used.end(),c),c);g.log.push_back(n);g.score+=n*n;if(n<=6&&++g.fam[n]==famTot[n])g.score+=n*n*famTot[n];if(n>=SNIPSIZE&&g.sn<MAXSN)g.sn++;return n;}}return 0;}
 static int doPlace(G&g,int slot,u64 m){g.b|=m;g.t[slot]=-1;g.placed++;return pairG(g,m);}
-static int doSnip(G&g,int cell){g.sn--;u64 c=1ull<<cell;g.b&=~c;u64 nb=grow(c)&g.b&~c;int tot=0;while(nb){u64 s=nb&-nb;u64 f=flood(s,g.b);nb&=~f;if(g.b&s)tot+=pairG(g,s);nb&=g.b;}return tot;}
+static int doSnip(G&g,int cell){g.sn--;u64 c=1ull<<cell;g.b&=~c;const u64 b=g.b,side[4]={(c&NOTL)>>1,(c&NOTR)<<1,c>>W,(c<<W)&FULL};u64 seen=0;int tot=0;for(u64 q:side)if(q&b&~seen){seen|=flood(q,b);if(q&g.b)tot+=pairG(g,q);}return tot;}
 static mt19937_64 br;
 struct Mv{int slot;u64 m;}; // slot -1 = snip
 static void acts(const G&g,vector<Mv>&o){o.clear();for(int s=0,first=1;s<10;s++){if(g.t[s]<0)continue;if(g.inOrder&&!first)break;first=0;bool dup=false;for(int q=0;q<s;q++)dup|=g.t[q]==g.t[s];if(dup)continue;for(u64 m:placeOf[g.t[s]])if(!(m&(g.b|g.st)))o.push_back({s,m});}}

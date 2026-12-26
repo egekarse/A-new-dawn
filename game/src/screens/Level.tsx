@@ -9,7 +9,7 @@ import { hintFor, type Step } from '../engine/hint';
 import { fill, useStrings } from '../i18n';
 import { getData, saveNow, update, useStore, type Attempt } from '../store';
 import { ads } from '../shop/ads';
-import { canSpend, CHAPTER_HINTS, FREE_LEVELS, grown, isFree, MAX_LIVES, nextLife, UNDOS } from '../shop/rules';
+import { canSpend, CHAPTER_HINTS, FREE_LEVELS, grown, isFree, MAX_LIVES, nextLife, productOf, UNDOS } from '../shop/rules';
 import { useWallet, wallet } from '../shop/wallet';
 import { Btn, IconBtn, Sheet, Swap } from '../ui/controls';
 import { clock, Count, Lives, useBuy, usePrices, WatchBtn } from '../ui/Goods';
@@ -90,7 +90,7 @@ function MoreLives({ center, toShop, go }: { center?: boolean; toShop: () => voi
     <>
       <Txt center={center}>{fill(s.nextLife, { t: clock(nextLife(w, now) ?? 0) })}</Txt>
       <WatchBtn label={s.watchLife} onEarned={wallet.addLife} />
-      {prices?.lives_5 && <Btn label={`${fill(s.nLives, { n: 10 })} · ${prices.lives_5}`} icon="heart" color={t.paper[1]} onPress={() => buy('lives_5')} />}
+      {prices?.lives_5 && <Btn label={`${fill(s.nLives, { n: productOf('lives_5')!.lives! })} · ${prices.lives_5}`} icon="heart" color={t.paper[1]} onPress={() => buy('lives_5')} />}
       <Btn label={s.packsAll} icon="shop" quiet onPress={toShop} />
       <Btn label={s.playEndless} quiet onPress={() => go({ name: 'endless' })} />
     </>
