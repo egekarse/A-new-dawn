@@ -122,7 +122,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const c = useGame({ start, undoDepth: 1, label, onChange, ending: (g) => (great(g) ? 'win' : 'over') });
   const layout = useFrame(c.game, 96, 150);
   /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
-  const [joins] = useState(() => !results.some((r) => r.day === day));
+  const joins = useFact('joins', () => !results.some((r) => r.day === day));
   const [sheet, setSheet] = useState<'used' | 'restart' | null>(null);
   const { share, copied } = useShare();
   const over = c.state === 'over';
