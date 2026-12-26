@@ -293,6 +293,38 @@ def back_home():
 
 check('the phone asks about reminders, once back at home', back_home)
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
+
+
+def music():
+    """The music plays on the home screen, makes way for a call, and is quiet as soon as the game is out of sight."""
+    def plays(yes, wait=8):
+        pid = sh(f'pidof {PKG}').strip()
+        for _ in range(wait):
+            state = sh('dumpsys audio')
+            on = re.findall(rf'u/pid:\d+/{pid} state:started.*', state)
+            if bool(on) == yes:
+                return state
+            time.sleep(1)
+        raise RuntimeError(f'music {"missing" if yes else "still there"}: {on} {re.findall("(?i)ringer mode.*", state)[:3]}')
+
+    plays(True)
+    adb('emu', 'gsm', 'call', '5551234')
+    time.sleep(2)
+    shot('call')
+    state = plays(False)
+    print('sound goes to:', re.findall(r'-- pack: (\S+)', state), 'mode:', re.findall(r'(?i)^.*mode owner.*$|^.*mMode.*$', state, re.M)[:2])
+    adb('emu', 'gsm', 'cancel', '5551234')
+    plays(True, 12)
+    sh('input keyevent HOME')
+    state = plays(False, 3)
+    if PKG in re.findall(r'-- pack: (\S+)', state):
+        raise RuntimeError('the game still claims the sound')
+    sh(f'am start -W -n {PKG}/.MainActivity')
+    plays(True)
+    find(r'^Endless\.')
+
+
+check('music', music)
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
 

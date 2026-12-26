@@ -98,7 +98,7 @@ export function SettingsScreen({ go }: { go: Go }) {
   };
   const [choices, setChoices] = useState<(() => void) | null>(null);
   useEffect(() => void ads.choices().then((f) => setChoices(() => f)), []);
-  const flag = (label: string, k: 'sound' | 'haptics' | 'numbers' | 'calm' | 'taps' | 'demo') => (
+  const flag = (label: string, k: 'sound' | 'music' | 'haptics' | 'numbers' | 'calm' | 'taps' | 'demo') => (
     <Choice label={label} value={v[k]} options={[[true, s.on], [false, s.off]]} onPick={(x) => setSetting(k, x)} />
   );
   const [blocked, setBlocked] = useState(false);
@@ -121,6 +121,7 @@ export function SettingsScreen({ go }: { go: Go }) {
         <Choice<Settings['theme']> label={s.theme} value={v.theme} options={[['system', s.system], ['light', s.light], ['dark', s.dark]]} onPick={(x) => setSetting('theme', x)} />
         {(v.lang === 'tr' || turkishHere()) && <Choice<Settings['lang']> label={s.language} value={v.lang} options={[['system', s.system], ['en', 'English'], ['tr', 'Türkçe']]} onPick={(x) => setSetting('lang', x)} />}
         {flag(s.sound, 'sound')}
+        {flag(s.music, 'music')}
         {Platform.OS !== 'web' && flag(s.haptics, 'haptics')}
         {remind.can && (
           <>
