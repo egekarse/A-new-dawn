@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import { fill, useStrings } from '../i18n';
 import { billing } from '../shop/billing';
 import { offer } from '../shop/offer';
@@ -8,6 +8,7 @@ import { useWallet, wallet } from '../shop/wallet';
 import { Btn } from '../ui/controls';
 import { clock, Count, Lives, useBuy, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
 import { Icon } from '../ui/Icon';
+import { PackIcon } from '../ui/PackIcon';
 import { Txt } from '../ui/text';
 import { edgeOf, useTheme } from '../ui/theme';
 import type { Go, Route } from './nav';
@@ -23,6 +24,9 @@ function Card({ p, price, until, owned, busy, onBuy }: { p: Product; price?: str
   const on = t.onPaper;
   const what = [p.lives && fill(s.nLives, { n: p.lives }), p.hints && fill(s.nHints, { n: p.hints }), p.hours && fill(s.nHours, { n: p.hours })].filter(Boolean).join(', ');
   const note = s.packNotes[p.id];
+  // On a small phone, or with large type, the picture leaves more room for the words.
+  const { width, fontScale } = useWindowDimensions();
+  const tile = width / Math.min(1.25, fontScale) < 350 ? 48 : 62;
   return (
     <Pressable
       disabled={owned || busy || !price}
@@ -32,32 +36,42 @@ function Card({ p, price, until, owned, busy, onBuy }: { p: Product; price?: str
       accessibilityState={{ disabled: owned || !price }}
       style={({ pressed }) => ({ borderRadius: 22, backgroundColor: edgeOf(face), paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0, marginBottom: 12, opacity: busy ? 0.6 : 1 })}
     >
-      <View style={{ borderRadius: 22, backgroundColor: face, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ flex: 1, gap: 6 }}>
-          <Txt kind="title" color={on} style={{ fontSize: 21, lineHeight: 28 }}>
-            {s.packs[p.id]}
-          </Txt>
-          {note !== '' && (
-            <Txt color={on} style={{ fontSize: 15, lineHeight: 21 }}>
-              {note}
+      <View style={{ borderRadius: 22, backgroundColor: face, padding: 12, gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tile / 5 }}>
+          <View style={{ width: tile, height: tile, borderRadius: 14, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
+            <PackIcon id={p.id} size={tile - 10} />
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Txt kind="title" color={on} style={{ fontSize: 21, lineHeight: 28 }}>
+              {s.packs[p.id]}
             </Txt>
-          )}
-          {what !== '' && (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }}>
-              {!!p.lives && <Count icon="heart" n={p.lives} color={on} />}
-              {!!p.hints && <Count icon="hint" n={p.hints} color={on} />}
-              {!!p.hours && <Count icon="infinity" n={fill(s.hours, { n: p.hours })} color={on} />}
-            </View>
-          )}
-          {until && (
-            <Txt color={on} style={{ fontSize: 15, lineHeight: 21, fontVariant: ['tabular-nums'] }}>
-              {until}
-            </Txt>
-          )}
+            {!!(p.lives || p.hints) && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }}>
+                {!!p.lives && <Count icon="heart" n={p.lives} color={on} />}
+                {!!p.hints && <Count icon="hint" n={p.hints} color={on} />}
+              </View>
+            )}
+          </View>
+          <View style={{ backgroundColor: t.bg, borderRadius: 14, minHeight: 40, minWidth: 76, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}>
+            {owned ? <Icon name="check" size={22} color={t.ink} /> : <Txt kind="button">{price ?? '–'}</Txt>}
+          </View>
         </View>
-        <View style={{ backgroundColor: t.bg, borderRadius: 14, minHeight: 40, minWidth: 76, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}>
-          {owned ? <Icon name="check" size={22} color={t.ink} /> : <Txt kind="button">{price ?? '–'}</Txt>}
-        </View>
+        {/* Longer words go below, over the whole width. */}
+        {!!(p.hours || note || until) && (
+          <View style={{ gap: 4, paddingHorizontal: 4, paddingBottom: 2 }}>
+            {!!p.hours && <Count icon="infinity" n={fill(s.hours, { n: p.hours })} color={on} />}
+            {note !== '' && (
+              <Txt color={on} style={{ fontSize: 15, lineHeight: 21 }}>
+                {note}
+              </Txt>
+            )}
+            {until && (
+              <Txt color={on} style={{ fontSize: 15, lineHeight: 21, fontVariant: ['tabular-nums'] }}>
+                {until}
+              </Txt>
+            )}
+          </View>
+        )}
       </View>
     </Pressable>
   );
