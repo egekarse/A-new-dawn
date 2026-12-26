@@ -1,7 +1,7 @@
 /** The hourglass beside a gift life, and the note that opens when it is touched. Two equal halves, like everything here. */
 import { useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { pressed as answer } from '../feel';
 import { fill, useStrings } from '../i18n';
@@ -12,10 +12,13 @@ import { clock } from './clock';
 import { Txt } from './text';
 import { mix, useTheme } from './theme';
 
-/** One turn: the sand runs, rests, and the glass tips over. */
-const TURN_MS = 6500;
-const RUN = 0.5;
-const TIP = 0.84;
+/**
+ * The sand runs (0 to 1), rests, the glass tips over (1 to 2) and rests again. The rests are real ones: a picture that never stands
+ * still floods screen readers on Android with news of it.
+ */
+const RUN_MS = 2400;
+const TIP_MS = 850;
+const REST_MS = 2600;
 
 /** One half of the glass in a box of 24 by 12, its tip at the bottom. The other half is the same piece, turned. */
 const HALF = 'M7 4.6 H17 A1.3 1.3 0 0 1 18 6.7 L13 12 H11 L6 6.7 A1.3 1.3 0 0 1 7 4.6 Z';
@@ -26,23 +29,17 @@ export function Hourglass({ size = 22 }: { size?: number }) {
   const u = size / 24;
   const p = useSharedValue(0);
   useEffect(() => {
-    if (calm) p.value = 0.2;
-    else {
-      p.value = 0;
-      p.value = withRepeat(withTiming(1, { duration: TURN_MS, easing: Easing.linear }), -1);
-    }
+    p.value = calm ? 0.4 : 0;
+    if (!calm) p.value = withRepeat(withSequence(withTiming(1, { duration: RUN_MS, easing: Easing.linear }), withDelay(700, withTiming(2, { duration: TIP_MS, easing: Easing.inOut(Easing.cubic) })), withDelay(REST_MS, withTiming(0, { duration: 0 }))), -1);
     return () => cancelAnimation(p);
   }, [calm, p]);
   const deep = 7.4 * u;
-  const tip = useAnimatedStyle(() => {
-    const k = Math.max(0, (p.value - TIP) / (1 - TIP));
-    return { transform: [{ rotate: `${(k < 0.5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2) * 180}deg` }] };
-  });
+  const tip = useAnimatedStyle(() => ({ transform: [{ rotate: `${Math.max(0, p.value - 1) * 180}deg` }] }));
   // Sand is a whole half that is uncovered from above. The cover moves down and the half in it moves back up by the same way.
-  const cover = useAnimatedStyle(() => ({ transform: [{ translateY: Math.min(1, p.value / RUN) * deep }] }));
-  const back = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.min(1, p.value / RUN) * deep }] }));
-  const cover2 = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - Math.min(1, p.value / RUN)) * deep }] }));
-  const back2 = useAnimatedStyle(() => ({ transform: [{ translateY: -(1 - Math.min(1, p.value / RUN)) * deep }] }));
+  const cover = useAnimatedStyle(() => ({ transform: [{ translateY: Math.min(1, p.value) * deep }] }));
+  const back = useAnimatedStyle(() => ({ transform: [{ translateY: -Math.min(1, p.value) * deep }] }));
+  const cover2 = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - Math.min(1, p.value)) * deep }] }));
+  const back2 = useAnimatedStyle(() => ({ transform: [{ translateY: -(1 - Math.min(1, p.value)) * deep }] }));
   const glass = mix(t.surface, t.ink, 0.2);
   const half = (color: string, turned: boolean) => (
     <Svg width={size} height={size / 2} viewBox={turned ? '0 12 24 12' : '0 0 24 12'}>
@@ -51,7 +48,7 @@ export function Hourglass({ size = 22 }: { size?: number }) {
   );
   const clip = { position: 'absolute' as const, left: 0, width: size, height: size / 2, overflow: 'hidden' as const };
   return (
-    <Animated.View style={[{ width: size, height: size }, tip]}>
+    <Animated.View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={[{ width: size, height: size }, tip]}>
       <View style={[clip, { top: 0 }]}>
         <View style={StyleSheet.absoluteFill}>{half(glass, false)}</View>
         <View style={[clip, { top: 4.6 * u }]}>
@@ -90,14 +87,14 @@ const nowOpen = () => open;
 export function GiftTime({ size = 22 }: { size?: number }) {
   const s = useStrings();
   const { w, now } = useWallet();
-  const { extra, extraUntil } = grown(w, now);
+  const { extra } = grown(w, now);
   const ref = useRef<ComponentRef<typeof View>>(null);
   if (!extra) return null;
   return (
     <Pressable
       ref={ref}
       accessibilityRole="button"
-      accessibilityLabel={`${s.giftStays} ${fill(s.giftLeft, { t: clock(extraUntil - now) })}`}
+      accessibilityLabel={s.giftStays}
       hitSlop={{ top: 12, bottom: 12, left: 6, right: 14 }}
       onPress={() => {
         answer();

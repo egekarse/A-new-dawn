@@ -278,7 +278,8 @@ def shop():
     had = lives()
     if had > 5:
         tap(find(r'^A gift life stays'))
-        find(r'^Time left: ')
+        # Its clock ticks every second, so the screen is never quiet enough to be read. The picture shows it.
+        time.sleep(1.5)
         shot('gift-life')
         sh('input keyevent BACK')
         time.sleep(0.5)
