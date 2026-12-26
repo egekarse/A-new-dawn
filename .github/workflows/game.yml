@@ -45,6 +45,9 @@ jobs:
       - run: npm ci
       - run: npx expo prebuild -p android --no-install
       # Signed with the public debug key: fine for trying on a phone, not for a store.
+      # Gradle fetches its plugins first; that server is briefly away now and then, so it is asked a few times.
+      - run: for i in 1 2 3 4; do ./gradlew help --no-daemon -q && break; sleep 45; done
+        working-directory: game/android
       - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64 --no-daemon
         working-directory: game/android
       - run: mv android/app/build/outputs/apk/release/app-release.apk tipatip.apk
@@ -68,6 +71,8 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: npm ci
       - run: npx expo prebuild -p android --no-install
+      - run: for i in 1 2 3 4; do ./gradlew help --no-daemon -q && break; sleep 45; done
+        working-directory: game/android
       - run: ./gradlew bundleRelease --no-daemon
         working-directory: game/android
       - name: Leave it on a branch of its own
