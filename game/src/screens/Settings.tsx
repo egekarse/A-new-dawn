@@ -9,7 +9,7 @@ import { remind } from '../remind/remind';
 import { ads } from '../shop/ads';
 import { TEST_SHOP } from '../shop/ids';
 import Svg, { Path } from 'react-native-svg';
-import { Btn, Sheet, Toggle } from '../ui/controls';
+import { Btn, Drawer, Toggle } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { Logo } from '../ui/Logo';
 import { Presence } from '../ui/motion';
@@ -230,7 +230,8 @@ export function SettingsScreen({ go }: { go: Go }) {
       </Page>
       <Presence>
         {read && (
-          <Sheet title={read === 'how' ? s.howTo : read === 'privacy' ? s.privacy : s.language} onClose={() => setRead(null)}>
+          <Drawer onClose={() => setRead(null)}>
+            <Txt kind="title">{read === 'how' ? s.howTo : read === 'privacy' ? s.privacy : s.language}</Txt>
             {read === 'how' && s.how.map((line) => <Txt key={line}>{line}</Txt>)}
             {read === 'privacy' && <Txt>{s.privacyBody}</Txt>}
             {read === 'lang' &&
@@ -246,14 +247,16 @@ export function SettingsScreen({ go }: { go: Go }) {
                   }}
                 />
               ))}
-          </Sheet>
+            {read !== 'lang' && <Btn label={s.close} quiet onPress={() => setRead(null)} />}
+          </Drawer>
         )}
       </Presence>
-      <Rules open={rules} onClose={() => setRules(false)} />
+      <Rules open={rules} drawer onClose={() => setRules(false)} />
       <Presence>
         {ask && (
-          <Sheet title={s.reset} tone={t.card[1]} onClose={() => setAsk(false)}>
-            <Txt center>{s.resetAsk}</Txt>
+          <Drawer onClose={() => setAsk(false)}>
+            <Txt kind="title">{s.reset}</Txt>
+            <Txt>{s.resetAsk}</Txt>
             <Btn
               label={s.del}
               color={t.card[1]}
@@ -263,7 +266,7 @@ export function SettingsScreen({ go }: { go: Go }) {
               }}
             />
             <Btn label={s.cancel} quiet onPress={() => setAsk(false)} />
-          </Sheet>
+          </Drawer>
         )}
       </Presence>
     </>

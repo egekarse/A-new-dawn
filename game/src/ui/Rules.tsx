@@ -5,7 +5,7 @@ import { metRules, SCENES, sceneGame, type LessonId } from '../data/lessons';
 import { pressed as answer } from '../feel';
 import { useStrings } from '../i18n';
 import { getData } from '../store';
-import { Sheet, Slab } from './controls';
+import { Btn, Drawer, Sheet, Slab } from './controls';
 import { Icon } from './Icon';
 import { LessonCard } from './Lesson';
 import { MiniBoard } from './MiniBoard';
@@ -13,13 +13,20 @@ import { Presence } from './motion';
 import { Txt } from './text';
 import { useTheme } from './theme';
 
-export function Rules({ open, level, onClose }: { open: boolean; level?: number; onClose: () => void }) {
+export function Rules({ open, level, drawer, onClose }: { open: boolean; level?: number; /** The settings open cards from below, the play screens windows. */ drawer?: boolean; onClose: () => void }) {
   const s = useStrings();
   const [card, setCard] = useState<LessonId | null>(null);
   return (
     <>
       <Presence>
-        {open && !card && (
+        {open && !card && drawer && (
+          <Drawer onClose={onClose}>
+            <Txt kind="title">{s.rules}</Txt>
+            <Tiles level={level} pick={setCard} />
+            <Btn label={s.close} quiet onPress={onClose} />
+          </Drawer>
+        )}
+        {open && !card && !drawer && (
           <Sheet title={s.rules} onClose={onClose}>
             <Tiles level={level} pick={setCard} />
           </Sheet>

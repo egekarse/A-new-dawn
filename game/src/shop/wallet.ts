@@ -19,8 +19,8 @@ export const wallet = {
   gift: (g: Gift) => change((w) => gifted(w, g, Date.now())),
   watched: () => change((w) => watched(w, dayKey(), Date.now())),
   finished: (levels?: number) => change((w) => finished(w, levels)),
-  adDue: () => !demoOn() && adDue(getData().wallet, dayKey(), Date.now()),
-  adShown: () => change((w) => adShown(w, dayKey(), Date.now())),
+  adDue: () => !demoOn() && adDue(getData().wallet, Date.now()),
+  adShown: () => change((w) => adShown(w, Date.now())),
   /** Resolves once the purchase is safely on the device. Only then may the store be told that it was delivered. */
   grant(id: string, receipt: string) {
     change((w) => grant(w, id, receipt, Date.now()));

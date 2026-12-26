@@ -5,7 +5,7 @@ import { ALBUM_TOTAL, FAMILIES } from '../engine/game';
 import { keySize } from '../engine/shape';
 import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
-import { Sheet, Slab } from '../ui/controls';
+import { Btn, Sheet, Slab } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
 import { Art } from '../ui/Icon';
 import { Presence } from '../ui/motion';
@@ -81,6 +81,7 @@ export function AlbumScreen({ go }: { go: Go }) {
               <Glyph shape={open} size={210} cell={52} look={n > 0 ? 'paper' : 'off'} />
               <Txt>{n === 0 ? s.notYet : n === 1 ? s.timesOnce : fill(s.timesPaired, { n })}</Txt>
             </View>
+            <Btn label={s.gotIt} color={n > 0 ? t.card[4] : t.card[3]} onPress={() => setOpen(null)} />
           </Sheet>
         )}
       </Presence>

@@ -48,15 +48,20 @@ it('brings back what lasts, but not lives and hints that were handed out before'
   expect(regain(w, 'ultimate', 'u1')).toBe(w);
   expect(regain(NEW_WALLET, 'big_pack', 'b1')).toBe(NEW_WALLET);
 });
-it('spaces ads by levels, time and day, and never shows one to a buyer', () => {
+it('spaces ads by levels and time, and never shows one to a buyer', () => {
   let w = finished(finished(NEW_WALLET));
-  expect(adDue(w, D, T0)).toBe(false);
+  expect(adDue(w, T0)).toBe(false);
   w = finished(w);
-  expect(adDue(w, D, T0)).toBe(true);
-  expect(adDue(grant(w, 'no_ads', 'n', T0), D, T0)).toBe(false);
-  w = finished(adShown(w, D, T0), 3);
-  expect(adDue(w, D, T0 + 60_000)).toBe(false);
-  expect(adDue(w, D, T0 + 300_000)).toBe(true);
+  expect(adDue(w, T0)).toBe(true);
+  expect(adDue(grant(w, 'no_ads', 'n', T0), T0)).toBe(false);
+  w = finished(adShown(w, T0), 3);
+  expect(adDue(w, T0 + 60_000)).toBe(false);
+  expect(adDue(w, T0 + 300_000)).toBe(true);
+  // There is no limit for a day.
+  for (let i = 1; i <= 20; i++) {
+    expect(adDue(w, T0 + i * 300_000)).toBe(true);
+    w = finished(adShown(w, T0 + i * 300_000), 3);
+  }
   for (let i = 0; i < 8; i++) w = watched(w, D, T0);
   expect(canWatch(w, D)).toBe(false);
   expect(canWatch(w, '2027-01-16')).toBe(true);

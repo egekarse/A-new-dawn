@@ -12,7 +12,6 @@ import { Art } from '../ui/Icon';
 import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
 import { edgeOf, useTheme } from '../ui/theme';
-import { useShare } from '../useShare';
 import { useToday } from '../useToday';
 import type { Go } from './nav';
 import { Page } from './Page';
@@ -25,7 +24,6 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const { width } = useWindowDimensions();
   const results = useStore((d) => d.results);
   const begun = useStore((d) => d.daily?.day);
-  const { share, copied } = useShare();
   const today = useToday();
   const [open, setOpen] = useState(start ?? today);
   const [month, setMonth] = useState((start ?? today).slice(0, 7));
@@ -144,7 +142,6 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
                   <Glyph key={k} shape={k} size={40} cell={11} look="paper" />
                 ))}
               </View>
-              <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.card[3]} onPress={() => share(open, shown.score, shown.used!)} />
             </>
           )}
         </View>

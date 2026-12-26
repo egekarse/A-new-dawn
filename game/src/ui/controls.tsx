@@ -137,7 +137,7 @@ export function IconBtn({
 }
 
 /** The round button of a help below the tray, with what is left of it on its shoulder. */
-export function HelpBtn({ kind, label, left, disabled, nudge, small, onPress }: { kind: 'undo' | 'hint'; label: string; left?: number; disabled?: boolean; nudge?: boolean; /** Without its word, where there is little room. */ small?: boolean; onPress: () => void }) {
+export function HelpBtn({ kind, label, left, disabled, nudge, small, onPress }: { kind: 'undo' | 'hint' | 'restart'; label: string; left?: number; disabled?: boolean; nudge?: boolean; /** Without its word, where there is little room. */ small?: boolean; onPress: () => void }) {
   const t = useTheme();
   const [face, edge] = t.help[kind];
   const d = small ? 48 : 60;
@@ -159,7 +159,7 @@ export function HelpBtn({ kind, label, left, disabled, nudge, small, onPress }: 
           <View style={{ width: d, height: d + 3, borderRadius: d, backgroundColor: edge, paddingTop: pressed ? 2 : 0 }}>
             <View style={{ width: d, height: d, borderRadius: d, backgroundColor: face, alignItems: 'center', justifyContent: 'center' }}>
               <Nudge on={!!nudge && !disabled}>
-                <Icon name={kind} size={d * 0.6} />
+                <Icon name={kind} size={d * (kind === 'restart' ? 0.48 : 0.6)} color={t.accent} />
               </Nudge>
             </View>
             {left !== undefined && (
@@ -195,7 +195,7 @@ function useBack(onClose: (() => void) | undefined, leaving: boolean) {
   }, [leaving]);
 }
 
-/** A card that rises from the bottom edge, or sits in the middle on wide screens. Only for the cards that teach a rule: the board stays in sight above them. */
+/** A card that rises from the bottom edge, or sits in the middle on wide screens. For the cards that teach a rule, where the board stays in sight above them, and for the settings. */
 export function Drawer({ children, onClose }: { children: ReactNode; onClose: () => void }) {
   const t = useTheme();
   const calm = useCalm();

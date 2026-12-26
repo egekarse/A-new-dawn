@@ -137,7 +137,7 @@ def solve(i, density):
 
 
 def daily(density):
-    """Plays today's whole daily game, over its first stone, and shares the result."""
+    """Plays today's whole daily game, over its first stone, and looks it up in the calendar."""
     moves, score, pairs = daily_game(sh('date +%F').strip())
     tap(find(r'^Daily\.'))
     time.sleep(1.5)
@@ -169,18 +169,6 @@ def daily(density):
     find(f'^{pairs}$')
     if not stone:
         raise RuntimeError('no stone')
-    tap(find('^Share$'))
-    time.sleep(3)
-    shot('share')
-    top = sh('dumpsys activity activities | grep -E "ResumedActivity"')
-    print('on top while sharing:', top.strip())
-    text = [n[0] for n in nodes() if 'Twinzle' in n[0] or 'Tıpatıp' in n[0]]
-    print('text offered:', text)
-    if PKG in top:
-        raise RuntimeError('no share sheet')
-    sh('input keyevent BACK')
-    time.sleep(1)
-    find('^Share$')
     find('^Calendar$')
     # Two buttons have this name; the lower one is in the panel.
     tap(max((n[2:] for n in nodes() if n[0] == 'Calendar'), key=lambda b: b[1]))

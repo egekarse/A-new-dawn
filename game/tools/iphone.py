@@ -263,9 +263,6 @@ def play(kind, port):
         p.find(f'^{score}$')
         p.find(f'^{pairs}$')
         assert stone, 'no stone'
-        p.press('^Share$', 4)
-        p.shot('share')
-        p.find('^Copy$')
         p.open()
         p.find(r'^Daily\. Today: ' + str(score))
         p.press(r'^Daily\.', 1)

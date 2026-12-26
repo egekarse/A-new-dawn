@@ -36,7 +36,6 @@ export const LIFE_ADS = 2;
 /** An ad between levels needs this many levels and this much time since the last one. */
 const AD_LEVELS = 3;
 const AD_MS = 4 * 60_000;
-const ADS_A_DAY = 8;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** The Ultimate pack is only on sale for this long at a time. After that it is really gone until its next turn. */
@@ -70,7 +69,6 @@ export type Wallet = {
   extraUntil: number;
   /** Ads already watched towards the next life. */
   lifeAds: number;
-  ads: number;
   lastAd: number;
   sinceAd: number;
   /** First start of the game, and the last time it was in front. */
@@ -80,7 +78,7 @@ export type Wallet = {
   offers: number;
   offerAt: number;
 };
-export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, extra: 0, extraUntil: 0, lifeAds: 0, ads: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
+export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, extra: 0, extraUntil: 0, lifeAds: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
 
 export type ProductId = 'ultimate' | 'starter' | 'big_pack' | 'small_pack' | 'no_ads' | 'lives_5' | 'hints_5';
 export type Product = {
@@ -188,7 +186,7 @@ export function regain(w: Wallet, id: string, receipt: string): Wallet {
   return { ...w, ultimate: w.ultimate || p.id === 'ultimate', noAds: w.noAds || p.id === 'no_ads' || p.id === 'ultimate', receipts: [...w.receipts, receipt].slice(-200) };
 }
 
-const today = (w: Wallet, day: string): Wallet => (w.day === day ? w : { ...w, day, rewards: 0, ads: 0 });
+const today = (w: Wallet, day: string): Wallet => (w.day === day ? w : { ...w, day, rewards: 0 });
 export const canWatch = (w: Wallet, day: string) => today(w, day).rewards < REWARDS_A_DAY;
 /** One more ad towards a life. The last one brings it, also on top of the five that grow back by themselves. */
 export const lifeAd = (w: Wallet, now: number): Wallet => (w.lifeAds + 1 < LIFE_ADS ? { ...w, lifeAds: w.lifeAds + 1 } : { ...addLives(w, 1, now), lifeAds: 0 });
@@ -200,8 +198,5 @@ export function watched(w: Wallet, day: string, now: number): Wallet {
 /** Counts a finished level, or a long game as AD_LEVELS at once. */
 export const finished = (w: Wallet, levels = 1): Wallet => ({ ...w, sinceAd: w.sinceAd + levels });
 export const LONG_GAME = AD_LEVELS;
-export const adDue = (w: Wallet, day: string, now: number) => !w.noAds && w.sinceAd >= AD_LEVELS && Math.abs(now - w.lastAd) >= AD_MS && today(w, day).ads < ADS_A_DAY;
-export function adShown(w: Wallet, day: string, now: number): Wallet {
-  const d = today(w, day);
-  return { ...d, ads: d.ads + 1, lastAd: now, sinceAd: 0 };
-}
+export const adDue = (w: Wallet, now: number) => !w.noAds && w.sinceAd >= AD_LEVELS && Math.abs(now - w.lastAd) >= AD_MS;
+export const adShown = (w: Wallet, now: number): Wallet => ({ ...w, lastAd: now, sinceAd: 0 });

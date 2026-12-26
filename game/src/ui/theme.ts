@@ -31,7 +31,7 @@ export type Theme = {
   /** A level that is solved: face, edge, words. */
   done: readonly [string, string, string];
   /** The round buttons below the tray: face and edge. */
-  help: { undo: readonly [string, string]; hint: readonly [string, string] };
+  help: { undo: readonly [string, string]; hint: readonly [string, string]; restart: readonly [string, string] };
 };
 
 /** Every colour here comes from the design files. The same paper lies on a light and on a dark table. */
@@ -56,7 +56,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     stoneEdge: '#8A756E',
     accent: '#374BE3',
     done: ['#D4F3E7', '#ADDDCC', '#067858'],
-    help: { undo: ['#BFF3E8', '#A7D6D2'], hint: ['#FFEAB2', '#DFCEA3'] },
+    help: { undo: ['#BFF3E8', '#A7D6D2'], hint: ['#FFEAB2', '#DFCEA3'], restart: ['#DCE1FF', '#BCC4F0'] },
   },
   dark: {
     ...FIXED,
@@ -73,7 +73,7 @@ export const THEMES: Record<ThemeName, Theme> = {
     stoneEdge: '#443A57',
     accent: '#8593FF',
     done: ['#153F3B', '#0E2F2C', '#67E5BE'],
-    help: { undo: ['#17464A', '#090A18'], hint: ['#514133', '#090A18'] },
+    help: { undo: ['#17464A', '#090A18'], hint: ['#514133', '#090A18'], restart: ['#2C3470', '#090A18'] },
   },
 };
 
