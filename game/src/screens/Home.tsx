@@ -4,12 +4,13 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { LEVELS, nextLevel } from '../data/levels';
-import { dateOf, dayKey, onTime, shift, streakOf } from '../days';
+import { dateOf, onTime, shift, streakOf } from '../days';
 import { ALBUM_TOTAL, DAILY_PIECES, FAMILIES, levelGame } from '../engine/game';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { useAskToRemind } from '../remind/ask';
 import { pressed as answer } from '../feel';
 import { useStore } from '../store';
+import { useToday } from '../useToday';
 import { bounds, PAD } from '../ui/Blob';
 import { IconBtn } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
@@ -207,9 +208,9 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const plan = wide ? WIDE : TALL.reduce((a, b) => (Math.min(across / 4, room / b.rows) ** 2 * b.rows > Math.min(across / 4, room / a.rows) ** 2 * a.rows + 1 ? b : a));
   const u = Math.floor(Math.min(across / plan.cols, room / plan.rows));
 
-  const day = dayKey();
+  const day = useToday();
   const today = results.find((r) => r.day === day);
-  const streak = streakOf(results);
+  const streak = streakOf(results, day);
   // Someone who comes back is told where they left off.
   const begun = useStore((d) => (d.daily?.day === day && d.daily.game.placed > 0 ? d.daily.game : null));
   const run = useStore((d) => (d.endless && d.endless.score > 0 ? d.endless.score : 0));

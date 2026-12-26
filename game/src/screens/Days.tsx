@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { dayKey, FIRST_DAY, goalOf, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
+import { FIRST_DAY, goalOf, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { giftsHad } from '../shop/rules';
 import { useStore } from '../store';
@@ -12,6 +12,7 @@ import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
 import { edgeOf, useTheme } from '../ui/theme';
 import { useShare } from '../useShare';
+import { useToday } from '../useToday';
 import type { Go } from './nav';
 import { Page } from './Page';
 
@@ -24,7 +25,7 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const results = useStore((d) => d.results);
   const begun = useStore((d) => d.daily?.day);
   const { share, copied } = useShare();
-  const today = dayKey();
+  const today = useToday();
   const [open, setOpen] = useState(start ?? today);
   const [month, setMonth] = useState((start ?? today).slice(0, 7));
   const u = Math.floor(Math.min((width - 32) / 7, 62));
@@ -43,7 +44,7 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const met = (r: { day: string; score: number }) => r.score >= (goalOf(r.day) ?? Infinity);
   const goal = goalOf(open);
   const shown = of(open);
-  const streak = streakOf(results);
+  const streak = streakOf(results, today);
   const had = giftsHad(streak, time.has(today));
   return (
     <Page title={s.daily} go={go} max={7 * u}>

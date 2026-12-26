@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { dayKey } from '../days';
 import { demoOn } from '../demo';
 import { getData, saveNow, update, useStore } from '../store';
-import { adDue, adShown, addLives, canSpend, finished, grant, spendLife, watched, type Gift, type Wallet } from './rules';
+import { addLives, adDue, adShown, canSpend, finished, grant, grown, MAX_LIVES, regain, spendLife, watched, type Gift, type Wallet } from './rules';
 
 const change = (f: (w: Wallet) => Wallet) => update((d) => ({ wallet: f(d.wallet) }));
 
@@ -26,14 +26,25 @@ export const wallet = {
     change((w) => grant(w, id, receipt, Date.now()));
     return saveNow();
   },
+  /** The same for a purchase that was handed out before. */
+  regain(id: string, receipt: string) {
+    change((w) => regain(w, id, receipt));
+    return saveNow();
+  },
 };
+
+/** A life that began to grow in the future, because the clock was set back since, would not come until then. Its wait begins now. */
+const heal = (w: Wallet, now: number) => void (w.lives < MAX_LIVES && now < w.since && change((v) => grown(v, now)));
 
 /** The wallet and the time, ticking each second while something counts down. */
 export function useWallet(): { w: Wallet; now: number } {
   const w = useStore((d) => d.wallet);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => {
+      heal(getData().wallet, Date.now());
+      setNow(Date.now());
+    }, 1000);
     return () => clearInterval(id);
   }, []);
   return { w, now: Math.max(now, 0) };
