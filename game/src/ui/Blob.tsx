@@ -49,7 +49,7 @@ export const Blob = memo(function Blob({
     // cells is described fully by id
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, u]);
-  const depth = Math.max(1, u * 0.075);
+  const depth = Math.max(1, u * 0.055);
   const bulge = high.map(([x, y]) => outline([[x - b.x, y - b.y]], u, u * 0.2, u * 0.16, 0, PAD * u)).join('');
   const base = look === 'paper' ? color : mix(color, t.well, look === 'used' ? 0.5 : 0.42);
   return (
@@ -57,7 +57,9 @@ export const Blob = memo(function Blob({
       {look === 'paper' && (
         <>
           <Path d={face} fill={edgeOf(color)} transform={`translate(0 ${depth})`} />
-          <Path d={face} fill={color} />
+          {/* Light falls on the upper edge. */}
+          {u >= 20 && <Path d={face} fill={mix(color, '#FFFFFF', 0.45)} />}
+          <Path d={face} fill={color} transform={u >= 20 ? 'translate(0 1.2)' : undefined} />
         </>
       )}
       {look === 'used' && (

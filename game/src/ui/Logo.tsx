@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useLang, useStrings, type Lang } from '../i18n';
 import { Blob, PAD } from './Blob';
+import { outline } from './outline';
 import { AT, clock, nameIsAt, settle, stage, TW, useLanding } from './intro';
 import { useCalm } from './motion';
 import { edgeOf, useTheme } from './theme';
@@ -57,12 +58,12 @@ export const WORDS: Record<Lang, Word> = {
     wide: 17.6,
     parts: [
       { x: 0, look: T, paper: 1, at: NAMED },
-      { x: 3, look: W, wide: 3.6, paper: [3, 1], at: NAMED },
+      { x: 3, look: W, wide: 3.6, paper: [3, 3], at: NAMED },
       { x: 6.6, look: TALL, wide: 1, paper: 0, at: NAMED },
       { x: 7.6, look: N, wide: 3, paper: 4, at: NAMED },
-      { x: 10.6, look: Z, wide: 3, paper: 4, at: NAMED },
+      { x: 10.6, look: Z, wide: 3, paper: 3, at: NAMED },
       { x: 13.6, look: L, paper: 2, at: NAMED },
-      { x: 15.6, look: E, wide: 2, paper: 5, at: NAMED },
+      { x: 15.6, look: E, wide: 2, paper: 1, at: NAMED },
     ],
   },
 };
@@ -130,6 +131,26 @@ function Letter({ p, u, intro }: { p: Part; u: number; intro: boolean }) {
   );
 }
 
+/** How far the white rim goes around the letters, in squares. */
+const RIM = 0.17;
+
+/** One white rim around the whole name. It comes when the letters are in their places. */
+function Rim({ word, u, intro }: { word: Word; u: number; intro: boolean }) {
+  const still = useCalm() || !intro;
+  const come = useAnimatedStyle(() => ({ opacity: still ? 1 : stage(clock.value, AT.end - 520, 220) }));
+  const d = word.parts.map((p): [string, number, number] => [typeof p.look === 'string' ? p.look : typeof p.look[0] === 'string' ? p.look.join('') : outline(p.look as Cell[], 1, 0.045, 0.27, 0.13), p.x, p.y ?? 0]);
+  const pad = RIM + 0.05;
+  return (
+    <Animated.View style={[{ position: 'absolute', left: -pad * u, top: -pad * u }, come]} pointerEvents="none">
+      <Svg width={(word.wide + 2 * pad) * u} height={(LOGO_H + 2 * pad + 0.1) * u} viewBox={`${-pad} ${-pad} ${word.wide + 2 * pad} ${LOGO_H + 2 * pad + 0.1}`}>
+        {[0.09, 0].map((down) =>
+          d.map(([path, x, y]) => <Path key={`${down} ${x}`} d={path} transform={`translate(${x} ${y + down})`} fill="#FFFFFF" stroke="#FFFFFF" strokeWidth={RIM * 2} strokeLinejoin="round" />),
+        )}
+      </Svg>
+    </Animated.View>
+  );
+}
+
 /** The name of the game: TIPA TIP in Turkish, TWINZLE in every other language. */
 export function Logo({ u, intro = false }: { u: number; intro?: boolean }) {
   const box = useRef<ComponentRef<typeof View>>(null);
@@ -145,6 +166,7 @@ export function Logo({ u, intro = false }: { u: number; intro?: boolean }) {
       accessibilityRole="header"
       accessibilityLabel={game}
     >
+      <Rim word={word} u={u} intro={intro} />
       {word.parts.map((p) => (
         <Letter key={p.x} p={p} u={u} intro={intro} />
       ))}

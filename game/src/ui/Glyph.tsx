@@ -21,7 +21,7 @@ export const Glyph = memo(function Glyph({ shape, size, look, cell, ink }: { sha
   const color = ink ?? paperFor(t, pts.length);
   return (
     <Svg width={size} height={size}>
-      {look === 'paper' && !ink && u > 9 && <Path d={d} fill={edgeOf(color)} transform={`translate(${ox} ${oy + u * 0.09})`} />}
+      {look === 'paper' && !ink && u > 9 && <Path d={d} fill={edgeOf(color)} transform={`translate(${ox} ${oy + Math.max(1.4, u * 0.08)})`} />}
       <Path d={d} fill={look === 'paper' ? color : look === 'used' ? mix(color, t.well, 0.72) : offColor(t)} transform={`translate(${ox} ${oy})`} />
       {look === 'used' && <Path d={outline(pts, u, u * 0.13, u * 0.2, u * 0.2)} fill="none" stroke={color} strokeWidth={Math.max(1.5, u * 0.07)} transform={`translate(${ox} ${oy})`} />}
     </Svg>

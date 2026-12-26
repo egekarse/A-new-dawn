@@ -10,7 +10,7 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#F9EAE1",
+    "backgroundColor": "#FFF6EE",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.aegeanworks.tipatip",
@@ -22,7 +22,7 @@
       "package": "com.aegeanworks.tipatip",
       "versionCode": 6,
       "adaptiveIcon": {
-        "backgroundColor": "#F9EAE1",
+        "backgroundColor": "#FFF6EE",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -48,9 +48,9 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#F9EAE1",
+          "backgroundColor": "#FFF6EE",
           "dark": {
-            "backgroundColor": "#160E19"
+            "backgroundColor": "#171322"
           }
         }
       ],

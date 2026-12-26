@@ -11,19 +11,23 @@ export type GameLayout = {
   /** Score or tip, then the used shapes. */
   info: Rect;
   tray: Rect;
+  /** The round help buttons below the tray. Null where they would make the board smaller: then they stand in the header. */
+  help: Rect | null;
   slots: Rect[];
   /** Tray pieces are drawn at this share of their board size. */
   rest: number;
 };
 
 const GAP = 12;
-const HEAD = 46;
+const HEAD = 48;
+/** A round button with its word. */
+const HELP = 86;
 
 /**
  * Places everything on the game screen by hand, so the tray knows where the board is without measuring.
  * The tray goes below the board or beside it, whichever leaves the board larger.
  */
-export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number, rows: number, slots: number, infoMin: number, infoMax = infoMin): GameLayout {
+export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number, rows: number, slots: number, infoMin: number, infoMax = infoMin, helps = false): GameLayout {
   const side = Math.max(16, Math.min(28, W * 0.045));
   const left = inset.left + side;
   const right = W - inset.right - side;
@@ -31,16 +35,19 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
   const bottom = H - inset.bottom - 10;
   const w = right - left;
   const h = bottom - top;
-  const free = h - HEAD - infoMin - GAP * 3;
+  const all = h - HEAD - infoMin - GAP * 3;
   // Below: the tray is 3 cells high at rest scale, plus air.
-  const below = Math.floor(Math.min(w / cols, 96, free / (rows + 2.1)));
+  const fit = (room: number) => Math.floor(Math.min(w / cols, 96, room / (rows + 2.1)));
+  const below = fit(all);
+  const low = helps && fit(all - HELP - GAP) >= below * 0.95;
+  const free = low ? all - HELP - GAP : all;
   // Beside: five header buttons, one of them wide, need this much.
   const panelMin = 286;
   const beside = Math.floor(Math.min(h / rows, (w - panelMin - 28) / cols, 96));
   const wide = beside > below;
 
   if (!wide) {
-    const u = below;
+    const u = low ? fit(free) : below;
     const bw = u * cols;
     const bh = u * rows;
     const trayH = Math.min(free - bh, u * 2.9);
@@ -59,6 +66,7 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
       head: { x: colX, y: top, w: colW, h: HEAD },
       info: { x: colX, y: top + HEAD + GAP, w: colW, h: infoHeight },
       tray,
+      help: low ? { x: colX, y: bottom - HELP, w: colW, h: HELP } : null,
       ...deal(tray, slots, u),
     };
   }
@@ -73,15 +81,19 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
   const y0 = top + (h - bh) / 2;
   const ph = Math.max(bh, Math.min(h, 420));
   const py = top + (h - ph) / 2;
-  const trayH = Math.min(ph - HEAD - infoMin - GAP * 2, u * 2.9, 230);
-  const tray = { x: px, y: py + ph - trayH, w: panelW, h: trayH };
+  const room = ph - HEAD - infoMin - GAP * 2;
+  const side2 = helps && room - HELP - GAP >= Math.min(170, u * 2.4);
+  const foot = side2 ? HELP + GAP : 0;
+  const trayH = Math.min(room - foot, u * 2.9, 230);
+  const tray = { x: px, y: py + ph - foot - trayH, w: panelW, h: trayH };
   return {
     wide,
     u,
     board: { x: x0, y: y0, w: bw, h: bh },
     head: { x: px, y: py, w: panelW, h: HEAD },
-    info: { x: px, y: py + HEAD + GAP, w: panelW, h: ph - HEAD - trayH - GAP * 2 },
+    info: { x: px, y: py + HEAD + GAP, w: panelW, h: ph - HEAD - trayH - foot - GAP * 2 },
     tray,
+    help: side2 ? { x: px, y: py + ph - HELP, w: panelW, h: HELP } : null,
     ...deal(tray, slots, u),
   };
 }

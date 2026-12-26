@@ -5,12 +5,12 @@ type Kind = 'hero' | 'title' | 'number' | 'button' | 'body' | 'small';
 
 const KINDS: Record<Kind, TextStyle> = {
   // Line heights leave room for İ, Ğ and descenders.
-  hero: { fontFamily: FONT.heavy, fontSize: 44, lineHeight: 56 },
-  title: { fontFamily: FONT.heavy, fontSize: 26, lineHeight: 34 },
-  number: { fontFamily: FONT.heavy, fontSize: 40, lineHeight: 48, fontVariant: ['tabular-nums'] },
-  button: { fontFamily: FONT.bold, fontSize: 18, lineHeight: 24 },
-  body: { fontFamily: FONT.regular, fontSize: 17, lineHeight: 24 },
-  small: { fontFamily: FONT.regular, fontSize: 14, lineHeight: 19 },
+  hero: { fontFamily: FONT.heavy, fontSize: 40, lineHeight: 52, letterSpacing: -0.8 },
+  title: { fontFamily: FONT.heavy, fontSize: 25, lineHeight: 34, letterSpacing: -0.4 },
+  number: { fontFamily: FONT.heavy, fontSize: 38, lineHeight: 48, letterSpacing: -0.8 },
+  button: { fontFamily: FONT.heavy, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  body: { fontFamily: FONT.regular, fontSize: 16, lineHeight: 23, letterSpacing: -0.1 },
+  small: { fontFamily: FONT.bold, fontSize: 14, lineHeight: 19, letterSpacing: -0.1 },
 };
 
 export function Txt({ kind = 'body', color, center, style, ...rest }: TextProps & { kind?: Kind; color?: string; center?: boolean }) {

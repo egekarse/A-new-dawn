@@ -1,11 +1,9 @@
-import { StyleSheet, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import { View } from 'react-native';
 import { fill, useStrings } from '../i18n';
 import { GIFTS, type Gift } from '../shop/rules';
-import { Icon } from './Icon';
-import { outline } from './outline';
+import { Art, Icon } from './Icon';
 import { Txt } from './text';
-import { edgeOf, useTheme } from './theme';
+import { useTheme } from './theme';
 
 /** What a gift holds, in words. */
 export function useGiftText() {
@@ -13,43 +11,32 @@ export function useGiftText() {
   return (g: Gift) => [g.lives && fill(g.lives === 1 ? s.plusLife : s.plusLives, { n: g.lives }), g.hints && fill(g.hints === 1 ? s.plusHint : s.plusHints, { n: g.hints })].filter(Boolean).join(', ');
 }
 
-/** The seven gifts of a week in a row. Days that were played are paper and join, `next` is the one still to be had today. */
-export function Gifts({ done, next, u, color }: { done: number; next: number | null; u: number; color: string }) {
+/** The seven gifts of a week in a row, on the purple card. `next` is the one still to be had today. The seventh is a chest. */
+export function Gifts({ done, next }: { done: number; next: number | null }) {
   const s = useStrings();
   const t = useTheme();
   const text = useGiftText();
-  const draw = (cells: number[]) => outline(cells.map((i) => [i, 0] as const), u, u * 0.05, u * 0.24, u * 0.13);
-  const all = GIFTS.map((_, i) => i);
-  const paper = draw(all.filter((i) => i < done));
-  const wells = all.filter((i) => i >= done).map((i) => draw([i])).join('');
   return (
-    <View style={{ width: u * GIFTS.length, height: u + 4 }}>
-      <Svg width={u * GIFTS.length} height={u + 4} style={StyleSheet.absoluteFill}>
-        {wells !== '' && <Path d={wells} fill={t.well} />}
-        {paper !== '' && <Path d={paper} fill={edgeOf(color)} transform={`translate(0 ${u * 0.06})`} />}
-        {paper !== '' && <Path d={paper} fill={color} />}
-      </Svg>
+    <View style={{ flexDirection: 'row', gap: 5 }}>
       {GIFTS.map((g, i) => {
         const had = i < done;
-        const ink = had ? t.onPaper : t.ink;
-        const parts = ([['heart', g.lives], ['hint', g.hints]] as const).filter(([, n]) => n > 0);
-        const size = parts.length > 1 ? u * 0.27 : u * 0.36;
+        const now = i === next;
         return (
           <View
             key={i}
             accessible
             accessibilityLabel={`${fill(s.giftDay, { n: i + 1 })}, ${text(g)}${had ? `, ${s.giftHad}` : ''}`}
-            style={{ position: 'absolute', left: i * u, width: u, height: u, alignItems: 'center', justifyContent: 'center' }}
+            style={{ flex: 1, height: 66, borderRadius: 11, alignItems: 'center', paddingTop: 5, gap: 2, backgroundColor: had ? '#FFFFFF' : now ? '#FFF3D0' : '#6526AC', borderWidth: 2.5, borderColor: now ? '#FFCD39' : had ? '#FFFFFF' : '#6526AC' }}
           >
-            {i === next && <View style={{ position: 'absolute', left: u * 0.05, top: u * 0.05, right: u * 0.05, bottom: u * 0.05, borderRadius: u * 0.24, borderWidth: 3, borderColor: color }} />}
-            {parts.map(([icon, n]) => (
-              <View key={icon} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                <Icon name={icon} size={size} color={icon === 'heart' && !had ? t.paper[1]! : ink} solid={icon === 'heart'} />
-                <Txt kind="button" color={ink} style={{ fontSize: Math.round(size * 0.92), lineHeight: Math.round(size * 1.25) }}>
-                  {n}
-                </Txt>
+            <Txt kind="small" color={had || now ? '#4F2099' : '#EBD2FF'} maxFontSizeMultiplier={1} style={{ fontSize: 13, lineHeight: 17 }}>
+              {i + 1}
+            </Txt>
+            <Art name={i === GIFTS.length - 1 ? 'fullShut' : g.lives ? 'heart' : 'hint'} size={i === GIFTS.length - 1 ? 34 : 26} />
+            {had && (
+              <View style={{ position: 'absolute', right: -5, bottom: -5, width: 19, height: 19, borderRadius: 10, backgroundColor: t.card[4], alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#FFFFFF' }}>
+                <Icon name="check" size={10} color="#FFFFFF" />
               </View>
-            ))}
+            )}
           </View>
         );
       })}

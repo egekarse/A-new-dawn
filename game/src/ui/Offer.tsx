@@ -10,24 +10,23 @@ import { setSetting, useStore } from '../store';
 import { Btn, Sheet } from './controls';
 import { clock } from './clock';
 import { useBuy, usePrices } from './Goods';
-import { Icon, type IconName } from './Icon';
+import type { ArtName } from './art';
+import { Art } from './Icon';
 import { Burst } from './Medal';
 import { Presence } from './motion';
 import { PackIcon } from './PackIcon';
 import { Txt } from './text';
-import { edgeOf, useTheme } from './theme';
+import { useTheme } from './theme';
 
-/** One thing the pack holds, on its own piece of paper. */
-function Good({ icon, what, color }: { icon: IconName; what: string; color: string }) {
+/** One thing the pack holds. */
+function Good({ art, what }: { art: ArtName; what: string }) {
   const t = useTheme();
   return (
-    <View style={{ flex: 1, borderRadius: 18, backgroundColor: edgeOf(color), paddingBottom: 4 }}>
-      <View style={{ flex: 1, borderRadius: 18, backgroundColor: color, alignItems: 'center', justifyContent: 'center', paddingVertical: 14, paddingHorizontal: 6, gap: 6 }}>
-        <Icon name={icon} size={30} color={t.onPaper} solid={icon === 'heart'} />
-        <Txt kind="button" color={t.onPaper} center style={{ fontSize: 15, lineHeight: 20 }}>
-          {what}
-        </Txt>
-      </View>
+    <View style={{ flex: 1, borderRadius: 15, backgroundColor: t.surface, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingHorizontal: 6, gap: 6 }}>
+      <Art name={art} size={36} />
+      <Txt kind="small" color={t.ink} center>
+        {what}
+      </Txt>
     </View>
   );
 }
@@ -52,23 +51,23 @@ function Pack({ onClose }: { onClose: () => void }) {
         {s.offer}
       </Txt>
       <View style={{ alignItems: 'center' }}>
-        <PackIcon id="ultimate" size={96} />
+        <PackIcon id="ultimate" size={150} />
       </View>
       <Txt kind="hero" center>
         {s.packs.ultimate}
       </Txt>
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Good icon="heart" what={fill(s.nLives, { n: p.lives! })} color={t.paper[1]!} />
-        <Good icon="hint" what={fill(s.nHints, { n: p.hints! })} color={t.paper[4]!} />
-        <Good icon="infinity" what={fill(s.hours, { n: p.hours! })} color={t.paper[5]!} />
+        <Good art="heart" what={fill(s.nLives, { n: p.lives! })} />
+        <Good art="hint" what={fill(s.nHints, { n: p.hints! })} />
+        <Good art="time" what={fill(s.hours, { n: p.hours! })} />
       </View>
       {done && <Burst size={120} delay={0} />}
       <Txt center>{s.packNotes.ultimate}</Txt>
       {done ? (
-        <Btn label={s.bought} icon="check" color={t.paper[4]} onPress={onClose} />
+        <Btn label={s.bought} icon="check" color={t.card[4]} onPress={onClose} />
       ) : (
         <>
-          <Btn label={busy ? s.adLoading : `${s.offerBuy} · ${prices?.ultimate ?? ''}`} color={t.paper[3]} onPress={() => buy('ultimate')} />
+          <Btn label={busy ? s.adLoading : `${s.offerBuy} · ${prices?.ultimate ?? ''}`} color={t.card[3]} onPress={() => buy('ultimate')} />
           <Tell />
           <Btn label={s.notNow} quiet onPress={onClose} />
           <Txt kind="small" center style={{ fontVariant: ['tabular-nums'] }}>

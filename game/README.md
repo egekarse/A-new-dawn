@@ -126,4 +126,4 @@ The first level is guided step by step in `Level.tsx`. Every new rule has a card
 - Answer the data safety and app privacy forms for AdMob, and publish `store/privacy.md` at a public address.
 - Create a release key, or let Expo or Google Play manage one.
 
-Icons in `src/ui/Icon.tsx` are from Lucide (ISC). The font is Gabarito (SIL OFL). Sounds are synthesised by `tools/sounds.py`.
+The look follows the design files of the game: pictures in `src/ui/art.ts`, colours in `src/ui/theme.ts`. A few plain signs in `src/ui/Icon.tsx` are from Lucide (ISC). The font is DM Sans (SIL OFL). Sounds are synthesised by `tools/sounds.py`.

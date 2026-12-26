@@ -12,7 +12,7 @@ import { play } from '../sound';
 import { ads } from '../shop/ads';
 import { giftOf, GOAL_HINTS, LONG_GAME } from '../shop/rules';
 import { wallet } from '../shop/wallet';
-import { Btn, IconBtn, Sheet } from '../ui/controls';
+import { Btn, HelpBtn, IconBtn, Sheet } from '../ui/controls';
 import { LessonCard } from '../ui/Lesson';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
@@ -137,7 +137,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** Whether a finished game got where it was meant to. Such an end does not sound like a defeat. */
   const great = (g: Game) => (daily ? goal !== null && g.score >= goal : record.best > 0 && g.score > record.best);
   const c = useGame({ start, undoDepth: 1, label, onChange, ending: (g) => (great(g) ? 'win' : 'over') });
-  const layout = useFrame(c.game, 96, 150);
+  const layout = useFrame(c.game, 96, 150, !daily);
   /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
   const joins = useFact('joins', () => !results.some((r) => r.day === day));
   // After a lost game that reached a stage, Endless opens with the question where to begin.
@@ -230,7 +230,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
 
   const starts = (first: ReactNode) => (
     <>
-      {stage && <Btn label={fill(s.fromStage, { n: stageOf(stage) })} color={t.paper[1]} onPress={() => again(stage)} />}
+      {stage && <Btn label={fill(s.fromStage, { n: stageOf(stage) })} color={t.card[1]} onPress={() => again(stage)} />}
       {first}
     </>
   );
@@ -241,16 +241,21 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
         <IconBtn name="back" label={past ? s.back : s.home} onPress={up} />
         <View style={{ flex: 1, justifyContent: 'center' }}>
           {layout.head.w >= 320 && (
-            <Txt kind="button" numberOfLines={1}>
+            <Txt kind="title" numberOfLines={1} style={{ fontSize: past ? 17 : 23, lineHeight: 30 }}>
               {past ? longDate(past, lang) : daily ? s.daily : s.endless}
             </Txt>
           )}
         </View>
         {!daily && <IconBtn name="restart" label={s.restart} disabled={g.placed === 0} onPress={() => setSheet('restart')} />}
-        {!daily && <IconBtn name="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />}
-        {daily && !past && <IconBtn name="calendar" label={s.calendar} onPress={() => go({ name: 'days' })} />}
+        {!daily && !layout.help && <IconBtn name="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />}
+        {daily && !past && <IconBtn name="calendar" day={day} label={s.calendar} onPress={() => go({ name: 'days' })} />}
         <Scissors c={c} />
       </View>
+      {layout.help && (
+        <View style={{ position: 'absolute', left: layout.help.x, top: layout.help.y, width: layout.help.w, height: layout.help.h, alignItems: 'center' }}>
+          <HelpBtn kind="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />
+        </View>
+      )}
       <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', height: 52 }}>
           {c.hover?.tooLate ? (
@@ -303,7 +308,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               <Btn
                 key={from ? 'stage' : 'start'}
                 label={from ? fill(s.fromStage, { n: stageOf(from) }) : stage ? s.fromStart : s.restart}
-                color={from || !stage ? t.paper[1] : t.paper[3]}
+                color={from || !stage ? t.card[1] : t.card[3]}
                 icon={from ? undefined : 'restart'}
                 onPress={() => {
                   if (g.score > getData().best) update({ best: g.score });
@@ -324,7 +329,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               <Txt center>{s.stageWonNote}</Txt>
             </View>
             <Txt center>{fill(s.stageNew, { n: ended.n + 1 })}</Txt>
-            <Btn label={fill(s.toStage, { n: ended.n + 1 })} color={t.paper[1]} onPress={onward} />
+            <Btn label={fill(s.toStage, { n: ended.n + 1 })} color={t.card[1]} onPress={onward} />
           </Sheet>
         )}
       </Presence>
@@ -386,7 +391,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
                 {giftOf(streak).lives > 0 && <GiftTime size={24} />}
               </View>
             )}
-            {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : starts(<Btn label={stage ? s.fromStart : s.again} color={stage ? t.paper[3] : t.paper[1]} onPress={() => again()} />)}
+            {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.card[3]} onPress={() => share(day, g.score, g.used)} /> : starts(<Btn label={stage ? s.fromStart : s.again} color={stage ? t.card[3] : t.card[1]} onPress={() => again()} />)}
             {daily ? <Btn label={s.calendar} icon="calendar" quiet onPress={() => go({ name: 'days', day })} /> : <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />}
           </Sheet>
         )}

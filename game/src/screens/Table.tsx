@@ -9,14 +9,15 @@ import { Board, type Finished } from '../ui/Board';
 import { IconBtn } from '../ui/controls';
 import { gameLayout } from '../ui/layout';
 import { useTaps } from '../ui/motion';
+import { useTheme } from '../ui/theme';
 import { Demo, newMotion, PieceFace, TrayPiece, type Motion } from '../ui/Tray';
 import type { useGame } from '../useGame';
 
 /** Where everything on the play screen goes, for this window and this board. */
-export function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number, infoMax = info) {
+export function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number, infoMax = info, helps = false) {
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
-  return useMemo(() => gameLayout(width, height, inset, g.w, g.h, g.tray.length, info, infoMax), [width, height, inset, g.w, g.h, g.tray.length, info, infoMax]);
+  return useMemo(() => gameLayout(width, height, inset, g.w, g.h, g.tray.length, info, infoMax, helps), [width, height, inset, g.w, g.h, g.tray.length, info, infoMax, helps]);
 }
 
 type Controller = ReturnType<typeof useGame>;
@@ -24,7 +25,9 @@ type Controller = ReturnType<typeof useGame>;
 /** Board and tray, the same for every mode. */
 export function Table({ c, layout, hint, demo, teach, finished }: { c: Controller; layout: ReturnType<typeof useFrame>; hint?: Step | null; demo?: Step | null; teach?: boolean; finished?: Finished }) {
   const numbers = useStore((d) => d.settings.numbers);
-  const { board, u, slots } = layout;
+  const { board, u, slots, tray, wide } = layout;
+  const t = useTheme();
+  const line = (board.y + board.h + tray.y) / 2;
   const taps = useTaps();
   const s = useStrings();
   const said = useRef(c.game.log.length);
@@ -49,6 +52,7 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
       <View style={{ position: 'absolute', left: board.x, top: board.y }}>
         <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} teach={teach} finished={finished} onCut={c.onCut} onCell={taps ? c.onCell : undefined} />
       </View>
+      {!wide && !finished && line - board.y - board.h >= 6 && <View style={{ position: 'absolute', left: board.x, top: line, width: board.w, height: 2, borderRadius: 1, backgroundColor: t.surface }} />}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         {demo && demoSlot >= 0 && !c.hover && (
           <Demo
@@ -90,5 +94,5 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
 
 export function Scissors({ c }: { c: Controller }) {
   const s = useStrings();
-  return <IconBtn name="scissors" label={s.scissors} badge={c.game.snips} active={c.cutting} nudge={c.state === 'stuck' && !c.cutting} disabled={c.game.snips === 0 || c.state === 'won' || c.state === 'over'} onPress={() => c.setCutting(!c.cutting)} />;
+  return <IconBtn name="scissors" label={s.scissors} badge={`×${c.game.snips}`} active={c.cutting} nudge={c.state === 'stuck' && !c.cutting} disabled={c.game.snips === 0 || c.state === 'won' || c.state === 'over'} onPress={() => c.setCutting(!c.cutting)} />;
 }

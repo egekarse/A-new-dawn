@@ -1,6 +1,6 @@
-import { Gabarito_500Medium } from '@expo-google-fonts/gabarito/500Medium';
-import { Gabarito_700Bold } from '@expo-google-fonts/gabarito/700Bold';
-import { Gabarito_800ExtraBold } from '@expo-google-fonts/gabarito/800ExtraBold';
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
+import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
+import { DMSans_800ExtraBold } from '@expo-google-fonts/dm-sans/800ExtraBold';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -88,7 +88,7 @@ const Screen = memo(function Screen({ route, way, leaving, first, go, calm }: { 
 });
 
 export default function App() {
-  const [fonts, fontError] = useFonts({ Gabarito_500Medium, Gabarito_700Bold, Gabarito_800ExtraBold });
+  const [fonts, fontError] = useFonts({ DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold });
   const [loaded, setLoaded] = useState(false);
   /** The open screen and, for a moment, the one before it. */
   const [show, setShow] = useState<{ id: number; route: Route; way: Way; before: { id: number; route: Route } | null }>({ id: 0, route: place, way: 'in', before: null });

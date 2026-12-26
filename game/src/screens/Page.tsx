@@ -7,18 +7,19 @@ import { Txt } from '../ui/text';
 import type { Go, Route } from './nav';
 
 /** A scrolling page with a title and a way back. */
-export function Page({ title, go, children, max = 560, offset, up = { name: 'home' }, right }: { title: string; go: Go; children: ReactNode; max?: number; offset?: number; up?: Route; right?: ReactNode }) {
+export function Page({ title, go, children, max = 560, offset, up = { name: 'home' }, right, top }: { title: string; go: Go; children: ReactNode; max?: number; offset?: number; up?: Route; right?: ReactNode; /** Stays above what scrolls. */ top?: ReactNode }) {
   const s = useStrings();
   const i = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, paddingTop: i.top + 10, paddingLeft: i.left, paddingRight: i.right }}>
       <View style={{ paddingHorizontal: 16, width: '100%', maxWidth: max + 32, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 10 }}>
         <IconBtn name="back" label={s.back} onPress={() => go(up)} />
-        <Txt kind="title" accessibilityRole="header">
+        <Txt kind="title" accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
           {title}
         </Txt>
         {right && <View style={{ marginLeft: 'auto' }}>{right}</View>}
       </View>
+      {top && <View style={{ paddingHorizontal: 16, width: '100%', maxWidth: max + 32, alignSelf: 'center', paddingBottom: 10 }}>{top}</View>}
       <ScrollView contentOffset={offset ? { x: 0, y: offset } : undefined} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: i.bottom + 40, width: '100%', maxWidth: max + 32, alignSelf: 'center' }}>
         {children}
       </ScrollView>

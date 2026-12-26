@@ -67,7 +67,7 @@ export function Gold({ icon, label }: { icon: IconName; label: string }) {
   const ink = THEMES.light.ink;
   return (
     <View style={{ backgroundColor: t.paper[0], borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-      <Icon name={icon} size={17} color={ink} solid={icon === 'star'} />
+      <Icon name={icon} size={17} color={ink} />
       <Txt kind="button" color={ink} numberOfLines={1} style={{ flexShrink: 1 }}>
         {label}
       </Txt>

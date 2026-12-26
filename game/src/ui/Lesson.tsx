@@ -139,8 +139,8 @@ function Play({ scene, label }: { scene: Scene; label: string }) {
         );
       })}
       {tool && (
-        <View style={{ position: 'absolute', left: slotX(n - 1) - 22, top: trayY - 22, width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: cutting ? t.ink : t.line }}>
-          <Icon name="scissors" size={22} color={cutting ? t.bg : t.ink} />
+        <View style={{ position: 'absolute', left: slotX(n - 1) - 22, top: trayY - 22, width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: cutting ? t.card[0] : t.surface }}>
+          <Icon name="scissors" size={27} />
         </View>
       )}
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, zIndex: 9, width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: t.ink, backgroundColor: 'rgba(255,255,255,0.35)' }, ring]} />
@@ -161,12 +161,12 @@ function Hearts({ label }: { label: string }) {
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 14 }}>
       {Array.from({ length: MAX_LIVES }, (_, i) =>
         i < MAX_LIVES - 1 ? (
-          <Icon key={i} name="heart" size={36} color={t.paper[1]!} solid />
+          <Icon key={i} name="heart" size={36} />
         ) : (
           <View key={i}>
-            <Icon name="heart" size={36} color={t.line} />
+            <Icon name="heart" size={36} color={t.well} />
             <Animated.View style={style}>
-              <Icon name="heart" size={36} color={t.paper[1]!} solid />
+              <Icon name="heart" size={36} />
             </Animated.View>
           </View>
         ),
@@ -195,7 +195,7 @@ export function LessonCard({ id, onClose }: { id: LessonId; onClose: () => void 
       </View>
       {id === 'lives' ? <Hearts label={body} /> : <Play scene={SCENES[id]} label={body} />}
       <Txt center>{body}</Txt>
-      <Btn label={s.gotIt} color={t.paper[4]} onPress={done} />
+      <Btn label={s.gotIt} color={t.card[4]} onPress={done} />
     </Sheet>
   );
 }

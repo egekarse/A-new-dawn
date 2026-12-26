@@ -10,6 +10,7 @@ import { stage } from '../shop/testAds';
 import type { Bought } from '../shop/testBilling';
 import { useWallet, wallet } from '../shop/wallet';
 import { demoOn } from '../demo';
+import { ART } from './art';
 import { clock } from './clock';
 import { Btn, IconBtn } from './controls';
 import { GiftTime } from './GiftTime';
@@ -17,13 +18,22 @@ import { Icon, type IconName } from './Icon';
 import { Txt } from './text';
 import { useTheme } from './theme';
 
-/** An icon with a number, for hearts, hints and what a pack holds. */
-export function Count({ icon, n, color, size = 20 }: { icon: IconName; n: string | number; color?: string; size?: number }) {
+/** Hints in the top row, like the lives. */
+export function Hints() {
   const t = useTheme();
-  const heart = icon === 'heart';
+  const { w } = useWallet();
+  return (
+    <View style={{ backgroundColor: t.surface, borderRadius: 13, paddingLeft: 9, paddingRight: 13, height: 38, justifyContent: 'center' }}>
+      <Count icon="hint" n={w.hints} />
+    </View>
+  );
+}
+
+/** An icon with a number, for hearts, hints and what a pack holds. */
+export function Count({ icon, n, color, size = 24 }: { icon: IconName; n: string | number; color?: string; size?: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-      <Icon name={icon} size={size} color={color ?? (heart ? t.paper[1]! : t.ink)} solid={heart} />
+      <Icon name={icon} size={size} color={icon in ART ? undefined : color} />
       <Txt kind="button" color={color} style={{ fontVariant: ['tabular-nums'] }}>
         {n}
       </Txt>
@@ -44,7 +54,7 @@ export function Lives({ onPress }: { onPress?: () => void }) {
   const gift = !free && extra > 0;
   const time = free ? clock(w.freeUntil - now) : wait === null ? null : clock(wait);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.surface, borderRadius: 14, paddingHorizontal: 12, height: 34 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.surface, borderRadius: 13, paddingLeft: 9, paddingRight: 13, height: 38 }}>
       <Pressable
         onPress={onPress}
         disabled={!onPress}
@@ -66,15 +76,21 @@ export function Lives({ onPress }: { onPress?: () => void }) {
 }
 
 /** A life for two ads. Each is a choice of its own, and it says how many are still to come. */
-export function WatchLife({ quiet }: { quiet?: boolean }) {
+export function WatchLife({ quiet, short }: { quiet?: boolean; /** Few words, for half a row. */ short?: boolean }) {
   const s = useStrings();
   const { w } = useWallet();
   const more = LIFE_ADS - w.lifeAds;
-  return <WatchBtn label={more === 1 ? s.watchLifeLast : fill(s.watchLife, { n: more })} onEarned={wallet.lifeAd} quiet={quiet} begun={w.lifeAds > 0} />;
+  return <WatchBtn label={more === 1 ? (short ? s.adForLife : s.watchLifeLast) : fill(short ? s.adsForLife : s.watchLife, { n: more })} onEarned={wallet.lifeAd} quiet={quiet} grow={short} begun={w.lifeAds > 0} />;
+}
+
+/** Whether there is anything left to earn with ads today. */
+export function useCanWatch() {
+  const { w } = useWallet();
+  return demoOn() || w.lifeAds > 0 || canWatch(w, dayKey());
 }
 
 /** An ad by choice. It says what it pays, and only pays when it was watched to the end. */
-export function WatchBtn({ label, onEarned, quiet, begun }: { label: string; onEarned: () => void; quiet?: boolean; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
+export function WatchBtn({ label, onEarned, quiet, begun, grow }: { label: string; onEarned: () => void; quiet?: boolean; /** Shares its row evenly. */ grow?: boolean; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const { w } = useWallet();
@@ -95,7 +111,7 @@ export function WatchBtn({ label, onEarned, quiet, begun }: { label: string; onE
     wallet.watched();
     onEarned();
   };
-  return <Btn label={state === 'loading' ? s.adLoading : state === 'none' ? s.adNone : label} icon="play" color={t.paper[4]} quiet={quiet} onPress={watch} />;
+  return <Btn label={state === 'loading' ? s.adLoading : state === 'none' ? s.adNone : label} icon="ad" color={t.card[4]} quiet={quiet} onPress={watch} style={grow && { flex: 1 }} />;
 }
 
 /** The prices of the store, asked for once and again when it could not be reached. */

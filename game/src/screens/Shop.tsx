@@ -3,80 +3,146 @@ import { Pressable, useWindowDimensions, View } from 'react-native';
 import { fill, useStrings } from '../i18n';
 import { billing } from '../shop/billing';
 import { offer } from '../shop/offer';
-import { offerLeft, onOffer, type Product } from '../shop/rules';
+import { offerLeft, onOffer, type Product, type ProductId } from '../shop/rules';
 import { useWallet, wallet } from '../shop/wallet';
-import { Btn } from '../ui/controls';
+import { Btn, Slab } from '../ui/controls';
 import { clock } from '../ui/clock';
-import { Count, Lives, useBuy, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
-import { Icon } from '../ui/Icon';
+import { Count, Hints, Lives, useBuy, useCanWatch, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
+import type { ArtName } from '../ui/art';
+import { Art, Icon } from '../ui/Icon';
 import { PackIcon } from '../ui/PackIcon';
 import { Txt } from '../ui/text';
-import { edgeOf, useTheme } from '../ui/theme';
+import { useTheme } from '../ui/theme';
 import type { Go, Route } from './nav';
 import { Page } from './Page';
 
-const PAPER = { ultimate: 3, starter: 1, big_pack: 4, small_pack: 6, no_ads: 5, lives_5: 2, hints_5: 7 } as const;
+/** Face and edge of the four packs. */
+const FACE = { ultimate: ['#465AE7', '#3241AD'], big_pack: ['#23C7AC', '#09A18B'], small_pack: ['#FF9DBD', '#D9698F'], starter: ['#FFD153', '#F5B333'] } as const;
+type PackId = keyof typeof FACE;
+const isPack = (id: ProductId): id is PackId => id in FACE;
 
-/** One piece of paper for each pack. The whole card is the button. */
-function Card({ p, price, until, owned, busy, onBuy }: { p: Product; price?: string; /** How long it is still on sale. */ until?: string; owned: boolean; busy: boolean; onBuy: () => void }) {
+type CardProps = { p: Product; price?: string; /** How long it is still on sale. */ until?: string; owned: boolean; busy: boolean; onBuy: () => void };
+
+/** What the screen reader says and when it can be pressed, the same for every card. */
+function useCard({ p, price, owned, busy, onBuy }: CardProps) {
+  const s = useStrings();
+  const what = [p.lives && fill(s.nLives, { n: p.lives }), p.hints && fill(s.nHints, { n: p.hints }), p.hours && fill(s.nHours, { n: p.hours })].filter(Boolean).join(', ');
+  return {
+    disabled: owned || busy || !price,
+    onPress: onBuy,
+    accessibilityRole: 'button' as const,
+    accessibilityLabel: [s.packs[p.id], s.packNotes[p.id], what, owned ? s.owned : (price ?? '')].filter(Boolean).join('. '),
+    accessibilityState: { disabled: owned || !price },
+    style: ({ pressed }: { pressed: boolean }) => ({ opacity: busy ? 0.6 : pressed ? 0.85 : 1, transform: [{ translateY: pressed ? 2 : 0 }] }),
+  };
+}
+
+/** A pack is a chest on its own colour. The whole card is the button. */
+function Pack(props: CardProps & { p: Product & { id: ProductId } }) {
+  const { p, price, until, owned } = props;
   const s = useStrings();
   const t = useTheme();
-  const face = t.paper[PAPER[p.id]]!;
-  const on = t.onPaper;
-  const what = [p.lives && fill(s.nLives, { n: p.lives }), p.hints && fill(s.nHints, { n: p.hints }), p.hours && fill(s.nHours, { n: p.hours })].filter(Boolean).join(', ');
-  const note = s.packNotes[p.id];
-  // On a small phone, or with large type, the picture leaves more room for the words.
+  const press = useCard(props);
+  const [face, edge] = FACE[p.id as PackId];
+  const best = p.id === 'ultimate';
+  const ink = best ? '#FFFFFF' : t.print;
+  // On a small phone, or with large type, the chest leaves more room for the words.
   const { width, fontScale } = useWindowDimensions();
-  const tile = width / Math.min(1.25, fontScale) < 350 ? 48 : 62;
+  const tight = width / Math.min(1.25, fontScale) < 375;
   return (
-    <Pressable
-      disabled={owned || busy || !price}
-      onPress={onBuy}
-      accessibilityRole="button"
-      accessibilityLabel={[s.packs[p.id], note, what, owned ? s.owned : (price ?? '')].filter(Boolean).join('. ')}
-      accessibilityState={{ disabled: owned || !price }}
-      style={({ pressed }) => ({ borderRadius: 22, backgroundColor: edgeOf(face), paddingBottom: pressed ? 1 : 5, marginTop: pressed ? 4 : 0, marginBottom: 12, opacity: busy ? 0.6 : 1 })}
-    >
-      <View style={{ borderRadius: 22, backgroundColor: face, padding: 12, gap: 8 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: tile / 5 }}>
-          <View style={{ width: tile, height: tile, borderRadius: 14, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}>
-            <PackIcon id={p.id} size={tile - 10} />
-          </View>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Txt kind="title" color={on} style={{ fontSize: 21, lineHeight: 28 }}>
+    <Pressable {...press}>
+      <Slab face={face} edge={edge} style={{ padding: 12, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <PackIcon id={p.id} size={tight ? 72 : 90} />
+          <View style={{ flex: 1, gap: 7, alignItems: 'flex-start' }}>
+            <Txt kind="button" color={ink} numberOfLines={1}>
               {s.packs[p.id]}
             </Txt>
-            {!!(p.lives || p.hints) && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }}>
-                {!!p.lives && <Count icon="heart" n={p.lives} color={on} />}
-                {!!p.hints && <Count icon="hint" n={p.hints} color={on} />}
-              </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 6 : 9, backgroundColor: '#FFFDF6', borderRadius: 11, height: 34, paddingHorizontal: tight ? 7 : 9 }}>
+              <Count icon="heart" n={p.lives!} color={t.print} size={tight ? 19 : 22} />
+              <View style={{ width: 1.2, height: 16, backgroundColor: '#E1DBD4' }} />
+              <Count icon="hint" n={p.hints!} color={t.print} size={tight ? 19 : 22} />
+            </View>
+          </View>
+          <Slab face={best ? t.card[0]! : '#FFFEFA'} edge={best ? '#C9A83F' : 'rgba(37,28,58,0.22)'} r={14} style={{ minHeight: 46, minWidth: tight ? 84 : 100, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }}>
+            {owned ? (
+              <Icon name="check" size={20} color={t.print} />
+            ) : (
+              <Txt kind="button" color={t.print} numberOfLines={1} style={{ fontSize: 16, lineHeight: 22 }}>
+                {price ?? '–'}
+              </Txt>
             )}
-          </View>
-          <View style={{ backgroundColor: t.bg, borderRadius: 14, minHeight: 40, minWidth: 76, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' }}>
-            {owned ? <Icon name="check" size={22} color={t.ink} /> : <Txt kind="button">{price ?? '–'}</Txt>}
-          </View>
+          </Slab>
         </View>
-        {/* Longer words go below, over the whole width. */}
-        {!!(p.hours || note || until) && (
-          <View style={{ gap: 4, paddingHorizontal: 4, paddingBottom: 2 }}>
-            {!!p.hours && <Count icon="infinity" n={fill(s.hours, { n: p.hours })} color={on} />}
-            {note !== '' && (
-              <Txt color={on} style={{ fontSize: 15, lineHeight: 21 }}>
-                {note}
-              </Txt>
-            )}
-            {until && (
-              <Txt color={on} style={{ fontSize: 15, lineHeight: 21, fontVariant: ['tabular-nums'] }}>
-                {until}
-              </Txt>
-            )}
+        {best ? (
+          <View style={{ backgroundColor: '#3244C4', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, gap: 6 }}>
+            <Extra art="time" text={fill(s.hours, { n: p.hours! })} />
+            <Extra art="adfree" text={s.packNotes.ultimate} />
           </View>
+        ) : (
+          s.packNotes[p.id] !== '' && (
+            <Txt kind="small" color={ink} style={{ paddingHorizontal: 4 }}>
+              {s.packNotes[p.id]}
+            </Txt>
+          )
         )}
-      </View>
+        {until && (
+          <Txt kind="small" color={ink} center>
+            {until}
+          </Txt>
+        )}
+      </Slab>
     </Pressable>
   );
 }
+
+function Extra({ art, text }: { art: ArtName; text: string }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+      <Art name={art} size={23} />
+      <Txt kind="small" color="#FFFFFF" style={{ flex: 1 }}>
+        {text}
+      </Txt>
+    </View>
+  );
+}
+
+/** One thing alone. `long` takes the whole row and has room for its note. */
+function Single({ long, ...props }: CardProps & { long?: boolean }) {
+  const { p, price, owned } = props;
+  const s = useStrings();
+  const t = useTheme();
+  const press = useCard(props);
+  const cost = owned ? (
+    <Icon name="check" size={20} color={t.ink} />
+  ) : (
+    <Txt kind="button" color={t.accent} numberOfLines={1} style={{ fontSize: 16, lineHeight: 22 }}>
+      {price ?? '–'}
+    </Txt>
+  );
+  return (
+    <View style={long ? undefined : { flex: 1 }}>
+      <Pressable {...press}>
+        <Slab face={t.surface} edge={t.under} r={15} deep={2} style={{ minHeight: 66, paddingHorizontal: 11, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <PackIcon id={p.id} size={38} />
+          <View style={{ flex: 1 }}>
+            <Txt kind="button" numberOfLines={1} style={{ fontSize: 15.5, lineHeight: 21 }}>
+              {s.packs[p.id]}
+            </Txt>
+            {long ? <Txt kind="small">{s.packNotes[p.id]}</Txt> : cost}
+          </View>
+          {long && cost}
+        </Slab>
+      </Pressable>
+    </View>
+  );
+}
+
+const Head = ({ children }: { children: string }) => (
+  <Txt kind="title" accessibilityRole="header" style={{ fontSize: 19, lineHeight: 26, marginTop: 12 }}>
+    {children}
+  </Txt>
+);
 
 /** Everything that costs money, in one place. Nothing in the game opens it by itself. */
 export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
@@ -87,21 +153,48 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
   const { busy, last, buy } = useBuy();
   const [restored, setRestored] = useState<boolean | null>(null);
   const said = last === 'done' ? s.bought : last === 'failed' ? s.buyFailed : restored === null ? null : restored ? s.restored : s.shopClosed;
+  const card = (p: Product): CardProps & { key: string } => ({ key: p.id, p, until: p.id === 'ultimate' && left ? fill(s.offerEnds, { t: clock(left) }) : undefined, price: prices?.[p.id], owned: (p.id === 'ultimate' && w.ultimate) || (p.id === 'no_ads' && w.noAds), busy: busy === p.id, onBuy: () => buy(p.id) });
+  const all = onOffer(w, now);
+  const ads = useCanWatch();
+  const quiet = all.find((p) => p.id === 'no_ads');
   return (
-    <Page title={s.shop} go={go} max={480} up={back}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 16 }}>
-        <Lives />
-        <Count icon="hint" n={w.hints} />
+    <Page
+      title={s.shop}
+      go={go}
+      max={480}
+      up={back}
+      right={
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Lives />
+          <Hints />
+        </View>
+      }
+    >
+      <View style={{ gap: 11 }}>
+        {asked && !prices && <Txt>{s.shopClosed}</Txt>}
+        {all.filter((p) => isPack(p.id)).map((p) => {
+          const { key, ...c } = card(p);
+          return <Pack key={key} {...c} />;
+        })}
+        <Head>{s.singles}</Head>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          {all.filter((p) => p.id === 'lives_5' || p.id === 'hints_5').map((p) => {
+            const { key, ...c } = card(p);
+            return <Single key={key} {...c} />;
+          })}
+        </View>
+        {quiet && <Single {...(({ key: _, ...c }) => c)(card(quiet))} long />}
+        {ads && (
+          <>
+            <Head>{s.watchTitle}</Head>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <WatchLife quiet short />
+              <WatchBtn label={s.adForHint} onEarned={() => wallet.addHints(1)} quiet grow />
+            </View>
+          </>
+        )}
       </View>
-      <View style={{ gap: 10, marginBottom: 20 }}>
-        <WatchLife quiet />
-        <WatchBtn label={s.watchHint} onEarned={() => wallet.addHints(1)} quiet />
-      </View>
-      {asked && !prices && <Txt style={{ marginBottom: 14 }}>{s.shopClosed}</Txt>}
-      {onOffer(w, now).map((p) => (
-        <Card key={p.id} p={p} until={p.id === 'ultimate' && left ? fill(s.offerEnds, { t: clock(left) }) : undefined} price={prices?.[p.id]} owned={(p.id === 'ultimate' && w.ultimate) || (p.id === 'no_ads' && w.noAds)} busy={busy === p.id} onBuy={() => buy(p.id)} />
-      ))}
-      <Txt center accessibilityLiveRegion="polite" style={{ minHeight: 28 }}>
+      <Txt center accessibilityLiveRegion="polite" style={{ minHeight: 28, marginTop: 12 }}>
         {said ?? ''}
       </Txt>
       <Btn label={s.restore} quiet onPress={() => billing.restore().then(setRestored)} />
