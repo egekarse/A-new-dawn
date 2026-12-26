@@ -108,7 +108,9 @@ function Letter({ p, u, intro }: { p: Part; u: number; intro: boolean }) {
     const now = clock.value;
     const hit = give && carried ? Math.sin(Math.PI * stage(now, at, 200)) : wedge ? Math.sin(Math.PI * stage(now, at + 170, 200)) : 0;
     const room = give ? Math.sin(Math.PI * stage(now, AT.a + 90, 260)) * give * 0.16 * u : 0;
-    return { opacity: carried && now < at ? 0 : 1, transform: [{ translateX: room }, { scaleX: 1 + 0.05 * hit }, { scaleY: 1 - 0.09 * hit }] };
+    // What brings TWINZLE stays above it for a moment, see Twinzle.tsx.
+    const here = !carried ? 1 : give ? (now < at ? 0 : 1) : stage(now, at, 90);
+    return { opacity: here, transform: [{ translateX: room }, { scaleX: 1 + 0.05 * hit }, { scaleY: 1 - 0.09 * hit }] };
   });
   return (
     <Animated.View style={[{ position: 'absolute', left: (p.x - PAD) * u, top: ((p.y ?? 0) - PAD) * u }, land]}>
