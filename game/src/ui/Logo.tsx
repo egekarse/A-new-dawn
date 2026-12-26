@@ -11,14 +11,15 @@ type Cell = readonly [number, number];
 // The letters are pieces of the game and fit into each other: the ı stands under the arm of the T.
 const T: Cell[] = [[0, 0], [1, 0], [2, 0], [1, 1], [1, 2]];
 const I: Cell[] = [[0, 0], [0, 1]];
-const P: Cell[] = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]];
+/** The P with its small window. A path in squares, like the A. */
+const P = 'M.31 .045H1.69Q1.955 .045 1.955 .31V1.69Q1.955 1.955 1.69 1.955H1.085Q.955 1.955 .955 2.085V2.69Q.955 2.955 .69 2.955H.31Q.045 2.955 .045 2.69V.31Q.045 .045 .31 .045ZM.93 .79Q.79 .79 .79 .93V1.07Q.79 1.21 .93 1.21H1.07Q1.21 1.21 1.21 1.07V.93Q1.21 .79 1.07 .79Z';
 /** The A is two halves, exactly alike in a mirror, like the T of the app icon. Slanted, because squares alone do not make an A. Paths in squares. */
 const A = [
   'M.873 .293Q.95 .045 1.21 .045L1.355 .045Q1.555 .045 1.555 .245L1.555 1.86Q1.555 2 1.415 2L1.392 2Q1.292 2 1.262 2.095L1.054 2.764Q.995 2.955 .795 2.955L.305 2.955Q.045 2.955 .122 2.707Z',
   'M3.078 2.707Q3.155 2.955 2.895 2.955L2.405 2.955Q2.205 2.955 2.146 2.764L1.938 2.095Q1.908 2 1.808 2L1.785 2Q1.645 2 1.645 1.86L1.645 .245Q1.645 .045 1.845 .045L1.99 .045Q2.25 .045 2.327 .293Z',
 ] as const;
 /** TIPA TIP: Turkish for "exactly alike", and a twin itself, so both TIPs look exactly alike. The foot of the A stands under the P. */
-const PARTS: { at: Cell; look: Cell[] | typeof A; paper: number }[] = [
+const PARTS: { at: Cell; look: Cell[] | typeof A | string; paper: number }[] = [
   { at: [0, 0], look: T, paper: 1 },
   { at: [2, 1], look: I, paper: 0 },
   { at: [3, 0], look: P, paper: 4 },
@@ -33,10 +34,19 @@ export const LOGO_W = 13.5;
 export const LOGO_H = 3;
 
 const A_W = 3.2;
+function Drawn({ d, wide, u, color }: { d: string; wide: number; u: number; color: string }) {
+  const w = wide + 2 * PAD;
+  const h = 3 + 2 * PAD;
+  return (
+    <Svg width={w * u} height={h * u} viewBox={`${-PAD} ${-PAD} ${w} ${h}`}>
+      <Path d={d} fill={edgeOf(color)} fillRule="evenodd" transform="translate(0 0.075)" />
+      <Path d={d} fill={color} fillRule="evenodd" />
+    </Svg>
+  );
+}
+
 /** Half of the A. The halves come from both sides and close up, the way the halves of the icon parted at the start. */
 function Half({ way, u, color, still }: { way: -1 | 1; u: number; color: string; still: boolean }) {
-  const w = A_W + 2 * PAD;
-  const h = 3 + 2 * PAD;
   const d = A[way < 0 ? 0 : 1];
   const come = useAnimatedStyle(() => {
     const k = still ? 0 : 1 - settle(stage(clock.value, AT.a, 400), 1.1);
@@ -44,10 +54,7 @@ function Half({ way, u, color, still }: { way: -1 | 1; u: number; color: string;
   });
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, come]}>
-      <Svg width={w * u} height={h * u} viewBox={`${-PAD} ${-PAD} ${w} ${h}`}>
-        <Path d={d} fill={edgeOf(color)} transform="translate(0 0.075)" />
-        <Path d={d} fill={color} />
-      </Svg>
+      <Drawn d={d} wide={A_W} u={u} color={color} />
     </Animated.View>
   );
 }
@@ -76,6 +83,8 @@ function Letter({ p, i, u, intro }: { p: (typeof PARTS)[number]; i: number; u: n
             <Half way={-1} u={u} color={t.paper[1]!} still={still} />
             <Half way={1} u={u} color={color} still={still} />
           </View>
+        ) : typeof p.look === 'string' ? (
+          <Drawn d={p.look} wide={2} u={u} color={color} />
         ) : (
           <Blob cells={p.look as Cell[]} u={u} color={color} />
         )}
