@@ -61,14 +61,40 @@ function useRide(i: number, x: number, wide: number, b: number, goal: Goal | nul
   });
 }
 
+/** Offcuts that fly off where the first two meet, as they do on the board. They stay below the letters. */
+const SCRAPS = Array.from({ length: 9 }, (_, i) => {
+  const a = ((i + 0.5) / 9) * Math.PI * 2 + (i % 2) * 0.25;
+  return { x: Math.cos(a), y: Math.sin(a), far: 2.6 + (i % 3) * 0.5, spin: i % 2 ? 210 : -170 };
+});
+const BIT = U * 0.28;
+
+function Scrap({ s, b, color }: { s: (typeof SCRAPS)[number]; b: number; color: string }) {
+  const style = useAnimatedStyle(() => {
+    const k = stage(clock.value + TW.lead, TW.meet, 420);
+    const out = 0.3 + 0.7 * (1 - (1 - k) * (1 - k));
+    return {
+      opacity: k <= 0 ? 0 : 1 - k * k,
+      transform: [{ translateX: s.x * s.far * U * out }, { translateY: s.y * s.far * U * out + k * k * U * 0.6 }, { rotate: `${s.spin * k}deg` }, { scale: 1 - k * 0.5 }],
+    };
+  });
+  return (
+    <Animated.View style={[{ position: 'absolute', left: (WIDE / 2) * b - BIT / 2, top: 1.5 * b - BIT / 2 }, style]}>
+      <Svg width={BIT} height={BIT}>
+        <Path d={`M0 ${BIT}L${BIT} ${BIT * 0.7}L${BIT * 0.4} 0Z`} fill={color} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 const spot = (x: number, b: number) => ({ position: 'absolute' as const, left: x * b, top: 0 });
+
+/** The start picture always has the light colours. */
+const coral = THEMES.light.paper[1]!;
+const blue = THEMES.light.paper[3]!;
 
 /** The mark. Its halves close up, the second hides behind the first, and there is one T. */
 function First({ b, goal }: { b: number; goal: Goal | null }) {
   const t = useTheme();
-  // The start picture always has the light colours.
-  const coral = THEMES.light.paper[1]!;
-  const blue = THEMES.light.paper[3]!;
   const ride = useRide(0, 0, 3, b, goal, U);
   const apart = (now: number) => {
     'worklet';
@@ -231,6 +257,9 @@ export function Twinzle({ onDone }: { onDone: () => void }) {
       <View style={{ width: WIDE * b, height: 3 * b }}>
         {on && (
           <>
+            {SCRAPS.map((s, i) => (
+              <Scrap key={i} s={s} b={b} color={i % 2 ? coral : blue} />
+            ))}
             <Closing i={3} p={N} cut={CUTS.n} at={TW.n} b={b} goal={goal} />
             <Closing i={2} p={I} cut={CUTS.i} at={TW.i} b={b} goal={goal} />
             <Closing i={1} p={W} at={TW.w} b={b} goal={goal} />
