@@ -14,10 +14,10 @@ import { Demo, newMotion, PieceFace, TrayPiece, type Motion } from '../ui/Tray';
 import type { useGame } from '../useGame';
 
 /** Where everything on the play screen goes, for this window and this board. */
-export function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number, infoMax = info, helps = false) {
+export function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number, infoMax = info, helps = false, tool = false) {
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
-  return useMemo(() => gameLayout(width, height, inset, g.w, g.h, g.tray.length, info, infoMax, helps), [width, height, inset, g.w, g.h, g.tray.length, info, infoMax, helps]);
+  return useMemo(() => gameLayout(width, height, inset, g.w, g.h, g.tray.length, info, infoMax, helps, tool), [width, height, inset, g.w, g.h, g.tray.length, info, infoMax, helps, tool]);
 }
 
 type Controller = ReturnType<typeof useGame>;

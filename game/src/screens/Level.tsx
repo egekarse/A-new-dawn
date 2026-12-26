@@ -18,6 +18,7 @@ import { clock } from '../ui/clock';
 import { Count, Lives, useBuy, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
 import { Glyph } from '../ui/Glyph';
 import { Icon } from '../ui/Icon';
+import { LevelMark } from '../ui/LevelMark';
 import { LessonCard } from '../ui/Lesson';
 import type { Rect } from '../ui/layout';
 import { Gold, Pop } from '../ui/juice';
@@ -219,7 +220,9 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const hints = useStore((d) => d.wallet.hints);
   const [sheet, setSheet] = useState<'restart' | 'undos' | 'hints' | null>(null);
   const paid = useStore((d) => d.open[index]?.paid);
-  const layout = useFrame(c.game, 84, 92, true);
+  // With scissors the title needs less room where no rule is explained below it.
+  const layout = useFrame(c.game, level.s && !s.tips[String(index + 1)] && index % 15 && !level.u?.length ? 64 : 84, 92, true, !!level.s);
+  const beside = !!level.s && !layout.tool;
   const last = index === LEVELS.length - 1;
   const [hint, setHint] = useState<Step | null>(null);
   const won = c.state === 'won';
@@ -356,17 +359,24 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       </View>
       {layout.help && !won && <View style={{ position: 'absolute', left: layout.help.x, top: layout.help.y, width: layout.help.w, height: layout.help.h, flexDirection: 'row', justifyContent: 'center', gap: 36 }}>{helps(false)}</View>}
       <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38, gap: 10 }}>
           {/* The cheer rises in; the number of a new level comes with its screen. */}
           <Swap id={won && c.settled ? 'won' : 'on'} style={{ flexShrink: 1 }}>
-            <Txt kind="title" numberOfLines={1} style={{ fontSize: 28, lineHeight: 38 }}>{won && c.settled ? cheer : fill(s.level, { n: index + 1 })}</Txt>
+            {won && c.settled ? (
+              <Txt kind="title" numberOfLines={1} style={{ fontSize: 28, lineHeight: 38 }}>
+                {cheer}
+              </Txt>
+            ) : (
+              <LevelMark n={index + 1} />
+            )}
           </Swap>
-          <Txt kind="small" numberOfLines={1} style={{ flex: 1, fontSize: 16, lineHeight: 21, textAlign: level.s || (limited && !layout.help) ? 'left' : 'right' }}>
-            {won && c.settled ? (whole || last ? '' : fill(s.level, { n: index + 1 })) : /* No room next to the scissors and the lives. */ level.s && limited && !layout.help && layout.head.w < 380 ? '' : s.chapters[ch]}
+          <Txt kind="small" numberOfLines={1} style={{ flex: 1, fontSize: 16, lineHeight: 21, textAlign: beside || (limited && !layout.help) ? 'left' : 'right' }}>
+            {won && c.settled ? '' : /* No room next to the scissors and the lives. */ beside && limited && !layout.help && layout.head.w < 380 ? '' : s.chapters[ch]}
           </Txt>
-          {!(won && c.settled) && (!!level.s || (limited && !layout.help)) && (
+          {won && c.settled && !whole && !last && <LevelMark n={index + 1} small />}
+          {!(won && c.settled) && (beside || (limited && !layout.help)) && (
             <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 8 }}>
-              {!!level.s && <Scissors c={c} />}
+              {beside && <Scissors c={c} />}
               {limited && !layout.help && <Lives onPress={toShop} />}
             </View>
           )}
@@ -405,6 +415,11 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
           </Txt>
         ) : null}
       </View>
+      {layout.tool && !(won && c.settled) && (
+        <View style={{ position: 'absolute', left: layout.tool.x, top: layout.tool.y, width: layout.tool.w, height: layout.tool.h, alignItems: 'center', justifyContent: 'center' }}>
+          <Scissors c={c} />
+        </View>
+      )}
       <Table c={c} layout={layout} hint={look ? { kind: 'x', cells: start.cells.flatMap((q, i) => (q > 0 ? [i] : [])) } : hint} demo={demo} teach={guided} finished={pairs} />
       {won && c.settled && <Won index={index} rect={layout.help && !layout.wide ? { ...layout.tray, h: layout.help.y + layout.help.h - layout.tray.y } : layout.tray} isNew={!before} gift={whole} trophies={c.newShapes.length} go={go} />}
       <Presence>{failed && c.settled && (lost || !limited) && <Failed beside={layout.wide ? layout.head : true} title={c.game.tray.some(Boolean) ? s.lost : s.lostLevel} limited={limited} undo={undo} startOver={startOver} toShop={toShop} go={go} />}</Presence>
