@@ -1,8 +1,9 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pressed as answer } from '../feel';
+import { useStrings } from '../i18n';
 import { ART } from './art';
 import { DayIcon, Icon, type IconName } from './Icon';
 import { Nudge } from './juice';
@@ -180,22 +181,8 @@ export function HelpBtn({ kind, label, left, disabled, nudge, small, onPress }: 
   );
 }
 
-/**
- * A card that rises from the bottom edge, or sits in the middle on wide screens. Put it in a Presence, so that it can leave too.
- * `beside` is for a card that must not hide the board: a place next to it, a lighter veil, and the screen's own buttons stay in use.
- */
-export function Sheet({ children, onClose, beside, middle }: { children: ReactNode; onClose?: () => void; /** A small card in the middle, on every screen. */ middle?: boolean; beside?: { x: number; w: number } | true }) {
-  const t = useTheme();
-  const calm = useCalm();
-  const leaving = useLeaving();
-  const { width, height } = useWindowDimensions();
-  const inset = useSafeAreaInsets();
-  const wide = middle || width > 620;
-  const v = useSharedValue(0);
-  useEffect(() => {
-    v.value = leaving ? withTiming(0, GO) : withTiming(1, COME);
-  }, [v, leaving]);
-  // The system back button closes the card before it leaves the screen.
+/** The system back button closes what is open before it leaves the screen. */
+function useBack(onClose: (() => void) | undefined, leaving: boolean) {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
@@ -206,38 +193,136 @@ export function Sheet({ children, onClose, beside, middle }: { children: ReactNo
     });
     return () => sub.remove();
   }, [leaving]);
+}
+
+/** A card that rises from the bottom edge, or sits in the middle on wide screens. Only for the cards that teach a rule: the board stays in sight above them. */
+export function Drawer({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const t = useTheme();
+  const calm = useCalm();
+  const leaving = useLeaving();
+  const { width, height } = useWindowDimensions();
+  const inset = useSafeAreaInsets();
+  const wide = width > 620;
+  const low = wide ? 28 : 0;
+  const v = useSharedValue(0);
+  useEffect(() => {
+    v.value = leaving ? withTiming(0, GO) : withTiming(1, COME);
+  }, [v, leaving]);
+  useBack(onClose, leaving);
   const back = useAnimatedStyle(() => ({ opacity: v.value }));
   const card = useAnimatedStyle(() => ({
     opacity: Math.min(1, v.value * 1.6),
     transform: [{ translateY: calm ? 0 : (1 - v.value) * (wide ? 28 : 90) }, { scale: calm || !wide ? 1 : 0.95 + 0.05 * v.value }],
   }));
-  const spot = beside && beside !== true && wide ? { position: 'absolute' as const, left: beside.x - 8, width: beside.w + 16 } : middle ? { width: Math.min(334, width - 40) } : { width: '100%' as const, maxWidth: 520 };
   return (
-    <View
-      style={[StyleSheet.absoluteFill, { zIndex: 50, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center' }]}
-      pointerEvents={leaving ? 'none' : 'box-none'}
-      accessibilityViewIsModal={!beside}
-    >
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: beside ? 'rgba(12,9,32,0.25)' : 'rgba(12,9,32,0.58)' }, back]} pointerEvents={beside ? 'none' : 'auto'}>
+    <View style={[StyleSheet.absoluteFill, { zIndex: 50, justifyContent: wide ? 'center' : 'flex-end', alignItems: 'center' }]} pointerEvents={leaving ? 'none' : 'box-none'} accessibilityViewIsModal>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12,9,32,0.58)' }, back]}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="" importantForAccessibility="no" />
       </Animated.View>
-      <Animated.View
-        style={[
-          spot,
-          {
-            backgroundColor: t.bg,
-            maxHeight: height - inset.top - 24,
-            borderTopLeftRadius: 28,
-            borderTopRightRadius: 28,
-            borderBottomLeftRadius: wide ? 28 : 0,
-            borderBottomRightRadius: wide ? 28 : 0,
-          },
-          card,
-        ]}
-      >
+      <Animated.View style={[{ width: '100%', maxWidth: 520, backgroundColor: t.bg, maxHeight: height - inset.top - 24, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderBottomLeftRadius: low, borderBottomRightRadius: low }, card]}>
         <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 24 + (wide ? 0 : inset.bottom), gap: 14 }} bounces={false}>
           {children}
         </ScrollView>
+      </Animated.View>
+    </View>
+  );
+}
+
+/** Springs open a touch too far, as things in a game do. */
+const POP = { duration: 420, dampingRatio: 0.66, reduceMotion: ReduceMotion.Never } as const;
+
+/**
+ * The window of the game: it springs open in the middle of the screen, with its name on a coloured plate that sits on the upper
+ * edge and, where it has one, a picture that stands on the plate. Put it in a Presence, so that it can leave too.
+ * `beside` is for a window next to the board on wide screens: a lighter veil, and the screen's own buttons stay in use.
+ */
+export function Sheet({
+  title,
+  tone,
+  icon,
+  art,
+  children,
+  onClose,
+  beside,
+}: {
+  title: string;
+  /** Colour of the plate. */
+  tone?: string;
+  icon?: IconName;
+  art?: ReactNode;
+  children: ReactNode;
+  onClose?: () => void;
+  beside?: { x: number; w: number } | true;
+}) {
+  const t = useTheme();
+  const s = useStrings();
+  const calm = useCalm();
+  const leaving = useLeaving();
+  const { width, height } = useWindowDimensions();
+  const inset = useSafeAreaInsets();
+  const next = beside && beside !== true && width > 620 ? beside : null;
+  const wide = next ? Math.min(next.w, 380) : Math.min(372, width - 36);
+  const face = tone ?? t.card[3]!;
+  const words = face === t.card[0] ? t.print : t.onPaper;
+  // On the dark table the window is a shade lighter than the screen behind it.
+  const dark = t.name === 'dark';
+  const paper = dark ? mix(t.bg, '#FFFFFF', 0.07) : t.bg;
+  /** The veil and the way out. */
+  const v = useSharedValue(0);
+  const pop = useSharedValue(calm ? 1 : 0);
+  useEffect(() => {
+    v.value = leaving ? withTiming(0, GO) : withTiming(1, COME);
+    if (!leaving && !calm) pop.value = withSpring(1, POP);
+  }, [v, pop, leaving, calm]);
+  useBack(onClose, leaving);
+  const back = useAnimatedStyle(() => ({ opacity: v.value }));
+  const card = useAnimatedStyle(() => ({ opacity: Math.min(1, v.value * 1.8), transform: [{ scale: calm ? 1 : (0.72 + 0.28 * pop.value) * (0.9 + 0.1 * v.value) }] }));
+  return (
+    <View
+      style={[StyleSheet.absoluteFill, { zIndex: 50, justifyContent: 'center', alignItems: 'center', paddingTop: inset.top + 12, paddingBottom: inset.bottom + 12 }]}
+      pointerEvents={leaving ? 'none' : 'box-none'}
+      accessibilityViewIsModal={!beside}
+    >
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: next ? 'rgba(12,9,32,0.25)' : 'rgba(12,9,32,0.62)' }, back]} pointerEvents={next ? 'none' : 'auto'}>
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="" importantForAccessibility="no" />
+      </Animated.View>
+      <Animated.View style={[{ width: wide, maxHeight: height - inset.top - inset.bottom - 24 }, next && { position: 'absolute', left: next.x + (next.w - wide) / 2 }, card]} pointerEvents="box-none">
+        {art && (
+          <View style={{ alignItems: 'center', marginBottom: -12, zIndex: 1 }} pointerEvents="none">
+            {art}
+          </View>
+        )}
+        <View style={{ alignSelf: 'center', minWidth: '62%', maxWidth: wide - 64, marginBottom: -26, zIndex: 2 }} pointerEvents="none">
+          <Slab face={face} r={18} deep={4} style={{ minHeight: 48, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
+            {icon && <Icon name={icon} size={21} color={words} />}
+            <Txt kind="title" color={words} center accessibilityRole="header" maxFontSizeMultiplier={1.15} style={{ flexShrink: 1, fontSize: 21, lineHeight: 27 }}>
+              {title}
+            </Txt>
+          </Slab>
+        </View>
+        <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: dark ? mix(t.bg, '#FFFFFF', 0.24) : t.under, paddingBottom: 6 }}>
+          <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: paper, overflow: 'hidden' }}>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 44, paddingBottom: 22, gap: 14 }} bounces={false}>
+              {children}
+            </ScrollView>
+          </View>
+          {onClose && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={s.close}
+              hitSlop={10}
+              onPress={() => {
+                answer();
+                onClose();
+              }}
+              style={({ pressed }) => ({ position: 'absolute', right: -9, top: -11, width: 40, height: 43, borderRadius: 20, backgroundColor: edgeOf(t.card[1]!), paddingTop: pressed ? 2 : 0, zIndex: 3 })}
+            >
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.card[1], alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="close" size={22} color={t.onPaper} />
+              </View>
+            </Pressable>
+          )}
+        </View>
       </Animated.View>
     </View>
   );

@@ -288,25 +288,22 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       <Presence>{card && <LessonCard id={card} key={card} onClose={() => setCard(card === 'match' ? firstRule() : null)} />}</Presence>
       <Presence>
         {sheet === 'used' && (
-          <Sheet onClose={() => setSheet(null)}>
-            <Txt kind="title">{s.used}</Txt>
-            <Txt>{s.usedHint}</Txt>
+          <Sheet title={s.used} onClose={() => setSheet(null)}>
+            <Txt center>{s.usedHint}</Txt>
             {g.used.length > 0 && (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
                 {[...g.used].sort((a, b) => a.length - b.length).map((k) => (
                   <Glyph key={k} shape={k} size={52} cell={13} look="used" />
                 ))}
               </View>
             )}
-            <Btn label={s.close} quiet onPress={() => setSheet(null)} />
           </Sheet>
         )}
       </Presence>
       <Presence>
         {sheet === 'restart' && (
-          <Sheet onClose={() => setSheet(null)}>
-            <Txt kind="title">{s.restart}</Txt>
-            {stage && <Txt>{fill(s.stageBody, { n: stageOf(stage), p: num(stage.score, lang) })}</Txt>}
+          <Sheet title={s.restart} onClose={() => setSheet(null)}>
+            {stage && <Txt center>{fill(s.stageBody, { n: stageOf(stage), p: num(stage.score, lang) })}</Txt>}
             {(stage ? [stage, null] : [null]).map((from) => (
               <Btn
                 key={from ? 'stage' : 'start'}
@@ -325,9 +322,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       </Presence>
       <Presence>
         {ended && !over && (
-          <Sheet>
+          <Sheet title={fill(s.stageDone, { n: ended.n })} tone={t.card[0]} icon="star">
             <View style={{ alignItems: 'center', gap: 6 }}>
-              <Gold icon="star" label={fill(s.stageDone, { n: ended.n })} />
               <Climb to={ended.won} from={0} {...CLIMB} center label={fill(s.stageWon, { p: num(ended.won, lang) })} style={{ fontSize: 56, lineHeight: 66 }} />
               <Txt center>{s.stageWonNote}</Txt>
             </View>
@@ -338,32 +334,27 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       </Presence>
       <Presence>
         {sheet === 'where' && stage && (
-          <Sheet onClose={up}>
-            <Txt kind="title">{fill(s.stage, { n: stageOf(stage) })}</Txt>
-            <Txt>{fill(s.stageBody, { n: stageOf(stage), p: num(stage.score, lang) })}</Txt>
+          <Sheet title={fill(s.stage, { n: stageOf(stage) })} onClose={up}>
+            <Txt center>{fill(s.stageBody, { n: stageOf(stage), p: num(stage.score, lang) })}</Txt>
             {starts(<Btn label={s.fromStart} quiet onPress={() => again()} />)}
           </Sheet>
         )}
       </Presence>
       {over && c.settled && (newBest || met) && (
-        <View style={{ position: 'absolute', left: 0, right: 0, top: '42%', zIndex: 60 }} pointerEvents="none">
+        <View style={{ position: 'absolute', left: 0, right: 0, top: '27%', zIndex: 60 }} pointerEvents="none">
           <Burst size={110} delay={ARRIVED} />
         </View>
       )}
       <Presence>
         {over && c.settled && (
-          <Sheet>
-            {newBest || met ? (
+          <Sheet title={past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over} tone={newBest || met ? t.card[0] : daily ? t.card[5] : t.card[1]}>
+            {(newBest || met) && (
               // Keeps its place while the score is still climbing.
               <View style={{ height: 32, alignItems: 'center' }}>
                 <Pop at={ARRIVED}>
                   <Gold icon="star" label={newBest ? s.newBest : `${s.goalBeaten} · ${GOAL_HINTS === 1 ? s.plusHint : fill(s.plusHints, { n: GOAL_HINTS })}`} />
                 </Pop>
               </View>
-            ) : (
-              <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
-                {past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
-              </Txt>
             )}
             <View>
               <Climb to={g.score} from={0} {...CLIMB} center style={{ fontSize: 64, lineHeight: 74 }} />

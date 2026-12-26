@@ -27,10 +27,11 @@ function Half({ left, full }: { left?: boolean; full: boolean }) {
 
 export function TwoAds({ start, close }: { start: () => void; close: () => void }) {
   const s = useStrings();
+  const t = useTheme();
   const { w } = useWallet();
   const half = w.lifeAds > 0;
   return (
-    <Sheet middle onClose={close}>
+    <Sheet title={half ? s.halfDone : s.twoAds} tone={t.card[1]} onClose={close}>
       <View style={{ alignItems: 'center', marginTop: 4 }}>
         <Svg width={148} height={124} viewBox="-3 4 70 58.6">
           <Defs>
@@ -45,12 +46,7 @@ export function TwoAds({ start, close }: { start: () => void; close: () => void 
           <Half full={false} />
         </Svg>
       </View>
-      <View style={{ gap: 2 }}>
-        <Txt kind="title" center>
-          {half ? s.halfDone : s.twoAds}
-        </Txt>
-        <Txt center>{half ? s.halfNote : s.twoAdsNote}</Txt>
-      </View>
+      <Txt center>{half ? s.halfNote : s.twoAdsNote}</Txt>
       <Btn
         label={s.startAds}
         icon="play"

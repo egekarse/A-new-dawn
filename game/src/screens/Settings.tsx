@@ -227,8 +227,7 @@ export function SettingsScreen({ go }: { go: Go }) {
       </Page>
       <Presence>
         {read && (
-          <Sheet onClose={() => setRead(null)}>
-            <Txt kind="title">{read === 'how' ? s.howTo : read === 'privacy' ? s.privacy : s.language}</Txt>
+          <Sheet title={read === 'how' ? s.howTo : read === 'privacy' ? s.privacy : s.language} onClose={() => setRead(null)}>
             {read === 'how' && s.how.map((line) => <Txt key={line}>{line}</Txt>)}
             {read === 'privacy' && <Txt>{s.privacyBody}</Txt>}
             {read === 'lang' &&
@@ -244,15 +243,13 @@ export function SettingsScreen({ go }: { go: Go }) {
                   }}
                 />
               ))}
-            {read !== 'lang' && <Btn label={s.close} quiet onPress={() => setRead(null)} />}
           </Sheet>
         )}
       </Presence>
       <Presence>
         {ask && (
-          <Sheet onClose={() => setAsk(false)}>
-            <Txt kind="title">{s.reset}</Txt>
-            <Txt>{s.resetAsk}</Txt>
+          <Sheet title={s.reset} tone={t.card[1]} onClose={() => setAsk(false)}>
+            <Txt center>{s.resetAsk}</Txt>
             <Btn
               label={s.del}
               color={t.card[1]}

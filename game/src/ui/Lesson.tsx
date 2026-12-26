@@ -9,7 +9,7 @@ import { MAX_LIVES } from '../shop/rules';
 import { update } from '../store';
 import { Blob, bounds, PAD } from './Blob';
 import { Board, delaysOf, type Fx } from './Board';
-import { Btn, Sheet } from './controls';
+import { Btn, Drawer } from './controls';
 import { Icon } from './Icon';
 import { useCalm } from './motion';
 import { Txt } from './text';
@@ -184,7 +184,7 @@ export function LessonCard({ id, onClose }: { id: LessonId; onClose: () => void 
     onClose();
   };
   return (
-    <Sheet onClose={done}>
+    <Drawer onClose={done}>
       <View>
         <Txt kind="small" center>
           {s.newRule}
@@ -196,6 +196,6 @@ export function LessonCard({ id, onClose }: { id: LessonId; onClose: () => void 
       {id === 'lives' ? <Hearts label={body} /> : <Play scene={SCENES[id]} label={body} />}
       <Txt center>{body}</Txt>
       <Btn label={s.gotIt} color={t.card[4]} onPress={done} />
-    </Sheet>
+    </Drawer>
   );
 }

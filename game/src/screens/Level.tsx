@@ -17,7 +17,7 @@ import { Btn, HelpBtn, IconBtn, Sheet, Swap } from '../ui/controls';
 import { clock } from '../ui/clock';
 import { Count, Lives, useBuy, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
 import { Glyph } from '../ui/Glyph';
-import { Icon } from '../ui/Icon';
+import { Art, Icon } from '../ui/Icon';
 import { LevelMark } from '../ui/LevelMark';
 import { LessonCard } from '../ui/Lesson';
 import type { Rect } from '../ui/layout';
@@ -109,7 +109,7 @@ function Won({ index, rect, isNew, gift, trophies, go }: { index: number; rect: 
 }
 
 /** Ways to a life. The first one is to wait or to play something else; paying comes after. */
-function MoreLives({ center, toShop, go }: { center?: boolean; toShop: () => void; go: Go }) {
+function MoreLives({ toShop, go }: { toShop: () => void; go: Go }) {
   const s = useStrings();
   const t = useTheme();
   const { w, now } = useWallet();
@@ -117,7 +117,7 @@ function MoreLives({ center, toShop, go }: { center?: boolean; toShop: () => voi
   const { buy } = useBuy();
   return (
     <>
-      <Txt center={center}>{fill(s.nextLife, { t: clock(nextLife(w, now) ?? 0) })}</Txt>
+      <Txt center>{fill(s.nextLife, { t: clock(nextLife(w, now) ?? 0) })}</Txt>
       <WatchLife />
       {prices?.lives_5 && <Btn label={`${fill(s.nLives, { n: productOf('lives_5')!.lives! })} · ${prices.lives_5}`} icon="heart" color={t.card[1]} onPress={() => buy('lives_5')} />}
       <Btn label={s.packsAll} icon="shop" quiet onPress={toShop} />
@@ -129,12 +129,12 @@ function MoreLives({ center, toShop, go }: { center?: boolean; toShop: () => voi
 /** Stands in front of a level while there is no life to play it with. Goes away by itself when one arrives. */
 function NoLives({ toShop, go }: { toShop: () => void; go: Go }) {
   const s = useStrings();
+  const t = useTheme();
   const { w, now } = useWallet();
   return (
     <Presence>
       {!canSpend(w, now) && (
-        <Sheet onClose={() => go({ name: 'levels' })}>
-          <Txt kind="title">{s.noLives}</Txt>
+        <Sheet title={s.noLives} tone={t.card[1]} art={<Art name="heart" size={92} />} onClose={() => go({ name: 'levels' })}>
           <MoreLives toShop={toShop} go={go} />
         </Sheet>
       )}
@@ -178,23 +178,21 @@ function LifeLost({ left }: { left: number }) {
 function GiveUp() {
   const s = useStrings();
   const { w, now } = useWallet();
-  return <Txt>{!isFree(w, now) && grown(w, now).lives === 1 ? `${s.lastLife} ${s.livesBody}` : s.livesBody}</Txt>;
+  return <Txt center>{!isFree(w, now) && grown(w, now).lives === 1 ? `${s.lastLife} ${s.livesBody}` : s.livesBody}</Txt>;
 }
 
 /** The level was not solved. Where lives count, one goes here, and both ways on are paid for with it. */
 function Failed({ title, beside, limited, undo, startOver, toShop, go }: { title: string; beside: { x: number; w: number } | true; limited: boolean; undo: () => void; startOver: () => void; toShop: () => void; go: Go }) {
   const s = useStrings();
+  const t = useTheme();
   const { w, now } = useWallet();
   const costs = limited && !isFree(w, now);
   const none = limited && !canSpend(w, now);
   return (
-    <Sheet beside={beside}>
-      <Txt kind="title" center>
-        {title}
-      </Txt>
+    <Sheet title={title} tone={t.card[1]} beside={beside}>
       {costs && <LifeLost left={grown(w, now).lives} />}
       {none ? (
-        <MoreLives center toShop={toShop} go={go} />
+        <MoreLives toShop={toShop} go={go} />
       ) : (
         <>
           <Txt center>{costs ? s.lifeLost : s.lostBody}</Txt>
@@ -427,8 +425,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       <Presence>{lesson && <LessonCard id={lesson} key={lesson} onClose={() => setLesson(unlimited ? null : lessonFor(index, getData()))} />}</Presence>
       <Presence>
         {sheet === 'restart' && (
-          <Sheet onClose={() => setSheet(null)}>
-            <Txt kind="title">{s.restartAsk}</Txt>
+          <Sheet title={s.restartAsk} onClose={() => setSheet(null)}>
             <GiveUp />
             <Btn label={s.restartLife} icon="heart" color={t.card[1]} onPress={startOver} />
             <Btn label={s.keepOn} quiet onPress={() => setSheet(null)} />
@@ -437,8 +434,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       </Presence>
       <Presence>
         {sheet === 'undos' && (
-          <Sheet onClose={() => setSheet(null)}>
-            <Txt kind="title">{s.noUndos}</Txt>
+          <Sheet title={s.noUndos} tone={t.card[4]} art={<Icon name="undo" size={84} />} onClose={() => setSheet(null)}>
             <WatchBtn label={fill(s.watchUndos, { n: UNDOS })} onEarned={moreUndos} />
             <Btn label={s.restartLife} icon="heart" onPress={startOver} />
             <Btn label={s.keepOn} quiet onPress={() => setSheet(null)} />
@@ -447,9 +443,8 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       </Presence>
       <Presence>
         {sheet === 'hints' && (
-          <Sheet onClose={() => setSheet(null)}>
-            <Txt kind="title">{s.noHints}</Txt>
-            <Txt>{s.hintsBody}</Txt>
+          <Sheet title={s.noHints} tone={t.card[0]} art={<Icon name="hint" size={92} />} onClose={() => setSheet(null)}>
+            <Txt center>{s.hintsBody}</Txt>
             <WatchBtn
               label={s.watchHint}
               onEarned={() => {

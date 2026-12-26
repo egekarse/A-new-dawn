@@ -47,15 +47,9 @@ function Pack({ onClose }: { onClose: () => void }) {
     if (over) onClose();
   }, [over, onClose]);
   return (
-    <Sheet onClose={onClose}>
+    <Sheet title={s.packs.ultimate} tone={t.card[5]} art={<PackIcon id="ultimate" size={height < 700 ? 108 : 156} />} onClose={onClose}>
       <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
         {s.offer}
-      </Txt>
-      <View style={{ alignItems: 'center' }}>
-        <PackIcon id="ultimate" size={height < 700 ? 108 : 150} />
-      </View>
-      <Txt kind="hero" center>
-        {s.packs.ultimate}
       </Txt>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Good art="heart" what={fill(s.nLives, { n: p.lives! })} />
