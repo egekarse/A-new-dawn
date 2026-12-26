@@ -159,7 +159,7 @@ export function HelpBtn({ kind, label, left, disabled, nudge, small, onPress }: 
           <View style={{ width: d, height: d + 3, borderRadius: d, backgroundColor: edge, paddingTop: pressed ? 2 : 0 }}>
             <View style={{ width: d, height: d, borderRadius: d, backgroundColor: face, alignItems: 'center', justifyContent: 'center' }}>
               <Nudge on={!!nudge && !disabled}>
-                <Icon name={kind} size={d * (kind === 'restart' ? 0.48 : 0.6)} color={t.accent} />
+                {kind === 'restart' ? <Icon name="restart" size={d * 0.48} color={t.accent} /> : <Icon name={kind} size={d * 0.6} />}
               </Nudge>
             </View>
             {left !== undefined && (
