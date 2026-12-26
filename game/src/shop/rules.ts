@@ -29,6 +29,8 @@ export const giftOf = (streak: number): Gift => GIFTS[(Math.max(1, streak) - 1) 
 /** How many of the seven are already had. A full row stays full until the next day is played. */
 export const giftsHad = (streak: number, playedToday: boolean) => (playedToday && streak ? ((streak - 1) % GIFTS.length) + 1 : streak % GIFTS.length);
 const REWARDS_A_DAY = 8;
+/** Ads to watch for one life. A hint and a set of undos take one. The first ad is kept until the second one follows, on any day. */
+export const LIFE_ADS = 2;
 /** An ad between levels needs this many levels and this much time since the last one. */
 const AD_LEVELS = 3;
 const AD_MS = 4 * 60_000;
@@ -61,6 +63,8 @@ export type Wallet = {
   receipts: string[];
   day: string;
   rewards: number;
+  /** Ads already watched towards the next life. */
+  lifeAds: number;
   ads: number;
   lastAd: number;
   sinceAd: number;
@@ -71,7 +75,7 @@ export type Wallet = {
   offers: number;
   offerAt: number;
 };
-export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, ads: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
+export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, lifeAds: 0, ads: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
 
 export type ProductId = 'ultimate' | 'starter' | 'big_pack' | 'small_pack' | 'no_ads' | 'lives_5' | 'hints_5';
 export type Product = {
@@ -164,6 +168,8 @@ export function regain(w: Wallet, id: string, receipt: string): Wallet {
 
 const today = (w: Wallet, day: string): Wallet => (w.day === day ? w : { ...w, day, rewards: 0, ads: 0 });
 export const canWatch = (w: Wallet, day: string) => today(w, day).rewards < REWARDS_A_DAY;
+/** One more ad towards a life. The last one brings it, also on top of the five that grow back by themselves. */
+export const lifeAd = (w: Wallet, now: number): Wallet => (w.lifeAds + 1 < LIFE_ADS ? { ...w, lifeAds: w.lifeAds + 1 } : { ...addLives(w, 1, now), lifeAds: 0 });
 export function watched(w: Wallet, day: string, now: number): Wallet {
   const d = today(w, day);
   // Someone who has just watched an ad by choice is left alone for a while.
