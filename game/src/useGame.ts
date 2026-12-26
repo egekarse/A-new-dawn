@@ -1,12 +1,13 @@
 /** Runs one game on screen: rules, undo, effects, sounds and saving. The rules themselves live in engine/. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { blobsOf, fit, isNext, pieceCells, place, preview, snip, status, type Game, type Outcome, type Preview } from './engine/game';
+import { blobsOf, EMPTY, fit, isNext, pieceCells, place, points, preview, snip, status, type Game, type Outcome, type Preview } from './engine/game';
+import { shapeKey } from './engine/shape';
 import { feel } from './feel';
 import { play } from './sound';
-import { pairSound } from './soundFiles';
+import { pairSound, type SoundName } from './soundFiles';
 import { dayKey } from './days';
-import { update } from './store';
-import { MEET_MS, PAIR_MS, STONE_MS, type Fx } from './ui/Board';
+import { getData, update } from './store';
+import { FRESH_MS, MEET_MS, PAIR_MS, STONE_MS, type Fx } from './ui/Board';
 import type { Landing } from './ui/Tray';
 
 const PAIR_GAP = 300;
@@ -58,6 +59,7 @@ export function useGame({
   undoDepth,
   label,
   onChange,
+  ending,
 }: {
   start: Game;
   /** The moves before start, when a saved game goes on. */
@@ -66,6 +68,8 @@ export function useGame({
   undoDepth: number;
   label: (o: Outcome['pairs'][number]) => string;
   onChange?: (g: Game) => void;
+  /** The sound of a finished game, where it is not simply won or lost. */
+  ending?: (g: Game) => SoundName;
 }) {
   const [game, setGame] = useState(() => kept?.game ?? start);
   const [past, setPast] = useState<Game[]>(() => kept?.past ?? history);
@@ -89,6 +93,8 @@ export function useGame({
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const change = useRef(onChange);
   change.current = onChange;
+  const close = useRef(ending);
+  close.current = ending;
 
   const later = useCallback((ms: number, f: () => void) => {
     const id = setTimeout(() => {
@@ -120,11 +126,14 @@ export function useGame({
       const add: Fx[] = fade ? [fade] : [];
       o.pairs.forEach((pair, i) => {
         const delay = i * PAIR_GAP;
-        add.push({ id: ++fxId.current, kind: 'pair', pair, delay, label: label(pair) });
+        const fresh = !getData().album[pair.key];
+        add.push({ id: ++fxId.current, kind: 'pair', pair, delay, label: label(pair), fresh });
+        later(delay + 130, () => play('fly'));
         later(delay + MEET_MS - 20, () => {
           play(pairSound(pair.size));
-          feel.pair();
+          feel.meet(pair.size);
           if (pair.family) later(260, () => play('family'));
+          else if (fresh) later(300, () => play('new'));
         });
         if (pair.stone !== null)
           later(delay + STONE_MS - 20, () => {
@@ -135,7 +144,7 @@ export function useGame({
       if (add.length) {
         const ids = new Set(add.map((f) => f.id));
         setFx((f) => [...f, ...add]);
-        later((o.pairs.length ? PAIR_MS + 400 : 260) + Math.max(0, o.pairs.length - 1) * PAIR_GAP, () => setFx((f) => f.filter((q) => !ids.has(q.id))));
+        later((o.pairs.length ? PAIR_MS + 400 + FRESH_MS : 260) + Math.max(0, o.pairs.length - 1) * PAIR_GAP, () => setFx((f) => f.filter((q) => !ids.has(q.id))));
       }
       if (o.pairs.length)
         update((d) => {
@@ -152,7 +161,7 @@ export function useGame({
         const wait = s === 'won' ? MEET_MS + 240 : (o.pairs.length ? PAIR_MS : 0) + 320;
         later(Math.max(0, o.pairs.length - 1) * PAIR_GAP + wait, () => {
           setSettled(true);
-          play(s === 'won' ? 'win' : 'over');
+          play(s === 'won' ? 'win' : (close.current?.(o.game) ?? 'over'));
         });
       } else setSettled(true);
       if (o.game.snips === 0) setCutting(false);
@@ -180,7 +189,13 @@ export function useGame({
 
   const onDrop = useCallback((slot: number, x: number, y: number): Landing | null => {
     const s = snapTo(live.current, slot, x, y);
-    if (!s) setHover(null);
+    if (!s) {
+      setHover(null);
+      // It goes back to the tray. A soft word only, for it is no mistake.
+      play('lift');
+      const { w, h } = live.current;
+      if (x > -1 && y > -1 && x < w && y < h) feel.tick();
+    }
     return s?.at ?? null;
   }, []);
 
@@ -275,11 +290,24 @@ export function useGame({
     (steps = 1) => {
       if (!past.length) return;
       const i = Math.max(0, past.length - steps);
+      const from = live.current;
+      const to = past[i]!;
       play('turn');
-      reset(past[i]!);
+      feel.tick();
+      reset(to);
       setPast(past.slice(0, i));
+      // What was there fades over what is there again, and what had left the board comes back.
+      const shapes = (g: Game) => new Map([...blobsOf(g).values()].map((cells) => [cells.join(), cells]));
+      const then = shapes(to);
+      const add: Fx[] = [];
+      for (const [k, cells] of shapes(from))
+        if (!then.has(k)) add.push({ id: ++fxId.current, kind: 'fade', look: from.used.includes(shapeKey(points(from, cells))) ? 'used' : 'paper', cells, size: cells.length });
+      const cells = to.cells.flatMap((c, k) => (c > 0 && from.cells[k] === EMPTY ? [k] : []));
+      if (cells.length) add.push({ id: ++fxId.current, kind: 'back', cells });
+      setFx(add);
+      later(260, () => setFx((f) => f.filter((q) => !add.includes(q))));
     },
-    [past, reset],
+    [past, reset, later],
   );
 
   const restart = useCallback(

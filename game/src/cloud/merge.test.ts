@@ -3,7 +3,7 @@ import { grant, NEW_WALLET, spendLife } from '../shop/rules';
 import { merge, noted, parse, saveOf, type Link, type Save } from './merge';
 
 const T0 = 1_800_000_000_000;
-const none = { solved: [] as number[], album: {}, best: 0, results: [], seen: [] as string[], wallet: { ...NEW_WALLET, born: T0 } };
+const none = { solved: [] as number[], stars: [] as number[], album: {}, best: 0, results: [], seen: [] as string[], wallet: { ...NEW_WALLET, born: T0 } };
 const phone = (dev: string, d = none) => ({ d, link: { dev, epoch: 0, parts: {} } as Link });
 type Phone = ReturnType<typeof phone>;
 /** Reads the cloud, joins, and writes it back. */

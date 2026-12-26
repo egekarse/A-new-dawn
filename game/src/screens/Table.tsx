@@ -40,6 +40,9 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
   const next = new Map<number, Motion>();
   for (const p of g.tray) if (p) next.set(p.id, motions.current.get(p.id) ?? newMotion());
   motions.current = next;
+  // At the start the pieces are dealt one after the other.
+  const dealt = useRef(false);
+  useEffect(() => void (dealt.current = true), []);
   const demoSlot = demo ? g.tray.findIndex((p) => p?.kind === demo.kind) : -1;
   return (
     <>
@@ -69,6 +72,7 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
               fits={isNext(g, i) && fitsAnywhere(g, p)}
               waits={!isNext(g, i)}
               motion={next.get(p.id)!}
+              wait={dealt.current ? 0 : 140 + i * 75}
               onGrab={c.onGrab}
               onHover={c.onHover}
               onDrop={c.onDrop}
@@ -85,5 +89,5 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
 
 export function Scissors({ c }: { c: Controller }) {
   const s = useStrings();
-  return <IconBtn name="scissors" label={s.scissors} badge={c.game.snips} active={c.cutting} disabled={c.game.snips === 0 || c.state === 'won' || c.state === 'over'} onPress={() => c.setCutting(!c.cutting)} />;
+  return <IconBtn name="scissors" label={s.scissors} badge={c.game.snips} active={c.cutting} nudge={c.state === 'stuck' && !c.cutting} disabled={c.game.snips === 0 || c.state === 'won' || c.state === 'over'} onPress={() => c.setCutting(!c.cutting)} />;
 }
