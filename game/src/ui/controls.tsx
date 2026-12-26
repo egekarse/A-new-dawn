@@ -2,7 +2,9 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { pressed as answer } from '../feel';
 import { Icon, type IconName } from './Icon';
+import { Nudge } from './juice';
 import { COME, GO, useCalm, useLeaving } from './motion';
 import { Txt } from './text';
 import { edgeOf, useTheme } from './theme';
@@ -35,7 +37,10 @@ export function Btn({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      onPress={onPress}
+      onPress={() => {
+        answer();
+        onPress();
+      }}
       onPressIn={() => (down.value = withTiming(1, { duration: 60 }))}
       onPressOut={() => (down.value = withTiming(0, { duration: 140 }))}
       style={[{ borderRadius: 18, backgroundColor: quiet ? t.line : edgeOf(face), paddingBottom: 4 }, style]}
@@ -60,6 +65,7 @@ export function IconBtn({
   active,
   badge,
   corner,
+  nudge,
 }: {
   name: IconName;
   label: string;
@@ -69,6 +75,8 @@ export function IconBtn({
   badge?: string | number;
   /** A small number on the corner, where a wide badge has no room. */
   corner?: number;
+  /** Rocks its picture now and then: this could help now. */
+  nudge?: boolean;
 }) {
   const t = useTheme();
   return (
@@ -77,15 +85,20 @@ export function IconBtn({
       accessibilityLabel={(badge ?? corner) === undefined ? label : `${label}, ${badge ?? corner}`}
       accessibilityState={{ disabled: !!disabled, selected: !!active }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        answer();
+        onPress();
+      }}
       hitSlop={4}
       style={({ pressed }) => [
         styles.icon,
         badge !== undefined && styles.wide,
-        { backgroundColor: active ? t.paper[1] : t.surface, opacity: disabled ? 0.4 : pressed ? 0.7 : 1 },
+        { backgroundColor: active ? t.paper[1] : t.surface, opacity: disabled ? 0.4 : pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.93 : 1 }] },
       ]}
     >
-      <Icon name={name} size={22} color={active ? t.onPaper : t.ink} />
+      <Nudge on={!!nudge && !disabled}>
+        <Icon name={name} size={22} color={active ? t.onPaper : t.ink} />
+      </Nudge>
       {badge !== undefined && (
         <Txt kind="button" color={active ? t.onPaper : t.ink} style={{ fontVariant: ['tabular-nums'] }}>
           {badge}

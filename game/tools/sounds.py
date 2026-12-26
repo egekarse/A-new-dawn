@@ -62,3 +62,28 @@ for i, f in enumerate(SCALE, 1):
 save('win', mix(*[(k * 0.09, note(f, 0.9), 0.8) for k, f in enumerate([392, 523.25, 587.33, 784])]), 0.6)
 save('family', mix(*[(k * 0.08, note(f, 1.1), 0.8) for k, f in enumerate([261.63, 329.63, 392, 523.25, 659.26, 784])]), 0.62)
 save('over', mix((0, note(329.63, 0.8, 0.5), 0.8), (0.14, note(261.63, 0.8, 0.5), 0.8), (0.3, note(196, 1.1, 0.4), 0.9)), 0.5)
+
+
+def sweep(sec, lo, hi, width=1.1):
+    """Paper drawn through the air: noise whose middle slides from lo to hi, swelling and dying away."""
+    n = int(SR * sec)
+    out = np.zeros(n)
+    steps = 14
+    for k in range(steps):
+        f = lo * (hi / lo) ** (k / (steps - 1))
+        out += noise(sec, f / 2 ** (width / 2), f * 2 ** (width / 2))[:n] * np.exp(-(((t(sec)[:n] / sec) * (steps - 1) - k) / 1.6) ** 2)
+    return out * np.sin(np.pi * np.minimum(1, t(sec)[:n] / sec)) ** 1.3
+
+
+# Added later, below the others, so that those stay the same to the byte.
+x = t(0.05)
+save('tap', mix((0, np.sin(2 * np.pi * (430 + 150 * np.exp(-x * 120)) * x) * np.exp(-x * 95), 1), (0, noise(0.02, 1600, 4800) * np.exp(-t(0.02) * 200), 0.3)), 0.2)
+save('fly', sweep(0.3, 700, 2600), 0.13)
+# The seal comes down: a thud, a crunch of paper, and the chord that the four notes of the win were climbing to.
+x = t(0.22)
+THUD = mix((0, np.sin(2 * np.pi * (78 + 95 * np.exp(-x * 42)) * x) * np.exp(-x * 20), 1.5), (0, noise(0.07, 500, 2400) * np.exp(-t(0.07) * 55), 0.6))
+CHORD = [(0.012, note(f, 1.3, 0.7), g) for f, g in ((392, 0.42), (523.25, 0.5), (659.26, 0.42))]
+save('stamp', mix((0, THUD, 1), *CHORD), 0.66)
+save('star', mix((0, THUD, 1), *CHORD, *[(0.09 + k * 0.065, note(f, 0.9, 0.8), 0.3) for k, f in enumerate((1046.5, 1318.5, 1568, 2093))]), 0.68)
+# A shape that was never paired before: two bright notes, a step apart.
+save('new', mix((0, note(987.77, 0.6), 0.6), (0.075, note(1318.5, 0.9), 0.8)), 0.34)

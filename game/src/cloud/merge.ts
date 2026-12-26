@@ -21,6 +21,8 @@ export type Save = {
   /** Goes up when the player deletes the progress. A copy with a lower number is out of date as a whole. */
   epoch: number;
   solved: number[];
+  /** Missing in copies from before 26 December 2026. */
+  stars?: number[];
   album: Record<string, number>;
   best: number;
   results: DailyResult[];
@@ -40,7 +42,7 @@ export function noted(link: Link, w: Wallet): Link {
   return { ...link, parts: { ...others, [link.dev]: { n: (mine?.n ?? 0) + 1, lives, hints } } };
 }
 
-type Synced = Pick<Data, 'solved' | 'album' | 'best' | 'results' | 'seen' | 'wallet'>;
+type Synced = Pick<Data, 'solved' | 'stars' | 'album' | 'best' | 'results' | 'seen' | 'wallet'>;
 
 export function saveOf(d: Synced, link: Link): Save {
   const { ultimate, noAds, starter, freeUntil, since, offerAt, offers, seen, lastAd, born, receipts } = d.wallet;
@@ -48,6 +50,7 @@ export function saveOf(d: Synced, link: Link): Save {
     v: 1,
     epoch: link.epoch,
     solved: d.solved,
+    stars: d.stars,
     album: d.album,
     best: d.best,
     results: d.results,
@@ -75,7 +78,7 @@ export function merge(d: Synced, link: Link, far: Save): { data: Synced; link: L
   const next: Link = { ...link, parts, epoch: Math.max(link.epoch, far.epoch) };
   if (far.epoch < link.epoch) return { data: { ...d, wallet: joined }, link: next };
   // Deleted on another device after this one was last in touch: its older progress goes as well.
-  const own = far.epoch > link.epoch ? { solved: [], album: {}, best: 0, results: [], seen: [] } : d;
+  const own = far.epoch > link.epoch ? { solved: [], stars: [], album: {}, best: 0, results: [], seen: [] } : d;
   const days = new Map(own.results.map((r) => [r.day, r]));
   for (const r of far.results) days.set(r.day, days.has(r.day) ? better(days.get(r.day)!, r) : r);
   const album: Record<string, number> = { ...own.album };
@@ -86,6 +89,7 @@ export function merge(d: Synced, link: Link, far: Save): { data: Synced; link: L
   return {
     data: {
       solved: [...new Set([...own.solved, ...far.solved])],
+      stars: [...new Set([...own.stars, ...(far.stars ?? [])])],
       album,
       best: Math.max(own.best, far.best),
       results: [...days.values()].sort((a, b) => (a.day < b.day ? -1 : 1)),
