@@ -449,7 +449,7 @@ export function Board({
         {/* What comes out from under a pair lies below it until it has left. */}
         {fx.map((f, i) =>
           f.kind === 'pair' ? (
-            <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} fresh={!!f.fresh} last={!!finished} kick={kick} z={5 + fx.length - i} />
+            <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} fresh={!!f.fresh} last={!!finished && f === lastPair} kick={kick} z={5 + fx.length - i} />
           ) : f.kind === 'fade' ? (
             <Fade key={f.id} g={g} u={u} look={f.look} cells={f.cells} size={f.size} />
           ) : null,
