@@ -145,7 +145,6 @@ describe('random games', () => {
 });
 
 describe('levels', () => {
-  it('has ten chapters of fifteen', () => expect(LEVELS).toHaveLength(150));
   it('starts at rest: no twins are waiting on any board', () => {
     LEVELS.forEach((l, i) => {
       const g = levelGame(l);

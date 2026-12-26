@@ -8,7 +8,7 @@ A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 4. A pair of four squares or more earns a cut. Scissors remove one square.
 5. In Endless and Daily every fifth pair leaves a stone. Nothing sticks to it and it never goes away.
 
-150 levels, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, has no account and no server. Free, with rare ads, lives and a shop.
+255 levels in 17 chapters, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, has no account and no server. Free, with rare ads, lives and a shop.
 
 ## Run it
 
@@ -43,12 +43,32 @@ The same run plays the APK on an Android emulator, and a second one plays a buil
 
 ## New levels
 
+Saved games know a level by its number, so the first 150 stay as they are and new ones go to the end.
+
+```sh
+python3 tools/more-levels.py 60   # levels 151 to 255: generate, measure with bots, pick. About five minutes
+npm test                          # replays every solution
+```
+
+| Chapter | Generator | What is special, and proven for every level |
+| --- | --- | --- |
+| 11 Mirrors | 12 | No solution works without mirrored twins. |
+| 12 Two at once | 13 | No solution works without a cut that frees two pairs. |
+| 13 Letters | 14 | Empty boards. They spell TWINZLE, TIPATIP and a heart. |
+| 14 Second look | 15 | There were more answers. The used-up shapes block at least half of them, and at most eight are left. |
+| 15 Right moment | 16 | Pieces in order and one cut, which is needed. |
+| 16 Giants | 17 | A single pair of eight squares or more. |
+| 17 Grand finale | 18 | Large boards with everything. Proven by the way it was built, not by trying all moves. |
+
+Inside each of these chapters the difficulty rises in three waves: levels 5, 10 and 15 are peaks, and the level after a peak is a rest.
+
+The first 150 came from the same generator, picked by `tools/pick-levels.mjs`:
+
 ```sh
 g++ -O3 -std=c++20 -o /tmp/levelgen tools/levelgen.cpp
-/tmp/levelgen 6 1 60 > /tmp/6.jsonl   # chapter, seed, seconds
+/tmp/levelgen 6 1 60 > /tmp/6.jsonl   # generator, seed, seconds
 # chapters by generator number: 9 small doubles, 10 boards with a shape, 11 pieces in order
-node tools/pick-levels.mjs /tmp/*.jsonl
-npm test                              # replays every solution
+ONLY=6 node tools/pick-levels.mjs /tmp/*.jsonl
 ```
 
 ## Balance
