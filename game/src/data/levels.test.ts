@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { levelGame, place, snip, type LevelData } from '../engine/game';
+import { fitsAnywhere, levelGame, neighbours, place, snip, VOID, type LevelData } from '../engine/game';
 import { STRINGS } from '../i18n';
 import { CHAPTER_PAPER } from '../ui/theme';
 import { CHAPTERS, LEVELS, PER_CHAPTER } from './levels';
@@ -42,6 +42,19 @@ it('keeps what the notes of the later chapters promise', () => {
   for (const l of chapter('Letters')) expect(l.b).not.toMatch(/[o#]/);
   for (const l of chapter('Second look')) expect(l.u?.length, l.b).toBeGreaterThan(0);
   for (const l of chapter('Right moment')) expect([l.o, l.s], l.b).toEqual([1, 1]);
+  for (const l of chapter('Islands')) {
+    const g = levelGame(l);
+    // Water splits the board: from the first square, some others cannot be reached.
+    const land = g.cells.flatMap((c, i) => (c === VOID ? [] : [i]));
+    const reached = new Set([land[0]!]);
+    for (const c of reached) for (const n of neighbours(g, c)) if (g.cells[n] !== VOID) reached.add(n);
+    expect(reached.size, l.b).toBeLessThan(land.length);
+  }
+  for (const l of chapter('Tight squeeze')) {
+    const g = levelGame(l);
+    const fits = g.tray.map((p) => fitsAnywhere(g, p!));
+    expect([fits.includes(true), fits.includes(false)], l.b).toEqual([true, true]);
+  }
   for (const l of chapter('Giants')) {
     const pairs = played(l).flat();
     expect(pairs, l.b).toHaveLength(1);

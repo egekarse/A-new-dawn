@@ -9,7 +9,7 @@ A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 5. In Endless and Daily every fifth pair leaves a stone. Nothing sticks to it and it never goes away.
 6. In the chapter Layers some squares hold two sheets of paper. Twins leave with the upper one; the lower one stays and may have a twin of its own, so one piece can set off a chain.
 
-270 levels in 18 chapters, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, has no account and no server. Free, with rare ads, lives and a shop.
+315 levels in 21 chapters, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, has no account and no server. Free, with rare ads, lives and a shop.
 
 ## Run it
 
@@ -37,7 +37,7 @@ The same run plays the APK on an Android emulator, and a second one plays a buil
 | `src/days.ts` | Dates, days in a row and the calendar grid. |
 | `src/i18n.ts` | All text, English and Turkish. |
 | `src/remind/`, `src/cloud/` | Reminders, and saving to the player's own account. |
-| `src/data/levels.json`, `layers.json` | The levels, each with one proven solution. The second file is the last chapter, "Layers". |
+| `src/data/levels.json`, `layers.json` | The levels, each with one proven solution. The second file is chapter 11, "Layers". |
 | `src/data/goals.json` | The goal of each daily game until late 2031, from `python3 tools/bots.py goals`. Run it again after changing the rules or the dealing. |
 | `tools/` | Generators for levels, sounds and icons, bots for the balance, the emulator test. None run at build time. |
 | `store/` | Store text, screenshots and privacy text. |
@@ -47,19 +47,22 @@ The same run plays the APK on an Android emulator, and a second one plays a buil
 Saved games know a level by its number, so the first 150 stay as they are and new ones go to the end.
 
 ```sh
-python3 tools/more-levels.py 60   # levels 151 to 255: generate, measure with bots, pick. About five minutes
+python3 tools/more-levels.py 60   # levels 166 to 315: generate, measure with bots, pick. About twelve minutes
 npm test                          # replays every solution
 ```
 
-| Chapter | Generator | What is special, and proven for every level |
+| Chapter | Generator | What is proven for every level |
 | --- | --- | --- |
-| 11 Mirrors | 12 | No solution works without mirrored twins. |
-| 12 Two at once | 13 | No solution works without a cut that frees two pairs. |
-| 13 Letters | 14 | Empty boards. They spell TWINZLE, TIPATIP and a heart. |
-| 14 Second look | 15 | There were more answers. The used-up shapes block at least half of them, and at most eight are left. |
-| 15 Right moment | 16 | Pieces in order and one cut, which is needed. |
-| 16 Giants | 17 | A single pair of eight squares or more. |
-| 17 Grand finale | 18 | Large boards with everything. Proven by the way it was built, not by trying all moves. |
+| Mirrors | 12 | No solution works without mirrored twins. |
+| Two at once | 13 | No solution works without a cut that frees two pairs. |
+| Letters | 14 | Empty boards. In order they spell TWINZLE, TIPATIP and a heart. |
+| Second look | 15 | The used-up shapes block at least half of the answers, and at most eight are left. |
+| Islands | 19 | The board is in parts, and all of them are needed. |
+| Right moment | 16 | Pieces in order, and one cut that is needed. |
+| Tight squeeze | 20 | Some piece fits nowhere until a pair has left. |
+| Giants | 17 | Every solution is a single pair of eight squares or more. |
+| One way | 21 and the others | Exactly one solution, down to the order of the moves. |
+| Grand finale | 18 | Can be solved the way it was built. Too large to try all moves. |
 
 Inside each of these chapters the difficulty rises in three waves: levels 5, 10 and 15 are peaks, and the level after a peak is a rest.
 
@@ -95,7 +98,7 @@ With the rules as they are, random play lasts 26 pieces, a casual player 45 and 
 
 All numbers are in `src/shop/rules.ts`, with tests. The first chapter is free of everything. From level 16 on failing a level takes a life at that moment, and so does starting over halfway; undoing the failure or starting again after it costs nothing more, and without a life no level can be played. An attempt has five undos. Lives grow back every 15 minutes up to five. A level that is left waits as it is, so leaving neither costs a life nor saves one. Endless and Daily never cost a life. Hints are earned, watched for or bought. Finishing the daily game on time several days in a row brings a small gift each day (`GIFTS`), larger on the seventh.
 
-An ad between levels needs three finished levels and four minutes since the last one, eight a day at most, and never makes anyone wait. All other ads are by choice. The Ultimate pack is on sale for 24 hours at a time. The first offer comes after two days and 20 solved levels, the next ones 2, 3 and then every 5 days after the last one ended. Only this pack holds hours of unlimited lives. It comes up once, on the home screen, when the game is opened after at least four hours away, and never for someone who has removed the ads. `billing.native.ts` and `ads.native.ts` talk to the stores and to AdMob; the browser and builds with `EXPO_PUBLIC_TEST_SHOP=1` have a shop where nothing is charged. Purchases are not checked by a server, so a cheater can only cheat for themselves.
+An ad between levels needs three finished levels and four minutes since the last one, eight a day at most, and never makes anyone wait. All other ads are by choice: one brings a hint or a set of undos, two bring a life (`LIFE_ADS`). The Ultimate pack is on sale for 24 hours at a time. The first offer comes after two days and 20 solved levels, the next ones 2, 3 and then every 5 days after the last one ended. Only this pack holds hours of unlimited lives. It comes up once, on the home screen, when the game is opened after at least four hours away, and never for someone who has removed the ads. `billing.native.ts` and `ads.native.ts` talk to the stores and to AdMob; the browser and builds with `EXPO_PUBLIC_TEST_SHOP=1` have a shop where nothing is charged. Purchases are not checked by a server, so a cheater can only cheat for themselves.
 
 ## Reminders
 

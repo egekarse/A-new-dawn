@@ -14,7 +14,7 @@ import { ads } from '../shop/ads';
 import { canSpend, CHAPTER_HINTS, FREE_LEVELS, grown, isFree, MAX_LIVES, nextLife, productOf, UNDOS } from '../shop/rules';
 import { useWallet, wallet } from '../shop/wallet';
 import { Btn, IconBtn, Sheet, Swap } from '../ui/controls';
-import { clock, Count, Lives, useBuy, usePrices, WatchBtn } from '../ui/Goods';
+import { clock, Count, Lives, useBuy, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
 import { Glyph } from '../ui/Glyph';
 import { Icon } from '../ui/Icon';
 import { LessonCard } from '../ui/Lesson';
@@ -116,7 +116,7 @@ function MoreLives({ center, toShop, go }: { center?: boolean; toShop: () => voi
   return (
     <>
       <Txt center={center}>{fill(s.nextLife, { t: clock(nextLife(w, now) ?? 0) })}</Txt>
-      <WatchBtn label={s.watchLife} onEarned={wallet.addLife} />
+      <WatchLife />
       {prices?.lives_5 && <Btn label={`${fill(s.nLives, { n: productOf('lives_5')!.lives! })} · ${prices.lives_5}`} icon="heart" color={t.paper[1]} onPress={() => buy('lives_5')} />}
       <Btn label={s.packsAll} icon="shop" quiet onPress={toShop} />
       <Btn label={s.playEndless} quiet onPress={() => go({ name: 'endless' })} />
@@ -370,9 +370,15 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
               <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : star ? s.inOneGo : s.forStar}</Txt>
             </Swap>
           ) : null
-        ) : level.u?.length && !tip && !c.hover?.tooLate ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
-            <Txt kind="small">{s.usedHere}</Txt>
+        ) : level.u?.length && !c.hover?.tooLate ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: tip ? 2 : 6 }}>
+            {tip ? (
+              <Txt numberOfLines={2} style={{ flexShrink: 1 }}>
+                {tip}
+              </Txt>
+            ) : (
+              <Txt kind="small">{s.usedHere}</Txt>
+            )}
             {level.u.map((k) => (
               <Glyph key={k} shape={k} size={40} cell={11} look="used" />
             ))}

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { dayKey } from '../days';
 import { demoOn } from '../demo';
 import { getData, saveNow, update, useStore } from '../store';
-import { adDue, adShown, addLives, canSpend, finished, grant, grown, MAX_LIVES, regain, spendLife, watched, type Gift, type Wallet } from './rules';
+import { adDue, adShown, addLives, canSpend, finished, grant, grown, lifeAd, MAX_LIVES, regain, spendLife, watched, type Gift, type Wallet } from './rules';
 
 const change = (f: (w: Wallet) => Wallet) => update((d) => ({ wallet: f(d.wallet) }));
 
@@ -15,7 +15,7 @@ export const wallet = {
     return true;
   },
   addHints: (n: number) => change((w) => ({ ...w, hints: Math.max(0, w.hints + n) })),
-  addLife: () => change((w) => addLives(w, 1, Date.now())),
+  lifeAd: () => change((w) => lifeAd(w, Date.now())),
   gift: (g: Gift) => change((w) => ({ ...addLives(w, g.lives, Date.now()), hints: w.hints + g.hints })),
   watched: () => change((w) => watched(w, dayKey(), Date.now())),
   finished: (levels?: number) => change((w) => finished(w, levels)),

@@ -63,6 +63,10 @@ def check(name, f):
         failed.append(name)
         print('FAIL', name, e, flush=True)
         shot('fail-' + re.sub(r'\W+', '-', name))
+        # The next check starts on the home screen, wherever this one stopped.
+        sh(f'am force-stop {PKG}')
+        sh(f'am start -W -n {PKG}/.MainActivity')
+        time.sleep(3)
 
 
 def move(screen, w, density, slot, kind, dealt, cells):
@@ -259,18 +263,25 @@ check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endle
 check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
 
 
+def lives():
+    find(r'^\d+ lives$')
+    return next(int(n[0].split()[0]) for n in nodes() if re.search(r'^\d+ lives$', n[0]))
+
+
 def shop():
     """Buys lives in the test shop and watches one of Google's test ads."""
     tap(find('^Shop$'))
     time.sleep(2)
     shot('shop')
+    # Lives may already be above five by now: the daily game brings a gift.
+    had = lives()
     sh('input swipe 540 1800 540 700 300')
     time.sleep(1)
     tap(find(r'^5 Lives\. '))
     find('^Thank you')
     sh('input swipe 540 700 540 1900 300')
     time.sleep(1)
-    find('^10 lives$')
+    find(f'^{had + 5} lives$')
     tap(find('^Watch an ad for a hint$'))
     time.sleep(12)
     shot('ad')
@@ -281,7 +292,7 @@ def shop():
     sh(f'am start -W -n {PKG}/.MainActivity')
     time.sleep(2)
     tap(find('^Shop$'))
-    find('^10 lives$')
+    find(f'^{had + 5} lives$')
     sh('input keyevent BACK')
     time.sleep(1)
 

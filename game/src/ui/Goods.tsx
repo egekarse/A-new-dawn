@@ -5,7 +5,7 @@ import { dayKey } from '../days';
 import { fill, useStrings } from '../i18n';
 import { ads } from '../shop/ads';
 import { billing } from '../shop/billing';
-import { canWatch, grown, isFree, nextLife, type ProductId } from '../shop/rules';
+import { canWatch, grown, isFree, LIFE_ADS, nextLife, type ProductId } from '../shop/rules';
 import { stage } from '../shop/testAds';
 import type { Bought } from '../shop/testBilling';
 import { useWallet, wallet } from '../shop/wallet';
@@ -64,8 +64,16 @@ export function Lives({ onPress }: { onPress?: () => void }) {
   );
 }
 
+/** A life for two ads. Each is a choice of its own, and it says how many are still to come. */
+export function WatchLife({ quiet }: { quiet?: boolean }) {
+  const s = useStrings();
+  const { w } = useWallet();
+  const more = LIFE_ADS - w.lifeAds;
+  return <WatchBtn label={more === 1 ? s.watchLifeLast : fill(s.watchLife, { n: more })} onEarned={wallet.lifeAd} quiet={quiet} begun={w.lifeAds > 0} />;
+}
+
 /** An ad by choice. It says what it pays, and only pays when it was watched to the end. */
-export function WatchBtn({ label, onEarned, quiet }: { label: string; onEarned: () => void; quiet?: boolean }) {
+export function WatchBtn({ label, onEarned, quiet, begun }: { label: string; onEarned: () => void; quiet?: boolean; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const { w } = useWallet();
@@ -76,7 +84,7 @@ export function WatchBtn({ label, onEarned, quiet }: { label: string; onEarned: 
     here.current = true;
     return () => void (here.current = false);
   }, []);
-  if (!demoOn() && !canWatch(w, dayKey())) return null;
+  if (!demoOn() && !begun && !canWatch(w, dayKey())) return null;
   const watch = async () => {
     if (state === 'loading') return;
     setState('loading');

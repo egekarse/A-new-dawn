@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, regain, spendLife, startOffer, watched } from './rules';
+import { lifeAd, giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, regain, spendLife, startOffer, watched } from './rules';
 
 const T0 = 1_800_000_000_000;
 const D = '2027-01-15';
@@ -89,4 +89,13 @@ it('gives something for every day in a row, and starts over after seven', () => 
   for (let n = 1; n <= 14; n++) expect(giftOf(n).lives + giftOf(n).hints).toBeGreaterThan(0);
   expect(giftOf(8)).toEqual(giftOf(1));
   expect([giftsHad(0, false), giftsHad(1, true), giftsHad(7, true), giftsHad(7, false), giftsHad(8, true)]).toEqual([0, 1, 7, 0, 1]);
+});
+it('gives a life for two ads, also above the five that grow back, and keeps the first ad', () => {
+  const one = lifeAd(NEW_WALLET, T0);
+  expect([one.lives, one.lifeAds]).toEqual([5, 1]);
+  const two = lifeAd(one, T0 + 99 * LIFE_MS);
+  expect([two.lives, two.lifeAds]).toEqual([6, 0]);
+  // Time alone never goes above five, and never takes away what is above.
+  expect(grown(two, T0 + 999 * LIFE_MS).lives).toBe(6);
+  expect(grown(spendLife(spendLife(two, T0), T0), T0 + 999 * LIFE_MS).lives).toBe(MAX_LIVES);
 });

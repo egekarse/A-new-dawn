@@ -17,9 +17,10 @@ Drag a piece onto the board. If it touches another piece, the two become one big
 
 The catch: every shape works only once per game. The easy ones run out quickly, so you have to build bigger and stranger twins to keep the board clear.
 
-• 150 levels in ten chapters that each play differently: join shapes, cut one into twins, start from an empty board. Every level has a proven solution.
+• 315 levels in 21 chapters that each play differently: join shapes, cut one into twins, start from an empty board. Every level has a proven solution.
+• Layers: some squares hold two sheets. When twins leave, the lower one stays, and one piece can set off a whole chain.
 • Endless: no clock, just your best score. Every fifth pair leaves a stone, so it pays to build big.
-• Daily: 40 pieces, the same for everyone, every day. Missed one? The calendar keeps it. Share your largest pair as a small picture.
+• Daily: 40 pieces, the same for everyone, every day. Several days in a row bring small gifts. Missed one? The calendar keeps it. Share your largest pair as a small picture.
 • Scissors: earn a cut with every larger pair and snip a square out of any shape.
 • An album of all 56 shapes of up to six squares.
 • Hints that take you back to the last good position.
@@ -42,9 +43,10 @@ Bir parçayı tahtaya sürükle. Başka bir parçaya değerse ikisi tek ve daha 
 
 İşin püf noktası: her şekil bir oyunda yalnızca bir kez eşleşir. Kolay olanlar çabuk biter; tahtayı boş tutmak için giderek daha büyük ve daha tuhaf ikizler kurman gerekir.
 
-• Her biri başka oynanan on başlıkta 150 bölüm: şekilleri birleştir, birini ikiye kes, boş tahtadan başla. Her bölümün kanıtlanmış bir çözümü var.
+• Her biri başka oynanan 21 başlıkta 315 bölüm: şekilleri birleştir, birini ikiye kes, boş tahtadan başla. Her bölümün kanıtlanmış bir çözümü var.
+• Katlar: bazı karelerde iki kat var. Eşler gidince alttaki kat kalır; tek bir parça bütün bir zinciri başlatabilir.
 • Sonsuz: süre yok, yalnızca en iyi puanın var. Her beşinci çift bir taş bırakır; büyük kurmak kazandırır.
-• Günlük: 40 parça, herkese aynı, her gün yeni. Kaçırdığın gün takvimde seni bekler. En büyük çiftini küçük bir resim olarak paylaş.
+• Günlük: 40 parça, herkese aynı, her gün yeni. Üst üste oynadığın günler küçük hediyeler getirir. Kaçırdığın gün takvimde seni bekler. En büyük çiftini küçük bir resim olarak paylaş.
 • Makas: büyük çiftlerle kesme hakkı kazan, istediğin şekilden bir kare çıkar.
 • Altı kareye kadar 56 şeklin hepsini topladığın bir albüm.
 • Seni son doğru konuma geri götüren ipuçları.
