@@ -96,6 +96,7 @@ export function IconBtn({
   badge,
   day,
   nudge,
+  tool,
 }: {
   name: IconName;
   label: string;
@@ -107,6 +108,8 @@ export function IconBtn({
   day?: string;
   /** Rocks its picture now and then: this could help now. */
   nudge?: boolean;
+  /** Something to play with, not a way to another place: it stands out. */
+  tool?: boolean;
 }) {
   const t = useTheme();
   return (
@@ -120,9 +123,9 @@ export function IconBtn({
         onPress();
       }}
       hitSlop={4}
-      style={({ pressed }) => ({ borderRadius: 14, backgroundColor: active ? edgeOf(t.card[0]!) : t.under, opacity: disabled ? 0.45 : 1, paddingTop: pressed ? 2 : 0, paddingBottom: pressed ? 0 : 2 })}
+      style={({ pressed }) => ({ borderRadius: 14, backgroundColor: active ? edgeOf(t.card[0]!) : tool ? t.help.hint[1] : t.under, opacity: disabled ? 0.45 : 1, paddingTop: pressed ? 2 : 0, paddingBottom: pressed ? 0 : 2 })}
     >
-      <View style={[styles.icon, badge !== undefined && styles.wide, { backgroundColor: active ? t.card[0] : t.surface }]}>
+      <View style={[styles.icon, badge !== undefined && styles.wide, { backgroundColor: active ? t.card[0] : tool ? t.help.hint[0] : t.surface }]}>
         <Nudge on={!!nudge && !disabled}>
           {day ? <DayIcon day={day} size={30} /> : <Icon name={name} size={name in ART ? 28 : 23} />}
         </Nudge>
@@ -137,15 +140,16 @@ export function IconBtn({
 }
 
 /** The round button of a help below the tray, with what is left of it on its shoulder. */
-export function HelpBtn({ kind, label, left, disabled, nudge, small, onPress }: { kind: 'undo' | 'hint' | 'restart'; label: string; left?: number; disabled?: boolean; nudge?: boolean; /** Without its word, where there is little room. */ small?: boolean; onPress: () => void }) {
+export function HelpBtn({ kind, label, word = label, left, disabled, nudge, active, small, onPress }: { kind: 'undo' | 'hint' | 'restart' | 'scissors'; label: string; /** Below it, where that is not its name. */ word?: string; left?: number; disabled?: boolean; nudge?: boolean; /** In use, as the scissors are until they have cut. */ active?: boolean; /** Without its word, where there is little room. */ small?: boolean; onPress: () => void }) {
   const t = useTheme();
-  const [face, edge] = t.help[kind];
-  const d = small ? 48 : 60;
+  const [face, edge] = kind === 'scissors' ? [t.card[0]!, edgeOf(t.card[0]!)] : t.help[kind];
+  // The scissors are the main tool of the long games.
+  const d = small ? 48 : kind === 'scissors' ? 68 : 60;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={left === undefined ? label : `${label}, ${left}`}
-      accessibilityState={{ disabled: !!disabled }}
+      accessibilityState={{ disabled: !!disabled, selected: !!active }}
       disabled={disabled}
       onPress={() => {
         answer();
@@ -157,7 +161,7 @@ export function HelpBtn({ kind, label, left, disabled, nudge, small, onPress }: 
       {({ pressed }) => (
         <>
           <View style={{ width: d, height: d + 3, borderRadius: d, backgroundColor: edge, paddingTop: pressed ? 2 : 0 }}>
-            <View style={{ width: d, height: d, borderRadius: d, backgroundColor: face, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: d, height: d, borderRadius: d, backgroundColor: face, borderWidth: active ? 4 : 0, borderColor: t.ink, alignItems: 'center', justifyContent: 'center' }}>
               <Nudge on={!!nudge && !disabled}>
                 {kind === 'restart' ? <Icon name="restart" size={d * 0.48} color={t.accent} /> : <Icon name={kind} size={d * 0.6} />}
               </Nudge>
@@ -172,7 +176,7 @@ export function HelpBtn({ kind, label, left, disabled, nudge, small, onPress }: 
           </View>
           {!small && (
             <Txt kind="small" color={t.ink} numberOfLines={1} maxFontSizeMultiplier={1.1}>
-              {label}
+              {word}
             </Txt>
           )}
         </>

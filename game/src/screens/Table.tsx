@@ -7,7 +7,7 @@ import type { Step } from '../engine/hint';
 import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
 import { Board, type Finished } from '../ui/Board';
-import { IconBtn } from '../ui/controls';
+import { HelpBtn, IconBtn } from '../ui/controls';
 import { gameLayout } from '../ui/layout';
 import { useTaps } from '../ui/motion';
 import { useTheme } from '../ui/theme';
@@ -98,7 +98,9 @@ export function Table({ c, layout, hint, demo: shown, coach, teach, finished }: 
   );
 }
 
-export function Scissors({ c, now }: { c: Controller; /** They are what the player needs next. */ now?: boolean }) {
+export function Scissors({ c, now, round }: { c: Controller; /** They are what the player needs next. */ now?: boolean; /** Below the tray, with the other helps. */ round?: boolean }) {
   const s = useStrings();
-  return <IconBtn name="scissors" label={s.scissors} badge={`×${c.game.snips}`} active={c.cutting} nudge={(now || c.state === 'stuck') && !c.cutting} disabled={c.game.snips === 0 || c.state === 'won' || c.state === 'over'} onPress={() => c.setCutting(!c.cutting)} />;
+  const same = { label: s.scissors, active: c.cutting, nudge: (now || c.state === 'stuck') && !c.cutting, disabled: c.game.snips === 0 || c.state === 'won' || c.state === 'over', onPress: () => c.setCutting(!c.cutting) };
+  if (round) return <HelpBtn kind="scissors" word={c.cutting ? s.cancel : s.scissors} left={c.game.snips} {...same} />;
+  return <IconBtn name="scissors" tool badge={`×${c.game.snips}`} {...same} />;
 }

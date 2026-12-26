@@ -201,7 +201,7 @@ const en = {
   next: 'Next level',
   again: 'Play again',
   fromStage: 'Go on from the last stone',
-  fromStart: 'Play from the start',
+  fromStart: 'Start over',
   stageBody: 'The board and your {p} points as they were when the last stone fell, with new pieces.',
   home: 'Home',
   menu: 'All levels',

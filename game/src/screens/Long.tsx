@@ -137,7 +137,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** Whether a finished game got where it was meant to. Such an end does not sound like a defeat. */
   const great = (g: Game) => (daily ? goal !== null && g.score >= goal : record.best > 0 && g.score > record.best);
   const c = useGame({ start, undoDepth: 1, label, onChange, ending: (g) => (great(g) ? 'win' : 'over') });
-  const layout = useFrame(c.game, 96, 150, !daily);
+  const layout = useFrame(c.game, 96, 150, true);
   /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
   const joins = useFact('joins', () => !results.some((r) => r.day === day));
   const [sheet, setSheet] = useState<'used' | 'restart' | null>(null);
@@ -221,12 +221,21 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
         {!daily && !layout.help && <IconBtn name="restart" label={s.fromStart} disabled={g.placed === 0 || over} onPress={() => setSheet('restart')} />}
         {!daily && !layout.help && <IconBtn name="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />}
         {daily && !past && <IconBtn name="calendar" day={day} label={s.calendar} onPress={() => go({ name: 'days' })} />}
-        <Scissors c={c} />
+        {!layout.help && <Scissors c={c} />}
       </View>
       {layout.help && (
-        <View style={{ position: 'absolute', left: layout.help.x, top: layout.help.y, width: layout.help.w, height: layout.help.h, flexDirection: 'row', justifyContent: 'center', gap: 28 }}>
-          <HelpBtn kind="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />
-          <HelpBtn kind="restart" label={s.fromStart} disabled={g.placed === 0 || over} onPress={() => setSheet('restart')} />
+        <View style={{ position: 'absolute', left: layout.help.x, top: layout.help.y, width: layout.help.w, height: layout.help.h, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end' }}>
+          {!daily && (
+            <View style={{ flex: 1, maxWidth: 124, alignItems: 'center' }}>
+              <HelpBtn kind="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />
+            </View>
+          )}
+          <Scissors c={c} round />
+          {!daily && (
+            <View style={{ flex: 1, maxWidth: 124, alignItems: 'center' }}>
+              <HelpBtn kind="restart" label={s.fromStart} disabled={g.placed === 0 || over} onPress={() => setSheet('restart')} />
+            </View>
+          )}
         </View>
       )}
       <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
