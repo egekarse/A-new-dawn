@@ -43,12 +43,20 @@ function aimAt(g: Game, slot: number, cell: number): { at: Landing; cells: numbe
 }
 
 /** The game on screen. It outlives the screen itself when an unfolded phone has the screen built again. */
-let kept: { game: Game; past: Game[] } | null = null;
+let kept: { game: Game; past: Game[]; newShapes: string[] } | null = null;
 let day: string | null = null;
+let facts = new Map<string, unknown>();
 export const leaveGame = () => {
   kept = null;
   day = null;
+  facts = new Map();
 };
+/** Something that is found out when a game comes on screen and still counts when an unfolded phone has the screen built again. By then the level is solved, the record is beaten, and the same question would get another answer. */
+export const useFact = <T>(name: string, find: () => T): T =>
+  useState(() => {
+    if (!facts.has(name)) facts.set(name, find());
+    return facts.get(name) as T;
+  })[0];
 /** The day this game began. A game that runs past midnight still belongs to it. */
 export const openDay = () => (day ??= dayKey());
 
@@ -69,13 +77,13 @@ export function useGame({
 }) {
   const [game, setGame] = useState(() => kept?.game ?? start);
   const [past, setPast] = useState<Game[]>(() => kept?.past ?? history);
-  useEffect(() => {
-    kept = { game, past };
-  }, [game, past]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [hover, setHover] = useState<Preview | null>(null);
   const [wantsCut, setCutting] = useState(false);
-  const [newShapes, setNewShapes] = useState<string[]>([]);
+  const [newShapes, setNewShapes] = useState<string[]>(() => kept?.newShapes ?? []);
+  useEffect(() => {
+    kept = { game, past, newShapes };
+  }, [game, past, newShapes]);
   /** Tap to place: the chosen piece, and where it would go. */
   const [picked, setPicked] = useState<number | null>(null);
   const aim = useRef<{ at: Landing; cells: number[] } | null>(null);

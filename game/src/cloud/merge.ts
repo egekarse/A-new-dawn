@@ -40,6 +40,9 @@ export function noted(link: Link, w: Wallet): Link {
   return { ...link, parts: { ...others, [link.dev]: { n: (mine?.n ?? 0) + 1, lives, hints } } };
 }
 
+/** Two devices that know the same must write the same text. Otherwise each takes the other's for news and answers it, without end. */
+const sorted = <T>(o: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+
 type Synced = Pick<Data, 'solved' | 'album' | 'best' | 'results' | 'seen' | 'wallet'>;
 
 export function saveOf(d: Synced, link: Link): Save {
@@ -47,26 +50,27 @@ export function saveOf(d: Synced, link: Link): Save {
   return {
     v: 1,
     epoch: link.epoch,
-    solved: d.solved,
-    album: d.album,
+    solved: [...d.solved].sort((a, b) => a - b),
+    album: sorted(d.album),
     best: d.best,
     results: d.results,
-    lessons: d.seen,
+    lessons: [...d.seen].sort(),
     wallet: { ultimate, noAds, starter, freeUntil, since, offerAt, offers, seen, lastAd, born, receipts: receipts.slice(-50) },
-    parts: link.parts,
+    parts: sorted(link.parts),
   };
 }
 
 const better = (a: DailyResult, b: DailyResult) => (!!a.late !== !!b.late ? (a.late ? b : a) : b.score > a.score ? b : a);
 
 /** What this device knows after it has read the cloud. `link` must be up to date (see noted). */
-export function merge(d: Synced, link: Link, far: Save): { data: Synced; link: Link } {
+export function merge(d: Synced, link: Link, far: Save, now: number): { data: Synced; link: Link } {
   const parts = { ...link.parts };
   for (const [dev, p] of Object.entries(far.parts)) if (!parts[dev] || p.n > parts[dev]!.n) parts[dev] = p;
   const w = d.wallet;
   const joined = { ...w };
   for (const k of KEPT) joined[k] = w[k] || far.wallet[k];
-  for (const k of LATEST) joined[k] = Math.max(w[k], far.wallet[k]);
+  // Nothing has happened in the future yet, except to a phone whose clock is ahead. Only free hours end there.
+  for (const k of LATEST) joined[k] = Math.max(w[k], k === 'freeUntil' ? (far.wallet[k] ?? 0) : Math.min(far.wallet[k] ?? 0, now));
   joined.born = Math.min(w.born || Infinity, far.wallet.born || Infinity);
   if (joined.born === Infinity) joined.born = 0;
   joined.receipts = [...new Set([...far.wallet.receipts, ...w.receipts])];

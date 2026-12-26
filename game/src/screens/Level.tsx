@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { chapterOf, LEVELS, PER_CHAPTER } from '../data/levels';
@@ -21,7 +21,7 @@ import { Presence, useCalm } from '../ui/motion';
 import { Strip } from '../ui/Strip';
 import { Txt } from '../ui/text';
 import { CHAPTER_PAPER, T, useTheme } from '../ui/theme';
-import { useGame } from '../useGame';
+import { useFact, useGame } from '../useGame';
 import type { Go } from './nav';
 import { Scissors, Table, useFrame } from './Table';
 
@@ -190,8 +190,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const undos = useStore((d) => d.open[index]?.undos ?? UNDOS);
   const hints = useStore((d) => d.wallet.hints);
   const [sheet, setSheet] = useState<'restart' | 'undos' | 'hints' | null>(null);
-  /** The position the last hint was paid for. Asking again there is free. */
-  const paid = useRef('');
+  const paid = useStore((d) => d.open[index]?.paid);
   const layout = useFrame(c.game, 92);
   const last = index === LEVELS.length - 1;
   const [hint, setHint] = useState<Step | null>(null);
@@ -200,25 +199,27 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const lost = useStore((d) => !!d.open[index]?.lost);
   const ch = chapterOf(index);
   /** Whether this level was already solved when it was opened. */
-  const [before] = useState(() => getData().solved.includes(index));
+  const before = useFact('before', () => getData().solved.includes(index));
   const solved = useStore((d) => d.solved);
-  const whole = !before && Array.from({ length: PER_CHAPTER }, (_, i) => ch * PER_CHAPTER + i).every((i) => solved.includes(i));
+  const whole = won && !before && Array.from({ length: PER_CHAPTER }, (_, i) => ch * PER_CHAPTER + i).every((i) => solved.includes(i));
   const helped = useStore((d) => !!d.open[index]?.helped);
   /** The note is gone once the level is solved, so remember what it said. */
-  const wasHelped = useRef(helped);
-  if (!won) wasHelped.current = helped;
-  const star = !wasHelped.current;
+  const end = useFact('end', () => ({ helped, counted: false, gift: false }));
+  if (!won) end.helped = helped;
+  const star = !end.helped;
   const pairs = useMemo(() => (won ? { pairs: c.game.used.slice(level.u?.length ?? 0), star } : undefined), [won, star, c.game.used, level]);
   const cheer = last ? s.wonLast : whole ? fill(s.chapterDone, { name: s.chapters[ch]! }) : s.won[index % s.won.length]!;
 
   useEffect(() => {
     if (!won) return;
     update((d) => (d.solved.includes(index) ? {} : { solved: [...d.solved, index] }));
-    if (index >= FREE_LEVELS) wallet.finished();
-  }, [won, index]);
+    if (index >= FREE_LEVELS && !end.counted) wallet.finished();
+    end.counted = true;
+  }, [won, index, end]);
   useEffect(() => {
-    if (whole) wallet.addHints(CHAPTER_HINTS);
-  }, [whole]);
+    if (whole && !end.gift) wallet.addHints(CHAPTER_HINTS);
+    end.gift ||= whole;
+  }, [whole, end]);
 
   const note = useCallback((n: Partial<Attempt>) => update((d) => ({ open: { ...d.open, [index]: { ...(d.open[index] ?? { game: c.game, past: c.past, undos: UNDOS }), ...n } } })), [index, c.game, c.past]);
   // The level waits as it is when the player leaves. Coming back goes on, so leaving is no way around a life.
@@ -227,7 +228,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       const { [index]: old, ...rest } = d.open;
       const left = old?.undos ?? UNDOS;
       if (won || (!c.past.length && left === UNDOS && !old?.helped)) return old ? { open: rest } : {};
-      return { open: { ...rest, [index]: { game: c.game, past: c.past, undos: left, lost: failed && old?.lost, helped: failed || old?.helped } } };
+      return { open: { ...rest, [index]: { game: c.game, past: c.past, undos: left, lost: failed && old?.lost, helped: failed || old?.helped, paid: old?.paid } } };
     });
   }, [won, failed, index, c.game, c.past]);
   // A failure takes its life once, also when the app is closed on it and opened again.
@@ -235,7 +236,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     if (!limited || !failed || !c.settled || lost) return;
     wallet.spend();
     update((d) => ({ open: { ...d.open, [index]: { ...d.open[index]!, lost: true } } }));
-    saveNow();
+    saveNow().catch(() => {});
   }, [limited, failed, c.settled, lost, index]);
   useEffect(() => {
     if (limited) ads.prepare();
@@ -251,8 +252,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const startOver = () => {
     if (limited && !failed) wallet.spend();
     setSheet(null);
-    paid.current = '';
-    note({ helped: true, undos: UNDOS });
+    note({ helped: true, undos: UNDOS, paid: undefined });
     c.restart(start);
   };
   const moreUndos = () => {
@@ -270,10 +270,10 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     if (limited) {
       // Paid by the position the hint leads back to, which is where it is shown.
       const at = [...c.past, c.game].at(-1 - h.undo)!.cells.join();
-      if (paid.current !== at) {
+      if (paid !== at) {
         if (hints <= 0) return setSheet('hints');
         wallet.addHints(-1);
-        paid.current = at;
+        note({ paid: at });
       }
     }
     note({ helped: true });

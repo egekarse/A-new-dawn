@@ -20,7 +20,7 @@ import { Burst } from '../ui/Medal';
 import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
-import { openDay, useGame } from '../useGame';
+import { openDay, useFact, useGame } from '../useGame';
 import { useShare } from '../useShare';
 import type { Go } from './nav';
 import { Scissors, Table, useFrame } from './Table';
@@ -108,7 +108,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const layout = useFrame(c.game, 96, 150);
   const best = useStore((d) => d.best);
   const results = useStore((d) => d.results);
-  const [record] = useState({ best });
+  /** The best before this game, and whether this game has been counted. */
+  const record = useFact('record', () => ({ best, counted: false }));
   /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
   const [joins] = useState(() => !results.some((r) => r.day === day));
   const [sheet, setSheet] = useState<'used' | 'restart' | null>(null);
@@ -117,7 +118,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const g = c.game;
 
   useEffect(() => {
-    if (!over || !c.settled) return;
+    if (!over || !c.settled || record.counted) return;
+    record.counted = true;
     if (!daily || joins) {
       if (daily && g.score >= (goal ?? Infinity)) wallet.addHints(GOAL_HINTS);
       wallet.finished(LONG_GAME);
@@ -126,11 +128,12 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       if (daily) return d.results.some((r) => r.day === day) ? {} : { results: [...d.results, { day, score: g.score, log: g.log, used: g.used, ...(past && { late: true }) }] };
       return { best: Math.max(d.best, g.score), endless: null };
     });
-  }, [over, c.settled, daily, day, past, g.score, g.log, g.used]);
+  }, [over, c.settled, record, daily, day, past, g.score, g.log, g.used]);
 
   const again = async () => {
     if (over && wallet.adDue() && (await ads.show('interstitial'))) wallet.adShown();
     record.best = getData().best;
+    record.counted = false;
     c.restart(fresh());
     setSheet(null);
   };

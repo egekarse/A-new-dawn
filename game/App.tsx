@@ -140,8 +140,10 @@ export default function App() {
   const go = useCallback((r: Route) => {
     place = r;
     leaveGame();
+    // Whoever comes in through a reminder, or is quicker than the opening, does not see its end over another screen.
+    opened();
     setShow((o) => (keyOf(o.route) === keyOf(r) ? { ...o, route: r } : { id: o.id + 1, route: r, way: wayTo(o.route, r), before: { id: o.id, route: o.route } }));
-  }, []);
+  }, [opened]);
   useEffect(() => {
     if (!show.before) return;
     const id = setTimeout(() => setShow((o) => (o.id === show.id ? { ...o, before: null } : o)), GO.duration + 20);

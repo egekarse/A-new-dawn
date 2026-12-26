@@ -6,6 +6,8 @@ import { getData } from './store';
 const pool = new Map<SoundName, { players: AudioPlayer[]; i: number }>();
 
 export function prepareSounds() {
+  // Android may build the window again. The players are still there.
+  if (pool.size) return;
   // Play along with the user's music, and stay quiet when the phone is on silent.
   setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false }).catch(() => {});
   for (const name of Object.keys(SOUNDS) as SoundName[])

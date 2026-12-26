@@ -10,7 +10,7 @@ type Phone = ReturnType<typeof phone>;
 function sync(p: Phone, cloud: { save: Save | null }) {
   p.link = noted(p.link, p.d.wallet);
   if (cloud.save) {
-    const m = merge(p.d, p.link, parse(JSON.stringify(cloud.save))!);
+    const m = merge(p.d, p.link, parse(JSON.stringify(cloud.save))!, T0);
     p.d = m.data as typeof none;
     p.link = m.link;
   }
@@ -47,6 +47,28 @@ it('adds up what two phones did while both were offline', () => {
     expect(p.d.wallet).toMatchObject({ lives: 14, hints: 18 });
     expect([...p.d.solved].sort()).toEqual([0, 1, 5]);
   }
+});
+it('writes the same text on both phones once they know the same, so that neither answers the other for ever', () => {
+  const cloud = { save: null as Save | null };
+  const a = phone('b', { ...none, solved: [2, 0, 1], album: { '7': 1, '3': 1 } as never, seen: ['turn', 'cut'], wallet: grant(none.wallet, 'lives_10', 'x', T0) });
+  const b = phone('a', { ...none, solved: [5, 0], album: { '10103': 1, '3': 2 } as never, seen: ['cut', 'stone'], wallet: grant(none.wallet, 'hints_15', 'y', T0) });
+  for (const p of [a, b, a, b]) sync(p, cloud);
+  const text = JSON.stringify(cloud.save);
+  for (const p of [a, b, a]) {
+    sync(p, cloud);
+    expect(JSON.stringify(cloud.save)).toBe(text);
+  }
+});
+it('is not held up by a phone whose clock is ahead', () => {
+  const a = phone('a', { ...none, wallet: { ...spendLife(none.wallet, T0 + 9e9), lastAd: T0 + 9e9, freeUntil: T0 + 5000 } });
+  a.link = noted(a.link, a.d.wallet);
+  const { data } = merge(none, phone('b').link, saveOf(a.d, a.link), T0);
+  expect(data.wallet).toMatchObject({ lives: 4, since: T0, lastAd: T0, freeUntil: T0 + 5000 });
+});
+it('reads a copy from before a number was added', () => {
+  const far = JSON.parse(JSON.stringify(saveOf(none, phone('a').link)));
+  delete far.wallet.lastAd;
+  expect(merge(none, phone('b').link, far, T0).data.wallet.lastAd).toBe(0);
 });
 it('keeps deleted progress deleted, and what was paid for', () => {
   const cloud = { save: null as Save | null };

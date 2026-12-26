@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import type { Link } from './cloud/merge';
 import type { Game } from './engine/game';
+import { repair } from './repair';
 import { NEW_WALLET, type Wallet } from './shop/rules';
 import type { ThemeName } from './ui/theme';
 
@@ -36,8 +37,9 @@ export type DailyResult = {
 };
 
 /** A level in progress. It waits, so that leaving costs nothing and does not start it over for free. `lost`: this failure has taken its life.
-    `helped`: solved in one go is no longer possible, after an undo, a hint, a failure or a fresh start. */
-export type Attempt = { game: Game; past: Game[]; undos: number; lost?: boolean; helped?: boolean };
+    `helped`: solved in one go is no longer possible, after an undo, a hint, a failure or a fresh start.
+    `paid`: the position the last hint was paid for. Asking again there is free. */
+export type Attempt = { game: Game; past: Game[]; undos: number; lost?: boolean; helped?: boolean; paid?: string };
 
 export type Data = {
   v: 1;
@@ -87,15 +89,16 @@ let data: Data = FRESH;
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
-function save() {
+function write() {
   timer = null;
-  return AsyncStorage.setItem(KEY, JSON.stringify(data)).catch(() => {});
+  return AsyncStorage.setItem(KEY, JSON.stringify(data));
 }
+const save = () => write().catch(() => {});
 
-/** Saves without the usual short wait. */
+/** Saves without the usual short wait. Rejects when the device could not save, for example because it is full. */
 export function saveNow() {
   if (timer) clearTimeout(timer);
-  return save();
+  return write();
 }
 
 export function flush() {
@@ -113,7 +116,7 @@ export async function load() {
     const raw = await AsyncStorage.getItem(KEY);
     if (raw) {
       const old = JSON.parse(raw) as Partial<Data>;
-      if (old.v === 1) data = { ...FRESH, ...old, settings: { ...FRESH.settings, ...old.settings }, wallet: { ...FRESH.wallet, ...old.wallet } };
+      if (old.v === 1) data = repair(old, FRESH);
       // There was a theme between light and dark until 25 December 2026.
       if (!['system', 'light', 'dark'].includes(data.settings.theme)) data = { ...data, settings: { ...data.settings, theme: 'dark' } };
     }
