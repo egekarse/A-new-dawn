@@ -8,6 +8,7 @@ import { dateOf, dayKey, onTime, shift, streakOf } from '../days';
 import { ALBUM_TOTAL, DAILY_PIECES, FAMILIES, levelGame } from '../engine/game';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { useAskToRemind } from '../remind/ask';
+import { pressed as answer } from '../feel';
 import { useStore } from '../store';
 import { bounds, PAD } from '../ui/Blob';
 import { IconBtn } from '../ui/controls';
@@ -61,7 +62,10 @@ function Tile({ cells, u, color, label, intro, from, onPress, children }: { cell
   const under = { position: 'absolute' as const, left: -PAD * u, top: -PAD * u };
   const land = useLanding(intro, AT.menu + from.i * 70, { x: (from.x ?? 0) * u, y: (from.y ?? 0) * u });
   const press = {
-    onPress,
+    onPress: () => {
+      answer();
+      onPress();
+    },
     onPressIn: () => (down.value = withTiming(1, { duration: 80 })),
     onPressOut: () => (down.value = withTiming(0, { duration: 160 })),
   };
@@ -127,7 +131,15 @@ function ShopKey({ onPress }: { onPress: () => void }) {
   const face = t.paper[0]!;
   const ink = THEMES.light.ink;
   return (
-    <Pressable onPress={onPress} hitSlop={4} accessibilityRole="button" accessibilityLabel={s.shop}>
+    <Pressable
+      onPress={() => {
+        answer();
+        onPress();
+      }}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={s.shop}
+    >
       {({ pressed }) => (
         <View style={{ height: 46, borderRadius: 16, backgroundColor: edgeOf(face), paddingTop: pressed ? 3 : 0, paddingBottom: pressed ? 1 : 4 }}>
           <View style={{ flex: 1, borderRadius: 16, backgroundColor: face, flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 14 }}>
@@ -198,7 +210,20 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const day = dayKey();
   const today = results.find((r) => r.day === day);
   const streak = streakOf(results);
-  const daily = today ? (streak > 1 ? fill(s.streak, { n: streak }) : fill(s.dailyDone, { n: num(today.score, lang) })) : fill(s.dailyNew, { n: DAILY_PIECES });
+  // Someone who comes back is told where they left off.
+  const begun = useStore((d) => (d.daily?.day === day && d.daily.game.placed > 0 ? d.daily.game : null));
+  const run = useStore((d) => (d.endless && d.endless.score > 0 ? d.endless.score : 0));
+  const row = fill(s.streak, { n: streak });
+  const daily = today
+    ? streak > 1
+      ? row
+      : fill(s.dailyDone, { n: num(today.score, lang) })
+    : begun
+      ? fill(s.piecesLeft, { n: (begun.deck ?? 0) + begun.tray.filter(Boolean).length })
+      : streak > 1
+        ? row
+        : fill(s.dailyNew, { n: DAILY_PIECES });
+  const endless = run ? fill(s.goOnAt, { n: num(run, lang) }) : best ? fill(s.best, { n: num(best, lang) }) : s.bestNone;
   const played = onTime(results);
   const monday = shift(day, -((dateOf(day).getDay() + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => shift(monday, i));
@@ -242,7 +267,10 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
                   <Words big title={s.classic} u={u} />
                 </View>
                 <Pressable
-                  onPress={() => go({ name: 'levels' })}
+                  onPress={() => {
+                    answer();
+                    go({ name: 'levels' });
+                  }}
                   hitSlop={8}
                   accessibilityRole="button"
                   accessibilityLabel={`${s.levels}. ${count}`}
@@ -259,7 +287,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
               </View>
             </View>
           </Tile>
-          <Tile intro={intro} from={{ i: 1, x: 0.6 }} cells={plan.cells.E} u={u} color={coral} label={`${s.endless}. ${best ? fill(s.best, { n: num(best, lang) }) : s.bestNone}`} onPress={() => go({ name: 'endless' })}>
+          <Tile intro={intro} from={{ i: 1, x: 0.6 }} cells={plan.cells.E} u={u} color={coral} label={`${s.endless}. ${endless}`} onPress={() => go({ name: 'endless' })}>
             <View style={[spot(plan.arm, u, 0.12), { alignItems: 'center', justifyContent: 'space-evenly' }]} pointerEvents="none">
               {Array.from({ length: arm }, (_, i) => (
                 <View key={i} style={{ opacity: wide ? 0.4 - (0.24 * i) / arm : 0.12 + (0.33 * i) / Math.max(1, arm - 1), transform: [{ rotate: `${(i % 2) * 90}deg` }] }}>
@@ -278,7 +306,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
                 </View>
               )}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <Words title={s.endless} note={best ? fill(s.best, { n: num(best, lang) }) : s.bestNone} u={u} />
+                <Words title={s.endless} note={endless} u={u} />
                 <Knob icon="play" color={coral} u={u} />
               </View>
             </View>
@@ -289,6 +317,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
               {strip && (
                 <Svg width={wu * 7} height={wu}>
                   <Path d={week.map((d, i) => (played.has(d) ? '' : outline([[i, 0]], wu, wu * 0.08, wu * 0.24, 0))).join('') || 'M0 0'} fill={deep(purple, 0.24)} />
+                  {!today && <Path d={outline([[week.indexOf(day), 0]], wu, wu * 0.15, wu * 0.18, 0)} fill="none" stroke={t.onPaper} strokeWidth={wu * 0.1} />}
                   <Path d={outline(week.flatMap((d, i): Cell[] => (played.has(d) ? [[i, 0]] : [])), wu, wu * 0.08, wu * 0.24, wu * 0.1) || 'M0 0'} fill={t.onPaper} />
                 </Svg>
               )}

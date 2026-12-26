@@ -44,6 +44,8 @@ export type Data = {
   settings: Settings;
   /** Solved levels, by index from 0. */
   solved: number[];
+  /** Those of them that were solved in one go, at least once. */
+  stars: number[];
   /** How often each shape was paired, by key. */
   album: Record<string, number>;
   best: number;
@@ -68,6 +70,7 @@ const FRESH: Data = {
   v: 1,
   settings: { theme: 'system', lang: 'system', sound: true, haptics: true, numbers: false, calm: false, taps: false, remind: false, offers: false, cloud: true, demo: false },
   solved: [],
+  stars: [],
   album: {},
   best: 0,
   endless: null,

@@ -12,11 +12,11 @@ const WAVE_MS = 620;
 const PART_MS = 420;
 const STEP_MS = 90;
 
-/** One square of the wave that runs over the empty board. */
-function Drop({ v, g, u, cell, far, color }: { v: SharedValue<number>; g: Game; u: number; cell: number; far: number; color: string }) {
+/** One square of a wave that runs over the empty board. It lights up `at` ms on the clock v. */
+export function Drop({ v, g, u, cell, at, color, bright = 0.85 }: { v: SharedValue<number>; g: Pick<Game, 'w'>; u: number; cell: number; at: number; color: string; bright?: number }) {
   const style = useAnimatedStyle(() => {
-    const k = interpolate(v.value, [far * 48, far * 48 + 300], [0, 1], 'clamp');
-    return { opacity: k <= 0 || k >= 1 ? 0 : 0.85 * (1 - k), transform: [{ scale: 0.5 + 0.5 * Math.min(1, k * 2.4) }] };
+    const k = interpolate(v.value, [at, at + 300], [0, 1], 'clamp');
+    return { opacity: k <= 0 || k >= 1 ? 0 : bright * (1 - k), transform: [{ scale: 0.5 + 0.5 * Math.min(1, k * 2.4) }] };
   });
   return (
     <Animated.View
@@ -85,7 +85,7 @@ export function Finish({ g, u, shapes, star, from, delay }: { g: Game; u: number
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       {!still &&
-        g.cells.map((c, i) => c === EMPTY && <Drop key={i} v={v} g={g} u={u} cell={i} far={Math.hypot((i % g.w) - fx, Math.floor(i / g.w) - fy)} color={wave} />)}
+        g.cells.map((c, i) => c === EMPTY && <Drop key={i} v={v} g={g} u={u} cell={i} at={Math.hypot((i % g.w) - fx, Math.floor(i / g.w) - fy) * 48} color={wave} />)}
       {shapes.map((k, i) => {
         const r = Math.floor(i / cols);
         const inRow = Math.min(cols, shapes.length - r * cols);

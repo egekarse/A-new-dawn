@@ -6,10 +6,10 @@ import { useCalm } from './motion';
 import { outline } from './outline';
 import { edgeOf, useTheme } from './theme';
 
-const JOIN_MS = 320;
+export const JOIN_MS = 320;
 
 /** One row of squares, for a chapter or a week. Finished ones are paper and fuse. The one at `joins` drops in while you watch. */
-export function Strip({ done, joins, color, width, label }: { done: readonly boolean[]; joins: number | null; color: string; width: number; label: string }) {
+export function Strip({ done, joins, color, width, label, wait = 200 }: { done: readonly boolean[]; joins: number | null; color: string; width: number; label: string; /** When it drops in, in ms. */ wait?: number }) {
   const t = useTheme();
   const calm = useCalm();
   const u = Math.min(30, width / done.length);
@@ -17,10 +17,10 @@ export function Strip({ done, joins, color, width, label }: { done: readonly boo
   const v = useSharedValue(joined ? 1 : 0);
   useEffect(() => {
     if (joined) return;
-    v.value = withDelay(200, withTiming(1, { duration: JOIN_MS, easing: Easing.out(Easing.back(1.6)) }));
-    const id = setTimeout(() => setJoined(true), 200 + JOIN_MS);
+    v.value = withDelay(wait, withTiming(1, { duration: JOIN_MS, easing: Easing.out(Easing.back(1.6)) }));
+    const id = setTimeout(() => setJoined(true), wait + JOIN_MS);
     return () => clearTimeout(id);
-  }, [joined, v]);
+  }, [joined, v, wait]);
   const pop = useAnimatedStyle(() => ({ transform: [{ scale: v.value }] }));
   const all = done.map((_, i) => i);
   const full = all.filter((i) => done[i] && (joined || i !== joins));
