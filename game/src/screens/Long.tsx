@@ -10,8 +10,9 @@ import { getData, update, useStore } from '../store';
 import { feel } from '../feel';
 import { play } from '../sound';
 import { ads } from '../shop/ads';
-import { giftOf, GOAL_HINTS, LONG_GAME } from '../shop/rules';
+import { giftOf, GIFTS, GOAL_HINTS, LONG_GAME } from '../shop/rules';
 import { wallet } from '../shop/wallet';
+import { Chest, CHEST_MS } from '../ui/Chest';
 import { Btn, HelpBtn, IconBtn, Sheet } from '../ui/controls';
 import { LessonCard } from '../ui/Lesson';
 import { Glyph } from '../ui/Glyph';
@@ -195,6 +196,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** The last seven days, today at the end. */
   const week = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
   const played = onTime(results);
+  /** The seventh gift comes out of a chest, once the score has been counted. */
+  const chest = daily && !past && joins && played.has(day) && streak % GIFTS.length === 0;
   const met = goal !== null && g.score >= goal;
   /** What the bar under the score fills up to. */
   const target = daily ? (goal ?? 0) : record.best;
@@ -382,14 +385,15 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               {goal ? <Stat label={s.goalLabel} value={num(goal, lang)} /> : <Stat label={s.biggest} value={String(top)} />}
               {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
             </View>
-            {daily && !past && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
+            {chest && <Chest size={Math.max(96, Math.min(150, layout.board.h * 0.36))} at={CLIMB.delay + CLIMB.ms} />}
+            {daily && !past && !chest && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
             {daily && !past && joins && played.has(day) && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+              <Pop at={chest ? CLIMB.delay + CLIMB.ms + CHEST_MS - 400 : 0} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 <Txt kind="button" center>
                   {`${fill(s.giftDay, { n: streak })}: ${giftText(giftOf(streak))}`}
                 </Txt>
                 {giftOf(streak).lives > 0 && <GiftTime size={24} />}
-              </View>
+              </Pop>
             )}
             {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.card[3]} onPress={() => share(day, g.score, g.used)} /> : starts(<Btn label={stage ? s.fromStart : s.again} color={stage ? t.card[3] : t.card[1]} onPress={() => again()} />)}
             {daily ? <Btn label={s.calendar} icon="calendar" quiet onPress={() => go({ name: 'days', day })} /> : <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />}
