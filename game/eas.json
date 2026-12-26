@@ -13,6 +13,7 @@
   "submit": {
     "testflight": {
       "ios": {
+        "ascAppId": "6852518624",
         "appName": "Twinzle",
         "language": "en-US"
       }
