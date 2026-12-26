@@ -2,9 +2,9 @@ import { levelGame, place, snip, type Game, type LevelData, type PieceKind } fro
 
 export type Step = { kind: PieceKind | 'x'; cells: number[] };
 
-/** What makes two moments of a level equal: the paper on the board, the pieces left, the snips left. */
+/** What makes two moments of a level equal: the paper on the board and below it, the pieces left, the snips left. */
 const sign = (g: Game) =>
-  `${g.cells.map((c) => (c > 0 ? 'o' : '.')).join('')}|${g.tray.flatMap((p) => (p ? [p.kind] : [])).sort().join('')}|${g.snips}`;
+  `${g.cells.map((c, i) => (c > 0 ? (g.under?.includes(i) ? 'O' : 'o') : '.')).join('')}|${g.tray.flatMap((p) => (p ? [p.kind] : [])).sort().join('')}|${g.snips}`;
 
 /** Every position on the proven way to the solution, with the step that follows. */
 export function solutionPath(l: LevelData): { sign: string; step: Step }[] {

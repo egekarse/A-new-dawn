@@ -7,8 +7,9 @@ A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 3. Each shape pairs only once per game, so you have to build bigger ones.
 4. A pair of four squares or more earns a cut. Scissors remove one square.
 5. In Endless and Daily every fifth pair leaves a stone. Nothing sticks to it and it never goes away.
+6. In the last chapter some squares hold two sheets of paper. Twins leave with the upper one; the lower one stays and may have a twin of its own, so one piece can set off a chain.
 
-150 levels, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, has no account and no server. Free, with rare ads, lives and a shop.
+165 levels, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, has no account and no server. Free, with rare ads, lives and a shop.
 
 ## Run it
 
@@ -36,7 +37,7 @@ The same run plays the APK on an Android emulator, and a second one plays a buil
 | `src/days.ts` | Dates, days in a row and the calendar grid. |
 | `src/i18n.ts` | All text, English and Turkish. |
 | `src/remind/`, `src/cloud/` | Reminders, and saving to the player's own account. |
-| `src/data/levels.json` | The levels, each with one proven solution. |
+| `src/data/levels.json`, `layers.json` | The levels, each with one proven solution. The second file is the last chapter, "Layers". |
 | `src/data/goals.json` | The goal of each daily game until late 2031, from `python3 tools/bots.py goals`. Run it again after changing the rules or the dealing. |
 | `tools/` | Generators for levels, sounds and icons, bots for the balance, the emulator test. None run at build time. |
 | `store/` | Store text, screenshots and privacy text. |
@@ -50,6 +51,16 @@ g++ -O3 -std=c++20 -o /tmp/levelgen tools/levelgen.cpp
 node tools/pick-levels.mjs /tmp/*.jsonl
 npm test                              # replays every solution
 ```
+
+The chapter "Layers" has a generator of its own, because its solver has to know about the second sheet. Its fifteen levels were picked by hand from the candidates, by how unlikely it is to solve them by luck, few solutions, and whether taking every pair at once fails.
+
+```sh
+g++ -O3 -march=native -std=c++20 -w -o /tmp/layers tools/layers.cpp
+/tmp/layers gen 1 60 5 5 3 3   # seed, seconds, width, height, pieces, pairs
+/tmp/layers compare 8          # two sheets against walls and pushes, the other rules that were tried
+```
+
+On equal boards with two moves, 66% of the levels with two sheets have at most four solutions (18% with the old rules, 22% with walls, 4% with pushing shapes), and random play needs about four times as many tries as with the old rules. Two sheets are also the only one of the three where one move can set off several pairs.
 
 ## Balance
 

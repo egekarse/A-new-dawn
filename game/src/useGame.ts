@@ -6,10 +6,8 @@ import { play } from './sound';
 import { pairSound } from './soundFiles';
 import { dayKey } from './days';
 import { update } from './store';
-import { MEET_MS, PAIR_MS, STONE_MS, type Fx } from './ui/Board';
+import { delaysOf, MEET_MS, PAIR_MS, STONE_MS, type Fx } from './ui/Board';
 import type { Landing } from './ui/Tray';
-
-const PAIR_GAP = 300;
 
 /** The nearest spot within reach where the piece fits. */
 function snapTo(g: Game, slot: number, x: number, y: number): { at: Landing; cells: number[] } | null {
@@ -64,7 +62,8 @@ export function useGame({
   history?: Game[];
   /** How many steps can be taken back. */
   undoDepth: number;
-  label: (o: Outcome['pairs'][number]) => string;
+  /** What rises from a pair. nth counts the pairs of one move from 0. */
+  label: (o: Outcome['pairs'][number], nth: number) => string;
   onChange?: (g: Game) => void;
 }) {
   const [game, setGame] = useState(() => kept?.game ?? start);
@@ -118,11 +117,14 @@ export function useGame({
       setPicked(null);
       aim.current = null;
       const add: Fx[] = fade ? [fade] : [];
+      const delays = delaysOf(o.pairs);
+      const lastDelay = delays.at(-1) ?? 0;
       o.pairs.forEach((pair, i) => {
-        const delay = i * PAIR_GAP;
-        add.push({ id: ++fxId.current, kind: 'pair', pair, delay, label: label(pair) });
+        const delay = delays[i]!;
+        add.push({ id: ++fxId.current, kind: 'pair', pair, delay, label: label(pair, i) });
         later(delay + MEET_MS - 20, () => {
-          play(pairSound(pair.size));
+          // Every further pair of a chain sounds a step higher.
+          play(pairSound(pair.chained ? o.pairs[0]!.size + i : pair.size));
           feel.pair();
           if (pair.family) later(260, () => play('family'));
         });
@@ -135,7 +137,7 @@ export function useGame({
       if (add.length) {
         const ids = new Set(add.map((f) => f.id));
         setFx((f) => [...f, ...add]);
-        later((o.pairs.length ? PAIR_MS + 400 : 260) + Math.max(0, o.pairs.length - 1) * PAIR_GAP, () => setFx((f) => f.filter((q) => !ids.has(q.id))));
+        later((o.pairs.length ? PAIR_MS + 400 : 260) + lastDelay, () => setFx((f) => f.filter((q) => !ids.has(q.id))));
       }
       if (o.pairs.length)
         update((d) => {
@@ -150,7 +152,7 @@ export function useGame({
         setSettled(false);
         // A solved level can go on while its last pair is still leaving. A lost game waits for the end.
         const wait = s === 'won' ? MEET_MS + 240 : (o.pairs.length ? PAIR_MS : 0) + 320;
-        later(Math.max(0, o.pairs.length - 1) * PAIR_GAP + wait, () => {
+        later(lastDelay + wait, () => {
           setSettled(true);
           play(s === 'won' ? 'win' : 'over');
         });

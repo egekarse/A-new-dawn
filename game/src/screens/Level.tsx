@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, wi
 import { chapterOf, LEVELS, PER_CHAPTER } from '../data/levels';
 import { debutOf, lessonFor } from '../data/lessons';
 import { useDemo } from '../demo';
-import { levelGame } from '../engine/game';
+import { levelGame, type Pair } from '../engine/game';
 import { hintFor, type Step } from '../engine/hint';
 import { fill, useStrings } from '../i18n';
 import { getData, saveNow, update, useStore, type Attempt } from '../store';
@@ -186,7 +186,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const unlimited = useDemo();
   const limited = index >= FREE_LEVELS && !unlimited;
   const [saved] = useState(() => getData().open[index]);
-  const c = useGame({ start: saved?.game ?? start, history: saved?.past, undoDepth: 50, label: useCallback(() => '', []) });
+  const c = useGame({ start: saved?.game ?? start, history: saved?.past, undoDepth: 50, label: useCallback((p: Pair, nth: number) => (p.chained ? `×${nth + 1}` : ''), []) });
   const undos = useStore((d) => d.open[index]?.undos ?? UNDOS);
   const hints = useStore((d) => d.wallet.hints);
   const [sheet, setSheet] = useState<'restart' | 'undos' | 'hints' | null>(null);
