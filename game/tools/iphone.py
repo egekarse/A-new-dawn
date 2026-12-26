@@ -206,6 +206,10 @@ def play(kind, port):
             lesson()
             for kind_, *cells in level['a']:
                 screen = p.nodes()
+                # On a slow Mac the card of a new rule can come after the look for it above, and lies over the board then.
+                if any(n[0] == 'Got it' for n in screen):
+                    lesson()
+                    screen = p.nodes()
                 if kind_ == 'x':
                     p.cut(screen, w, cells[0])
                     continue
