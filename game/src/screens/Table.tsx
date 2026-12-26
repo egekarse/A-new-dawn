@@ -35,7 +35,6 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
     said.current = log.length;
   }, [c.game, s]);
   const g = c.game;
-  const kinds = hint && hint.kind !== 'x' ? g.tray.findIndex((p) => p?.kind === hint.kind) : -1;
   // One set of values for each piece in the tray. A piece that comes back with undo starts afresh.
   const motions = useRef(new Map<number, Motion>());
   const next = new Map<number, Motion>();
@@ -59,7 +58,7 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
             to={{ x: Math.min(...demo.cells.map((q) => q % g.w)), y: Math.min(...demo.cells.map((q) => Math.floor(q / g.w))) }}
           />
         )}
-        {g.tray.map((p, i) => p && <PieceFace key={p.id} piece={p} rect={slots[i]!} u={u} fits={isNext(g, i) && fitsAnywhere(g, p)} ring={i === kinds || i === c.picked} motion={next.get(p.id)!} />)}
+        {g.tray.map((p, i) => p && <PieceFace key={p.id} piece={p} rect={slots[i]!} u={u} fits={isNext(g, i) && fitsAnywhere(g, p)} ring={(p.kind === hint?.kind && isNext(g, i)) || i === c.picked} motion={next.get(p.id)!} />)}
       </View>
       {g.tray.map(
         (p, i) =>

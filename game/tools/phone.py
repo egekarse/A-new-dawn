@@ -262,6 +262,17 @@ def beside_hint():
     shot('hint-beside')
     if len(left) != 2 or any(i.endswith('piece-1') for i in left):
         raise RuntimeError(f'the piece beside the hint did not go: {left}')
+    # It is a right move, only earlier than in the stored solution. Another hint must not take it back.
+    tap(next(n[2:] for n in nodes() if n[0].startswith('Hint')))
+    time.sleep(1)
+    shot('hint-again')
+    sh('input keyevent BACK')
+    time.sleep(0.8)
+    tap(find('^Level 14$'))
+    time.sleep(1.5)
+    left = [n[1] for n in nodes() if 'piece-' in n[1]]
+    if len(left) != 2:
+        raise RuntimeError(f'the second hint took the move back: {left}')
     sh('input keyevent BACK')
     time.sleep(0.8)
 

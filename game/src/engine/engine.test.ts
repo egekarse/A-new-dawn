@@ -229,3 +229,31 @@ it('lets a piece go in place of its twin where pieces go in order', () => {
   const after = place(g, 1, [10, 11]).game;
   expect([0, 1, 2].map((i) => isNext(after, i))).toEqual([true, false, false]);
 });
+
+it('a hint takes nothing back that was not wrong, and following it always solves the level', () => {
+  let kept = 0;
+  LEVELS.forEach((l, n) => {
+    const start = levelGame(l);
+    // Any piece of the solution first, wherever that is possible.
+    for (const { step } of solutionPath(l)) {
+      const slot = start.tray.findIndex((p, i) => p?.kind === step.kind && isNext(start, i));
+      if (step.kind === 'x' || slot < 0 || step.cells.some((c) => start.cells[c] !== EMPTY)) continue;
+      const line = [start, place(start, slot, step.cells).game];
+      const first = hintFor(l, line[1]!, [start])!;
+      if (!first.undo) kept++;
+      for (let i = 0; i < 40 && status(line.at(-1)!) !== 'won'; i++) {
+        const h = hintFor(l, line.at(-1)!, line.slice(0, -1))!;
+        line.length -= h.undo;
+        const g = line.at(-1)!;
+        line.push(h.step.kind === 'x' ? snip(g, h.step.cells[0]!).game : place(g, g.tray.findIndex((p, k) => p?.kind === h.step.kind && isNext(g, k)), h.step.cells).game);
+      }
+      expect(status(line.at(-1)!), `level ${n + 1}`).toBe('won');
+    }
+  });
+  expect(kept).toBeGreaterThan(300);
+  // Level 16: two bars alike. The second one may go down first, the hint then goes on from there.
+  const l = LEVELS[15]!;
+  const [a, b] = solutionPath(l).map((p) => p.step);
+  const g = levelGame(l);
+  expect(hintFor(l, place(g, 1, b!.cells).game, [g])).toEqual({ undo: 0, step: a });
+});
