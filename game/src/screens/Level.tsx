@@ -348,7 +348,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', gap: 8 }}>
+      <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <IconBtn name="back" label={s.back} onPress={() => go({ name: 'levels' })} />
         <IconBtn name="restart" label={s.restart} disabled={!c.past.length || won || (limited && failed)} onPress={() => (limited ? setSheet('restart') : startOver())} />
         <View style={{ flex: 1 }} />
