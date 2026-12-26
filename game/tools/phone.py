@@ -295,18 +295,20 @@ check('the phone asks about reminders, once back at home', back_home)
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
 
 
+def plays(yes, wait=8):
+    """Waits until the game makes a sound, or none. With nobody touching it that is the music."""
+    pid = sh(f'pidof {PKG}').strip()
+    for _ in range(wait):
+        state = sh('dumpsys audio')
+        on = re.findall(rf'u/pid:\d+/{pid} state:started.*', state)
+        if bool(on) == yes:
+            return state
+        time.sleep(1)
+    raise RuntimeError(f'music {"missing" if yes else "still there"}: {on} {re.findall("(?i)ringer mode.*", state)[:3]}')
+
+
 def music():
     """The music plays on the home screen, makes way for a call, and is quiet as soon as the game is out of sight."""
-    def plays(yes, wait=8):
-        pid = sh(f'pidof {PKG}').strip()
-        for _ in range(wait):
-            state = sh('dumpsys audio')
-            on = re.findall(rf'u/pid:\d+/{pid} state:started.*', state)
-            if bool(on) == yes:
-                return state
-            time.sleep(1)
-        raise RuntimeError(f'music {"missing" if yes else "still there"}: {on} {re.findall("(?i)ringer mode.*", state)[:3]}')
-
     plays(True)
     adb('emu', 'gsm', 'call', '5551234')
     time.sleep(2)
@@ -327,6 +329,8 @@ def music():
 check('music', music)
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
+# It lasts 139 seconds, and that game takes longer.
+check('the music goes round', lambda: plays(True))
 
 
 def lives():

@@ -14,7 +14,7 @@ declare class Focus extends NativeModule<{ onChange: (e: { others: boolean }) =>
 /** Missing in the browser. */
 const focus = requireOptionalNativeModule<Focus>('AudioFocus');
 
-/** The matches lie about 8 dB above this. */
+/** Its loudest moments stay 8 dB below a match. */
 const LOUD = 0.4;
 const COME = 1500;
 const GO = 300;
