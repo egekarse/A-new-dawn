@@ -24,7 +24,7 @@ The catch: every shape works only once per game. The easy ones run out quickly, 
 • Scissors: earn a cut with every larger pair and snip a square out of any shape.
 • An album of all 56 shapes of up to six squares.
 • Hints that take you back to the last good position.
-• Light and dark. Phones, foldables and tablets.
+• Phones, foldables and tablets.
 
 Free to play. Ads are rare, never interrupt a level, and can be removed for good. Endless and Daily never cost a life. No account needed. Works without internet.
 
@@ -50,7 +50,7 @@ Bir parçayı tahtaya sürükle. Başka bir parçaya değerse ikisi tek ve daha 
 • Makas: büyük çiftlerle kesme hakkı kazan, istediğin şekilden bir kare çıkar.
 • Altı kareye kadar 56 şeklin hepsini topladığın bir albüm.
 • Seni son doğru konuma geri götüren ipuçları.
-• Açık ve koyu tema. Telefon, katlanabilir telefon ve tablet.
+• Telefon, katlanabilir telefon ve tablet.
 • Türkçe ve İngilizce.
 
 Oynaması bedava. Reklam seyrek çıkar, bölümün ortasına hiç girmez ve kalıcı olarak kaldırılabilir. Sonsuz ve Günlük can götürmez. Hesap açman gerekmez. İnternetsiz çalışır.

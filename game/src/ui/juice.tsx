@@ -6,7 +6,7 @@ import { num, useLang } from '../i18n';
 import { Icon, type IconName } from './Icon';
 import { useCalm } from './motion';
 import { Txt } from './text';
-import { THEMES, useTheme } from './theme';
+import { THEME, useTheme } from './theme';
 
 /** A number on its way to `to`: it waits `delay` ms and then climbs. It never climbs down, that is simply the new number. */
 export function useClimb(to: number, { from = to, delay = 0, ms = 420 }: { from?: number; delay?: number; ms?: number }) {
@@ -64,7 +64,7 @@ export function Climb({ to, from, delay = 0, ms, label, center, style }: { to: n
 /** The gold label of everything that was won: a trophy, a best score, a goal. */
 export function Gold({ icon, label }: { icon: IconName; label: string }) {
   const t = useTheme();
-  const ink = THEMES.light.ink;
+  const ink = THEME.ink;
   return (
     <View style={{ backgroundColor: t.paper[0], borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
       <Icon name={icon} size={17} color={ink} />

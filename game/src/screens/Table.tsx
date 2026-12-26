@@ -55,7 +55,7 @@ export function Table({ c, layout, hint, demo: shown, coach, teach, finished }: 
       <View style={{ position: 'absolute', left: board.x, top: board.y }}>
         <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} teach={teach} finished={finished} onCut={c.onCut} onCell={taps ? c.onCell : undefined} />
       </View>
-      {!wide && !finished && line - board.y - board.h >= 6 && <View style={{ position: 'absolute', left: board.x, top: line, width: board.w, height: 2, borderRadius: 1, backgroundColor: t.surface }} />}
+      {!wide && !finished && line - board.y - board.h >= 6 && <View style={{ position: 'absolute', left: board.x, top: line, width: board.w, height: 2, borderRadius: 1, backgroundColor: t.line }} />}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         {demo && demoSlot >= 0 && !c.hover && (
           <Demo

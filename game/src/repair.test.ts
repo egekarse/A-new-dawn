@@ -58,7 +58,7 @@ it('leaves out what is broken and keeps the rest', async () => {
   expect(d.open['150']!.past[0]!.under).toBeTruthy();
   expect(Object.keys(d.open)).toEqual(['21', '150']);
   expect(d.wallet).toEqual({ ...NEW_WALLET, hints: 9, noAds: true });
-  expect(d.settings.theme).toBe('system');
+  expect(d.settings.lang).toBe('system');
 });
 it('forgets an attempt at a level that is another one by now', async () => {
   expect((await start({ v: 1, open: { '20': begun(22), '22': begun(22) } })).open).toHaveProperty('22');

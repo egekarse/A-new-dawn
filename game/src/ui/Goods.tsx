@@ -180,10 +180,10 @@ export function AdStage() {
   if (!ad) return null;
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 99, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }]} accessibilityViewIsModal>
-      <Txt kind="title" color={t.bg} center>
+      <Txt kind="title" color={t.onPaper} center>
         {ad.kind === 'rewarded' ? s.adTestReward : s.adTest}
       </Txt>
-      <Txt color={t.bg} center>
+      <Txt color={t.onPaper} center>
         {left > 0 ? left : ' '}
       </Txt>
       <View style={{ position: 'absolute', top: 48, right: 20, opacity: left > 0 && ad.kind === 'interstitial' ? 0 : 1 }}>

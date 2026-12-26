@@ -5,10 +5,8 @@ import type { Link } from './cloud/merge';
 import type { Game } from './engine/game';
 import { repair } from './repair';
 import { NEW_WALLET, type Wallet } from './shop/rules';
-import type { ThemeName } from './ui/theme';
 
 export type Settings = {
-  theme: ThemeName | 'system';
   lang: 'system' | 'en' | 'tr';
   sound: boolean;
   music: boolean;
@@ -73,7 +71,7 @@ export type Data = {
 
 const FRESH: Data = {
   v: 1,
-  settings: { theme: 'system', lang: 'system', sound: true, music: true, haptics: true, numbers: false, calm: false, taps: false, remind: false, offers: false, cloud: true, demo: false },
+  settings: { lang: 'system', sound: true, music: true, haptics: true, numbers: false, calm: false, taps: false, remind: false, offers: false, cloud: true, demo: false },
   solved: [],
   stars: [],
   album: {},
@@ -124,8 +122,6 @@ export async function load() {
     if (raw) {
       const old = JSON.parse(raw) as Partial<Data>;
       if (old.v === 1) data = repair(old, FRESH);
-      // There was a theme between light and dark until 25 December 2026.
-      if (!['system', 'light', 'dark'].includes(data.settings.theme)) data = { ...data, settings: { ...data.settings, theme: 'dark' } };
       // Music came on 27 December 2026. Whoever had the sound off does not want it either.
       if (old.settings?.sound === false && old.settings.music === undefined) data = { ...data, settings: { ...data.settings, music: false } };
     }

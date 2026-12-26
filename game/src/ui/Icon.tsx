@@ -3,9 +3,9 @@ import { memo } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Path, SvgXml } from 'react-native-svg';
 import { ART, type ArtName } from './art';
-import { FONT, THEMES, useTheme } from './theme';
+import { FONT, THEME, useTheme } from './theme';
 
-const PRINT = THEMES.light.print;
+const PRINT = THEME.print;
 
 export const PLAY = 'M11 13.5Q11 3.5 19.8 8.5L56 28Q63 32 56 36L19.8 55.5Q11 60.5 11 50.5Z';
 /** The lock as one shape, for pictures that hold many. */
@@ -39,11 +39,9 @@ const SIGNS = {
 
 export type IconName = keyof typeof SIGNS;
 
-/** A picture from the design files. Some are drawn a second time for the dark theme. */
+/** A picture from the design files. */
 export const Art = memo(function Art({ name, size }: { name: ArtName; size: number }) {
-  const dark = useTheme().name === 'dark';
-  const own = `${name}Dark` as ArtName;
-  return <SvgXml xml={ART[dark && own in ART ? own : name]} width={size} height={size} />;
+  return <SvgXml xml={ART[name]} width={size} height={size} />;
 });
 
 /** Without a colour a thing that is painted comes as its picture. With one it is a plain sign, for words and buttons in one colour. */

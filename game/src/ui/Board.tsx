@@ -307,7 +307,7 @@ function PairFx({ g, u, pair, delay, label, fresh, last, kick, z }: { g: Game; u
               <Gold icon="trophy" label={label ? `${s.newTrophy}  ${label}` : s.newTrophy} />
             ) : (
               <View style={{ backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}>
-                <Txt kind="button" color={t.bg} numberOfLines={1}>
+                <Txt kind="button" color={t.onPaper} numberOfLines={1}>
                   {label}
                 </Txt>
               </View>

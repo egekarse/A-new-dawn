@@ -8,14 +8,12 @@ import { cloud } from '../cloud/cloud';
 import { remind } from '../remind/remind';
 import { ads } from '../shop/ads';
 import { TEST_SHOP } from '../shop/ids';
-import Svg, { Path } from 'react-native-svg';
 import { Btn, Drawer, Toggle } from '../ui/controls';
 import { Icon } from '../ui/Icon';
 import { Logo } from '../ui/Logo';
 import { Presence } from '../ui/motion';
-import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
-import { edgeOf, THEMES, useTheme, type ThemeName } from '../ui/theme';
+import { useTheme } from '../ui/theme';
 import type { Go } from './nav';
 import { Rules } from '../ui/Rules';
 import { Page } from './Page';
@@ -23,8 +21,8 @@ import { Page } from './Page';
 /** The public address, the same as in the privacy text. */
 const MAIL = 'aegeanworks.studio@gmail.com';
 
-const Head = ({ children }: { children: string }) => (
-  <Txt kind="title" accessibilityRole="header" style={{ fontSize: 20, lineHeight: 28, marginTop: 24, marginBottom: 10 }}>
+const Head = ({ children, first }: { children: string; first?: boolean }) => (
+  <Txt kind="title" accessibilityRole="header" style={{ fontSize: 20, lineHeight: 28, marginTop: first ? 0 : 24, marginBottom: 10 }}>
     {children}
   </Txt>
 );
@@ -36,7 +34,7 @@ function Group({ children }: { children: ReactNode }) {
   return (
     <View style={{ backgroundColor: t.raised, borderRadius: 17, paddingHorizontal: 18 }}>
       {rows.map((row, i) => (
-        <View key={i} style={i ? { borderTopWidth: 1.5, borderColor: t.name === 'dark' ? t.line : t.surface } : undefined}>
+        <View key={i} style={i ? { borderTopWidth: 1.5, borderColor: t.line } : undefined}>
           {row}
         </View>
       ))}
@@ -67,32 +65,6 @@ function Row({ label, value, onPress }: { label: string; value?: string; onPress
       </Txt>
       {value && <Txt kind="small" style={{ fontSize: 16, lineHeight: 21 }}>{value}</Txt>}
       <Icon name="next" size={19} color={t.ink} />
-    </Pressable>
-  );
-}
-
-/** What each theme looks like: a small board with three pieces on it. */
-const SCENE: [number, readonly (readonly [number, number])[]][] = [[3, [[1, 0], [0, 1], [1, 1], [2, 1]]], [1, [[3, 0], [4, 0]]], [0, [[4, 2]]]];
-function ThemeCard({ name, on, onPress }: { name: ThemeName; on: boolean; onPress: () => void }) {
-  const s = useStrings();
-  const t = useTheme();
-  const look = THEMES[name];
-  const u = 23;
-  return (
-    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityLabel={name === 'light' ? s.light : s.dark} accessibilityState={{ checked: on }} style={{ flex: 1, borderRadius: 17, padding: 7, borderWidth: 3, borderColor: on ? t.accent : t.raised, backgroundColor: t.raised }}>
-      <View style={{ borderRadius: 11, backgroundColor: look.bg, alignItems: 'center', paddingVertical: 12, overflow: 'hidden' }}>
-        <Svg width={5 * u} height={3 * u + 2}>
-          <Path d={Array.from({ length: 15 }, (_, i) => outline([[i % 5, Math.floor(i / 5)]], u, 1.2, 5, 0)).join('')} fill={look.well} />
-          {SCENE.map(([k, cells]) => {
-            const d = outline(cells, u, 1.2, 5, 3);
-            return [<Path key={`${k} edge`} d={d} fill={edgeOf(look.paper[k]!)} transform="translate(0 1.9)" />, <Path key={k} d={d} fill={look.paper[k]} />];
-          })}
-        </Svg>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingTop: 9, paddingBottom: 5 }}>
-        <Txt kind="button">{name === 'light' ? s.light : s.dark}</Txt>
-        <View style={{ width: 23, height: 23, borderRadius: 12, borderWidth: 2, borderColor: on ? t.card[3] : t.soft, backgroundColor: on ? t.card[3] : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on && <Icon name="check" size={12} color="#FFFFFF" />}</View>
-      </View>
     </Pressable>
   );
 }
@@ -174,18 +146,7 @@ export function SettingsScreen({ go }: { go: Go }) {
   return (
     <>
       <Page title={s.settings} go={go} max={480}>
-        <Txt kind="title" accessibilityRole="header" style={{ fontSize: 20, lineHeight: 28, marginBottom: 10 }}>
-          {s.look}
-        </Txt>
-        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }} accessibilityRole="radiogroup" accessibilityLabel={s.theme}>
-          {(['light', 'dark'] as const).map((n) => (
-            <ThemeCard key={n} name={n} on={t.name === n} onPress={() => setSetting('theme', n)} />
-          ))}
-        </View>
-        <Group>
-          <Flag label={s.followPhone} value={v.theme === 'system'} onPick={(x) => setSetting('theme', x ? 'system' : t.name)} />
-        </Group>
-        <Head>{s.soundAnd}</Head>
+        <Head first>{s.soundAnd}</Head>
         <Group>
           {flag(s.sound, 'sound')}
           {flag(s.music, 'music')}

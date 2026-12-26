@@ -1,9 +1,7 @@
 import { createContext, useContext } from 'react';
 
-export type ThemeName = 'light' | 'dark';
-
 export type Theme = {
-  name: ThemeName;
+  /** What everything lies on. */
   bg: string;
   /** Board and card surface. */
   surface: string;
@@ -24,7 +22,7 @@ export type Theme = {
   card: readonly string[];
   /** Text on paper colours. */
   onPaper: string;
-  /** Text on the pale and the yellow cards, in both themes. */
+  /** Text on the pale and the yellow cards. */
   print: string;
   /** For words. Buttons take a card colour. */
   accent: string;
@@ -34,48 +32,37 @@ export type Theme = {
   help: { undo: readonly [string, string]; hint: readonly [string, string]; restart: readonly [string, string] };
 };
 
-/** Every colour here comes from the design files. The same paper lies on a light and on a dark table. */
+/** Every colour of the pieces comes from the design files. */
 const PAPER = ['#FFB320', '#FB593D', '#F05491', '#3F58F4', '#0AB187', '#9149D8', '#23B9D6', '#B52C63'] as const;
 /** The same colours for cards and buttons: calmer, and dark enough for the words on them. */
 const CARD = ['#FFD153', '#F9563C', '#E2487F', '#374DE0', '#048C74', '#8541CC', '#23C7AC', '#A32652'] as const;
-const FIXED = { paper: PAPER, card: CARD, onPaper: '#FFF8EF', print: '#251C3A' } as const;
 
-export const THEMES: Record<ThemeName, Theme> = {
-  light: {
-    ...FIXED,
-    name: 'light',
-    bg: '#FFF6EE',
-    surface: '#F2E5DB',
-    under: '#E2D5CB',
-    raised: '#FFFFFF',
-    well: '#E8D7CA',
-    ink: '#281A38',
-    soft: '#776477',
-    line: '#EADBD0',
-    stone: '#B09B92',
-    stoneEdge: '#8A756E',
-    accent: '#374BE3',
-    done: ['#D4F3E7', '#ADDDCC', '#067858'],
-    help: { undo: ['#BFF3E8', '#A7D6D2'], hint: ['#FFEAB2', '#DFCEA3'], restart: ['#DCE1FF', '#BCC4F0'] },
-  },
-  dark: {
-    ...FIXED,
-    name: 'dark',
-    bg: '#171322',
-    surface: '#2D263D',
-    under: '#0C0B15',
-    raised: '#2D263D',
-    well: '#393048',
-    ink: '#FFF5E9',
-    soft: '#C0ADC9',
-    line: '#3B324E',
-    stone: '#6F6287',
-    stoneEdge: '#443A57',
-    accent: '#8593FF',
-    done: ['#153F3B', '#0E2F2C', '#67E5BE'],
-    help: { undo: ['#17464A', '#090A18'], hint: ['#514133', '#090A18'], restart: ['#2C3470', '#090A18'] },
-  },
+/** The ground of every screen. The splash screen in app.json has the same colour. A drawn ground would go behind the screens in App.tsx. */
+const GROUND = '#A9DCEB';
+
+/** Windows and cards that lie over a screen: warm paper on the blue ground. */
+export const WINDOW: Theme = {
+  paper: PAPER,
+  card: CARD,
+  onPaper: '#FFF8EF',
+  print: '#251C3A',
+  bg: '#FFF6EE',
+  surface: '#F2E5DB',
+  under: '#E2D5CB',
+  raised: '#FFFFFF',
+  well: '#E8D7CA',
+  ink: '#281A38',
+  soft: '#776477',
+  line: '#EADBD0',
+  stone: '#B09B92',
+  stoneEdge: '#8A756E',
+  accent: '#374BE3',
+  done: ['#D4F3E7', '#ADDDCC', '#067858'],
+  help: { undo: ['#BFF3E8', '#A7D6D2'], hint: ['#FFEAB2', '#DFCEA3'], restart: ['#DCE1FF', '#BCC4F0'] },
 };
+
+/** The one theme of the game. The board has the same colours on the ground as in a window. */
+export const THEME: Theme = { ...WINDOW, bg: GROUND, surface: '#FFF6EE', under: '#7DBBD0', soft: '#4E4260', line: '#86C5D8', done: ['#D4F3E7', '#7CC5AE', '#067858'] };
 
 /** Shapes not found yet: visible, but clearly not paper. */
 export const offColor = (t: Theme) => mix(t.well, t.ink, 0.1);
@@ -96,7 +83,7 @@ export function mix(a: string, b: string, k: number): string {
 /** The cut edge of the paper, seen under the face. */
 export const edgeOf = (color: string) => mix(color, '#24204A', 0.22);
 
-export const ThemeContext = createContext<Theme>(THEMES.light);
+export const ThemeContext = createContext<Theme>(THEME);
 export const useTheme = () => useContext(ThemeContext);
 
 export const FONT = { regular: 'DMSans_600SemiBold', bold: 'DMSans_700Bold', heavy: 'DMSans_800ExtraBold' } as const;

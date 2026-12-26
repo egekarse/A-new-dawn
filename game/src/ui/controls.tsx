@@ -9,7 +9,7 @@ import { DayIcon, Icon, type IconName } from './Icon';
 import { Nudge } from './juice';
 import { COME, GO, useCalm, useLeaving } from './motion';
 import { Txt } from './text';
-import { edgeOf, mix, useTheme } from './theme';
+import { edgeOf, mix, ThemeContext, useTheme, WINDOW } from './theme';
 
 /** A card with a hard lower edge. */
 export function Slab({ face, edge, r = 20, deep = 3, style, children }: { face: string; edge?: string; r?: number; deep?: number; /** Of the face. */ style?: StyleProp<ViewStyle>; children?: ReactNode }) {
@@ -167,7 +167,7 @@ export function HelpBtn({ kind, label, word = label, left, disabled, nudge, acti
               </Nudge>
             </View>
             {left !== undefined && (
-              <View style={{ position: 'absolute', right: -7, top: -5, minWidth: 25, height: 25, borderRadius: 13, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: t.name === 'dark' ? t.bg : edge }}>
+              <View style={{ position: 'absolute', right: -7, top: -5, minWidth: 25, height: 25, borderRadius: 13, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: edge }}>
                 <Txt kind="small" color={t.print} maxFontSizeMultiplier={1} style={{ fontSize: 13, lineHeight: 17 }}>
                   {left}
                 </Txt>
@@ -201,7 +201,7 @@ function useBack(onClose: (() => void) | undefined, leaving: boolean) {
 
 /** A card that rises from the bottom edge, or sits in the middle on wide screens. For the cards that teach a rule, where the board stays in sight above them, and for the settings. */
 export function Drawer({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  const t = useTheme();
+  const t = WINDOW;
   const calm = useCalm();
   const leaving = useLeaving();
   const { width, height } = useWindowDimensions();
@@ -225,7 +225,7 @@ export function Drawer({ children, onClose }: { children: ReactNode; onClose: ()
       </Animated.View>
       <Animated.View style={[{ width: '100%', maxWidth: 520, backgroundColor: t.bg, maxHeight: height - inset.top - 24, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderBottomLeftRadius: low, borderBottomRightRadius: low }, card]}>
         <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 24 + (wide ? 0 : inset.bottom), gap: 14 }} bounces={false}>
-          {children}
+          <ThemeContext.Provider value={WINDOW}>{children}</ThemeContext.Provider>
         </ScrollView>
       </Animated.View>
     </View>
@@ -258,7 +258,7 @@ export function Sheet({
   onClose?: () => void;
   beside?: { x: number; w: number } | true;
 }) {
-  const t = useTheme();
+  const t = WINDOW;
   const s = useStrings();
   const calm = useCalm();
   const leaving = useLeaving();
@@ -268,9 +268,6 @@ export function Sheet({
   const wide = next ? Math.min(next.w, 380) : Math.min(372, width - 36);
   const face = tone ?? t.card[3]!;
   const words = face === t.card[0] ? t.print : t.onPaper;
-  // On the dark table the window is a shade lighter than the screen behind it.
-  const dark = t.name === 'dark';
-  const paper = dark ? mix(t.bg, '#FFFFFF', 0.07) : t.bg;
   /** The veil and the way out. */
   const v = useSharedValue(0);
   const pop = useSharedValue(calm ? 1 : 0);
@@ -304,10 +301,10 @@ export function Sheet({
             </Txt>
           </Slab>
         </View>
-        <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: dark ? mix(t.bg, '#FFFFFF', 0.24) : t.under, paddingBottom: 6 }}>
-          <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: paper, overflow: 'hidden' }}>
+        <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: t.under, paddingBottom: 6 }}>
+          <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: t.bg, overflow: 'hidden' }}>
             <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 44, paddingBottom: 22, gap: 14 }} bounces={false}>
-              {children}
+              <ThemeContext.Provider value={WINDOW}>{children}</ThemeContext.Provider>
             </ScrollView>
           </View>
           {onClose && (

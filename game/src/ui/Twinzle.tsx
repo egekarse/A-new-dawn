@@ -7,7 +7,7 @@ import { Blob, PAD } from './Blob';
 import { clock, glide, stage, startClock, TW, whenNamed } from './intro';
 import { Drawn, WORDS, type Part } from './Logo';
 import { MARK_H, MARK_L, MARK_R } from './mark';
-import { edgeOf, mix, THEMES, useTheme } from './theme';
+import { edgeOf, mix, THEME, useTheme } from './theme';
 
 /** As large as on the start picture, see Opening.tsx. */
 const U = 32;
@@ -90,8 +90,8 @@ function Scrap({ s, b, color }: { s: (typeof SCRAPS)[number]; b: number; color: 
 const spot = (x: number, b: number) => ({ position: 'absolute' as const, left: x * b, top: 0 });
 
 /** The start picture always has the light colours. */
-const coral = THEMES.light.paper[1]!;
-const blue = THEMES.light.paper[3]!;
+const coral = THEME.paper[1]!;
+const blue = THEME.paper[3]!;
 
 /** The mark. Its halves close up, the second hides behind the first, and there is one T. */
 function First({ b, goal }: { b: number; goal: Goal | null }) {
