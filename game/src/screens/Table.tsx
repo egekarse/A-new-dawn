@@ -27,7 +27,8 @@ export function Table({ c, layout, hint, demo, teach, finished }: { c: Controlle
   const numbers = useStore((d) => d.settings.numbers);
   const { board, u, slots, tray, wide } = layout;
   const t = useTheme();
-  const line = tray.y + 2;
+  // Between the two, with some air to a long piece that stands upright.
+  const line = tray.y - Math.min(10, (tray.y - board.y - board.h) / 2);
   const taps = useTaps();
   const s = useStrings();
   const said = useRef(c.game.log.length);
