@@ -1,4 +1,4 @@
-import { getLocales } from 'expo-localization';
+import { getCalendars, getLocales } from 'expo-localization';
 import type { LessonId } from './data/lessons';
 import type { NoteKey } from './remind/plan';
 import { getData, useStore } from './store';
@@ -514,6 +514,9 @@ export type Strings = typeof en;
 export type Lang = 'en' | 'tr';
 
 const phoneLang = (): Lang => (getLocales()[0]?.languageCode === 'tr' ? 'tr' : 'en');
+
+/** Whether the settings offer Turkish at all: only to someone who reads it on this phone, or whose phone is set to Türkiye. Everyone else has a game in English and nothing to choose. */
+export const turkishHere = (): boolean => getLocales().some((l) => l.languageCode === 'tr' || l.regionCode === 'TR') || getCalendars().some((c) => c.timeZone === 'Europe/Istanbul' || c.timeZone === 'Turkey');
 
 export const useLang = (): Lang => {
   const lang = useStore((s) => s.settings.lang);

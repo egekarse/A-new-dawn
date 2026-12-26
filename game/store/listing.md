@@ -24,7 +24,6 @@ The catch: every shape works only once per game. The easy ones run out quickly, 
 • An album of all 56 shapes of up to six squares.
 • Hints that take you back to the last good position.
 • Light and dark. Phones, foldables and tablets.
-• English and Turkish.
 
 Free to play. Ads are rare, never interrupt a level, and can be removed for good. Endless and Daily never cost a life. No account needed. Works without internet.
 

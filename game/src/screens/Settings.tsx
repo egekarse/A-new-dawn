@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 import { DEMO } from '../demo';
-import { fill, useStrings } from '../i18n';
+import { fill, useStrings, turkishHere } from '../i18n';
 import { resetProgress, setSetting, useStore, type Settings } from '../store';
 import { cloud } from '../cloud/cloud';
 import { remind } from '../remind/remind';
@@ -116,7 +116,7 @@ export function SettingsScreen({ go }: { go: Go }) {
     <>
       <Page title={s.settings} go={go} max={480}>
         <Choice<Settings['theme']> label={s.theme} value={v.theme} options={[['system', s.system], ['light', s.light], ['dark', s.dark]]} onPick={(x) => setSetting('theme', x)} />
-        <Choice<Settings['lang']> label={s.language} value={v.lang} options={[['system', s.system], ['en', 'English'], ['tr', 'Türkçe']]} onPick={(x) => setSetting('lang', x)} />
+        {(v.lang === 'tr' || turkishHere()) && <Choice<Settings['lang']> label={s.language} value={v.lang} options={[['system', s.system], ['en', 'English'], ['tr', 'Türkçe']]} onPick={(x) => setSetting('lang', x)} />}
         {flag(s.sound, 'sound')}
         {Platform.OS !== 'web' && flag(s.haptics, 'haptics')}
         {remind.can && (
