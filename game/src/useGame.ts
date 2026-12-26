@@ -131,9 +131,9 @@ export function useGame({
         add.push({ id: ++fxId.current, kind: 'pair', pair, delay, label: label(pair, i), fresh });
         later(delay + 130, () => play('fly'));
         later(delay + MEET_MS - 20, () => {
-          // Every further pair of a chain sounds a step higher.
+          // Every further pair of a chain sounds a step higher and lands harder.
           play(pairSound(pair.chained ? o.pairs[0]!.size + i : pair.size));
-          feel.meet(pair.size);
+          feel.meet(pair.size + i);
           if (pair.family) later(260, () => play('family'));
           else if (fresh) later(300, () => play('new'));
         });

@@ -43,6 +43,12 @@ export const PAIR_MS = 860;
 export const MEET_MS = 480;
 /** The moment a stone lands, if the pair leaves one. */
 export const STONE_MS = 900;
+/** How much longer the words about a shape that is new stay. */
+export const FRESH_MS = 500;
+
+/** How far the board gives, and which way. */
+const newKick = () => ({ v: makeMutable(0), x: makeMutable(0), y: makeMutable(0) });
+
 /** Between two pairs of one move, and between a pair and the one that comes out from under it. */
 const PAIR_GAP = 300;
 const CHAIN_GAP = 620;
@@ -52,12 +58,6 @@ export function delaysOf(pairs: readonly Pair[]): number[] {
   let at = 0;
   return pairs.map((p, i) => (at += !i ? 0 : p.chained ? CHAIN_GAP : PAIR_GAP));
 }
-
-/** How much longer the words about a shape that is new stay. */
-export const FRESH_MS = 500;
-
-/** How far the board gives, and which way. */
-const newKick = () => ({ v: makeMutable(0), x: makeMutable(0), y: makeMutable(0) });
 
 const place = (cells: readonly (readonly [number, number])[], u: number) => {
   const b = bounds(cells);
@@ -205,7 +205,7 @@ function StoneDrop({ v, g, u, cell }: { v: SharedValue<number>; g: Game; u: numb
 }
 
 /** The new shape turns, lands on its twin and both are gone. Shows why the two are the same. */
-function PairFx({ g, u, pair, delay, label, z, fresh, last, kick }: { g: Game; u: number; pair: Pair; delay: number; label: string; z: number; fresh: boolean; /** The level ends with it, and the wave of the end takes over. */ last: boolean; kick: ReturnType<typeof newKick> }) {
+function PairFx({ g, u, pair, delay, label, fresh, last, kick, z }: { g: Game; u: number; pair: Pair; delay: number; label: string; fresh: boolean; /** The level ends with it, and the wave of the end takes over. */ last: boolean; kick: ReturnType<typeof newKick>; z: number }) {
   const t = useTheme();
   const s = useStrings();
   const calm = useCalm();
@@ -449,7 +449,7 @@ export function Board({
         {/* What comes out from under a pair lies below it until it has left. */}
         {fx.map((f, i) =>
           f.kind === 'pair' ? (
-            <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} z={5 + fx.length - i} fresh={!!f.fresh} last={!!finished && f === lastPair} kick={kick} />
+            <PairFx key={f.id} g={g} u={u} pair={f.pair} delay={f.delay} label={f.label} fresh={!!f.fresh} last={!!finished && f === lastPair} kick={kick} z={5 + fx.length - i} />
           ) : f.kind === 'fade' ? (
             <Fade key={f.id} g={g} u={u} look={f.look} cells={f.cells} size={f.size} />
           ) : null,

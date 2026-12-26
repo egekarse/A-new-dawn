@@ -10,13 +10,14 @@ import { getData, update, useStore } from '../store';
 import { feel } from '../feel';
 import { play } from '../sound';
 import { ads } from '../shop/ads';
-import { GOAL_HINTS, LONG_GAME } from '../shop/rules';
+import { giftOf, GOAL_HINTS, LONG_GAME } from '../shop/rules';
 import { wallet } from '../shop/wallet';
 import { Btn, IconBtn, Sheet } from '../ui/controls';
 import { LessonCard } from '../ui/Lesson';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
 import { BAR_H, GoalBar } from '../ui/GoalBar';
+import { useGiftText } from '../ui/Gifts';
 import { Strip } from '../ui/Strip';
 import { MEET_MS } from '../ui/Board';
 import { Climb, Gold, Pop } from '../ui/juice';
@@ -130,6 +131,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     if (!over || !c.settled) return;
     if (!daily || joins) {
       if (daily && g.score >= (goal ?? Infinity)) wallet.addHints(GOAL_HINTS);
+      if (daily && !past && !getData().results.some((r) => r.day === day)) wallet.gift(giftOf(streakOf([...getData().results, { day, score: 0, log: [] }], day)));
       wallet.finished(LONG_GAME);
     }
     update((d) => {
@@ -154,6 +156,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     c.restart(fresh());
     setSheet(null);
   };
+  const giftText = useGiftText();
+  const streak = streakOf(results, day);
   const left = (g.deck ?? 0) + g.tray.filter(Boolean).length;
   const newBest = !daily && over && great(g);
   /** How far away the best score or the goal still was. */
@@ -288,6 +292,11 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
             </View>
             {daily && !past && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
+            {daily && !past && joins && played.has(day) && (
+              <Txt kind="button" center>
+                {`${fill(s.giftDay, { n: streak })}: ${giftText(giftOf(streak))}`}
+              </Txt>
+            )}
             {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
             {daily ? <Btn label={s.calendar} icon="calendar" quiet onPress={() => go({ name: 'days', day })} /> : <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />}
           </Sheet>
