@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the levels from 151 on: python3 tools/more-levels.py [seconds per chapter]
+"""Makes the levels after the chapter Layers, 166 to 315: python3 tools/more-levels.py [seconds per chapter]
 
 Runs the generators from 12 on of tools/levelgen.cpp, lets the bots of tools/try-levels.cpp measure a shortlist, and picks
 fifteen levels for each chapter along a curve that rises in three waves: every fifth level is a peak, the next one a rest.
