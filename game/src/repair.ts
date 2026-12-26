@@ -14,10 +14,11 @@ const playable = (g: Game | null | undefined): g is Game =>
   [g.cells, g.tray, g.used, g.log].every(Array.isArray) &&
   g.cells.length === g.w * g.h &&
   g.cells.every(number) &&
+  (g.under === undefined || (Array.isArray(g.under) && g.under.every((c) => g.cells[c]! > 0))) &&
   g.tray.every((p) => p === null || (!!p && p.kind in PIECES && number(p.rot) && number(p.id)));
 
 /** What a level looks like before the first move, however its pieces are turned. */
-const beginning = (g: Game) => JSON.stringify([g.w, g.h, g.cells.map((c) => Math.min(c, 1)), g.tray.map((p) => p?.kind), g.snips, g.used, !!g.inOrder]);
+const beginning = (g: Game) => JSON.stringify([g.w, g.h, g.cells.map((c) => Math.min(c, 1)), g.under ?? [], g.tray.map((p) => p?.kind), g.snips, g.used, !!g.inOrder]);
 
 /** An attempt at a level that is another one by now would show the old board under the new number, and no hint would fit. */
 const current = (a: Attempt | undefined, index: string): boolean => {

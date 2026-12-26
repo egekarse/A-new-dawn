@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { addLives, adDue, adShown, canSpend, canWatch, finished, giftOf, giftsHad, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, regain, spendLife, startOffer, watched } from './rules';
+import { giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, regain, spendLife, startOffer, watched } from './rules';
 
 const T0 = 1_800_000_000_000;
 const D = '2027-01-15';

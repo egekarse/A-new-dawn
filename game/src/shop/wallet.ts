@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { dayKey } from '../days';
 import { demoOn } from '../demo';
 import { getData, saveNow, update, useStore } from '../store';
-import { addLives, adDue, adShown, canSpend, finished, grant, grown, MAX_LIVES, regain, spendLife, watched, type Gift, type Wallet } from './rules';
+import { adDue, adShown, addLives, canSpend, finished, grant, grown, MAX_LIVES, regain, spendLife, watched, type Gift, type Wallet } from './rules';
 
 const change = (f: (w: Wallet) => Wallet) => update((d) => ({ wallet: f(d.wallet) }));
 

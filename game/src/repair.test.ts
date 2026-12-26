@@ -41,14 +41,16 @@ it('leaves out what is broken and keeps the rest', async () => {
     endless: cut(newGame('endless', 7)),
     daily: { day: '2026-12-26' },
     results: [null, { day: '2026-12-25', score: 80, log: [1] }],
-    open: { '20': { ...begun(20), past: [null] }, '21': begun(21), '9999': begun(3) },
+    open: { '20': { ...begun(20), past: [null] }, '21': begun(21), '150': begun(150), '151': { ...begun(151), game: { ...begun(151).game, under: 'x' } }, '9999': begun(3) },
     wallet: { lives: null, hints: 9, receipts: 'x', noAds: true },
     settings: null,
   });
   expect(d.solved).toEqual([0, 4]);
   expect([d.best, d.endless, d.daily, d.album]).toEqual([0, null, null, {}]);
   expect(d.results).toHaveLength(1);
-  expect(Object.keys(d.open)).toEqual(['21']);
+  // Level 151 is the first one with a second sheet of paper on some squares.
+  expect(d.open['150']!.past[0]!.under).toBeTruthy();
+  expect(Object.keys(d.open)).toEqual(['21', '150']);
   expect(d.wallet).toEqual({ ...NEW_WALLET, hints: 9, noAds: true });
   expect(d.settings.theme).toBe('system');
 });
