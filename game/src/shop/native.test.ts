@@ -1,0 +1,150 @@
+/** The phone's side of the shop and of the ads, with a made-up store and made-up ads behind it. */
+import { beforeEach, expect, it, vi } from 'vitest';
+
+type P = { id: string; productId: string; purchaseToken?: string; purchaseState: string; isAcknowledgedAndroid?: boolean };
+const store = vi.hoisted(() => ({ os: 'android', owned: [] as unknown[], pending: [] as unknown[], finished: [] as string[], finish: async (_: string) => {}, request: async () => {}, bought: [] as ((p: unknown) => void)[], error: [] as ((e: unknown) => void)[] }));
+vi.mock('react-native', () => ({ Platform: { get OS() { return store.os; } } }));
+vi.mock('react', () => ({ useEffect: () => {}, useState: () => [0, () => {}], useSyncExternalStore: () => null }));
+vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: {} } } }));
+vi.mock('expo-localization', () => ({ getLocales: () => [], getCalendars: () => [] }));
+vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
+vi.mock('expo-iap', () => ({
+  initConnection: async () => true,
+  fetchProducts: async () => [],
+  getAvailablePurchases: async () => store.owned,
+  getPendingTransactionsIOS: async () => store.pending,
+  finishTransaction: async ({ purchase, isConsumable }: { purchase: P; isConsumable: boolean }) => {
+    await store.finish(purchase.id);
+    store.finished.push(`${purchase.id} ${isConsumable ? 'used up' : 'kept'}`);
+  },
+  purchaseUpdatedListener: (f: (p: unknown) => void) => void store.bought.push(f),
+  purchaseErrorListener: (f: (e: unknown) => void) => void store.error.push(f),
+  requestPurchase: () => store.request(),
+}));
+
+const ad = vi.hoisted(() => ({ shown: [] as string[], load: true }));
+vi.mock('react-native-google-mobile-ads', () => {
+  class Ad {
+    on = new Map<string, (() => void)[]>();
+    constructor(public kind: string) {}
+    addAdEventListener(t: string, f: () => void) {
+      this.on.set(t, [...(this.on.get(t) ?? []), f]);
+    }
+    say(t: string) {
+      this.on.get(t)?.forEach((f) => f());
+    }
+    load() {
+      if (ad.load) this.say('loaded');
+    }
+    async show() {
+      ad.shown.push(this.kind);
+      this.say('earned');
+      this.say('closed');
+    }
+  }
+  class RewardedAd extends Ad {
+    static createForAdRequest = () => new RewardedAd('rewarded');
+  }
+  class InterstitialAd extends Ad {
+    static createForAdRequest = () => new InterstitialAd('interstitial');
+  }
+  return { default: () => ({ setRequestConfiguration: async () => {}, initialize: async () => {} }), RewardedAd, InterstitialAd, AdEventType: { LOADED: 'loaded', ERROR: 'error', CLOSED: 'closed' }, RewardedAdEventType: { LOADED: 'loaded', EARNED_REWARD: 'earned' }, AdsConsent: { gatherConsent: async () => ({ canRequestAds: true }) }, AdsConsentPrivacyOptionsRequirementStatus: {}, MaxAdContentRating: {}, TestIds: {} };
+});
+
+const soon = () => new Promise((r) => setTimeout(r, 5));
+const bought = (id: string, productId: string, more: Partial<P> = {}): P => ({ id, productId, purchaseToken: `token ${id}`, purchaseState: 'purchased', isAcknowledgedAndroid: false, ...more });
+async function phone() {
+  vi.resetModules();
+  Object.assign(store, { bought: [], error: [], finished: [] });
+  const { billing } = await import('./billing.native');
+  const { getData } = await import('../store');
+  billing.start();
+  await soon();
+  return { billing, w: () => getData().wallet };
+}
+
+beforeEach(() => {
+  vi.stubGlobal('__DEV__', false);
+  Object.assign(store, { os: 'android', owned: [], pending: [], finish: async () => {}, request: async () => {} });
+  Object.assign(ad, { shown: [], load: true });
+});
+
+it('hands out what was paid for but never arrived', async () => {
+  store.owned = [bought('u', 'ultimate')];
+  const { w } = await phone();
+  expect(w()).toMatchObject({ ultimate: true, noAds: true });
+  expect(w().lives).toBeGreaterThan(5);
+  expect(store.finished).toEqual(['u kept']);
+});
+it('brings back only what lasts on a new phone, on both systems', async () => {
+  store.owned = [bought('u', 'ultimate', { isAcknowledgedAndroid: true }), bought('n', 'no_ads', { isAcknowledgedAndroid: true })];
+  const a = await phone();
+  expect(a.w()).toMatchObject({ ultimate: true, noAds: true, lives: 5, hints: 5, freeUntil: 0 });
+  expect(store.finished).toEqual([]);
+  store.os = 'ios';
+  store.owned = [bought('u', 'ultimate')];
+  const b = await phone();
+  expect(b.w()).toMatchObject({ ultimate: true, noAds: true, lives: 5, hints: 5, freeUntil: 0 });
+  store.pending = store.owned;
+  expect((await phone()).w().lives).toBeGreaterThan(5);
+});
+it('does not let one stubborn purchase hold up the others', async () => {
+  store.owned = [bought('l', 'lives_5'), bought('n', 'no_ads')];
+  store.finish = async (id) => {
+    if (id === 'l') throw new Error('no network');
+  };
+  const { billing, w } = await phone();
+  expect(w().noAds).toBe(true);
+  const { lives } = w();
+  expect(await billing.restore()).toBe(true);
+  expect(w().lives).toBe(lives);
+});
+it('says cancelled for a cancelled purchase, whichever answer comes first', async () => {
+  store.request = () => Promise.reject({ code: 'user-cancelled' });
+  const { billing } = await phone();
+  expect(await billing.buy('no_ads')).toBe('cancelled');
+  store.request = () => Promise.reject({ code: 'network-error' });
+  expect(await billing.buy('no_ads')).toBe('failed');
+});
+it('brings a purchase that is already owned instead of an error', async () => {
+  const { billing, w } = await phone();
+  store.owned = [bought('n', 'no_ads', { isAcknowledgedAndroid: true })];
+  store.request = () => Promise.reject({ code: 'already-owned' });
+  expect(await billing.buy('no_ads')).toBe('done');
+  expect(w().noAds).toBe(true);
+});
+it('reports a purchase that was handed out as done, also when the store does not answer after it', async () => {
+  const { billing, w } = await phone();
+  store.finish = () => Promise.reject(new Error('no network'));
+  store.request = async () => store.bought.forEach((f) => f(bought('h', 'hints_5')));
+  expect(await billing.buy('hints_5')).toBe('done');
+  expect(w().hints).toBeGreaterThan(5);
+});
+it('listens once, also when Android builds the window again', async () => {
+  const { billing } = await phone();
+  billing.start();
+  await soon();
+  expect([store.bought.length, store.error.length]).toEqual([1, 1]);
+});
+
+it('never makes anyone wait for an ad between levels, also when the one at hand is too old', async () => {
+  vi.resetModules();
+  const { ads } = await import('./ads.native');
+  ads.prepare();
+  await soon();
+  expect(await ads.show('interstitial')).toBe(true);
+  const now = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60 * 60_000);
+  ad.load = false;
+  const answer = await Promise.race([ads.show('interstitial'), soon().then(() => 'still waiting')]);
+  clock.mockRestore();
+  expect(answer).toBe(false);
+  expect(ad.shown).toEqual(['interstitial']);
+});
+it('does not bring up an ad for someone who has moved on', async () => {
+  vi.resetModules();
+  const { ads } = await import('./ads.native');
+  expect(await ads.show('rewarded', () => false)).toBe(false);
+  expect(ad.shown).toEqual([]);
+  expect(await ads.show('rewarded', () => true)).toBe(true);
+});

@@ -16,6 +16,7 @@ const native = requireOptionalNativeModule<Native>('CloudSave');
 const freshLink = (): Link => ({ dev: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, epoch: 0, parts: {} });
 
 let busy: Promise<boolean> | null = null;
+let listening = false;
 async function run(): Promise<boolean> {
   if (!native || !getData().settings.cloud || (await native.state()) !== 'on') return false;
   // A failed read ends here, so that a copy is never replaced unseen.
@@ -25,7 +26,7 @@ async function run(): Promise<boolean> {
   update((d) => {
     const link = noted(d.link ?? freshLink(), d.wallet);
     if (!far) return { link };
-    const m = merge(d, link, far);
+    const m = merge(d, link, far, Date.now());
     return { ...m.data, link: m.link };
   });
   const d = getData();
@@ -49,7 +50,8 @@ export const cloud: Cloud = {
   },
   start: () => {
     // Another device of the same account has written something.
-    native?.addListener('onChange', () => cloud.sync());
+    if (!listening) native?.addListener('onChange', () => cloud.sync());
+    listening = true;
     cloud.sync();
   },
 };

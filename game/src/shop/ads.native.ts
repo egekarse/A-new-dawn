@@ -61,12 +61,12 @@ async function loadedIn(slot: Slot, ms: number, kind: AdKind) {
 
 export const ads: Ads = {
   prepare: () => void start().then((ok) => ok && (load('rewarded'), load('interstitial'))),
-  show: async (kind) => {
-    // An ad between levels never makes anyone wait: it shows when it is ready or not at all.
-    if (kind === 'interstitial' && !slots.interstitial?.loaded) return ads.prepare(), false;
+  show: async (kind, wanted = () => true) => {
+    // An ad between levels never makes anyone wait: it shows when it is ready or not at all. One that went stale is not ready.
+    if (kind === 'interstitial' && !(slots.interstitial?.loaded && fresh(slots.interstitial))) return ads.prepare(), false;
     if (!(await start())) return false;
     const slot = load(kind);
-    if (!(await loadedIn(slot, PATIENCE, kind))) return false;
+    if (!(await loadedIn(slot, PATIENCE, kind)) || !wanted()) return false;
     return new Promise<boolean>((resolve) => {
       let earned = kind === 'interstitial';
       const end = (ok: boolean) => {

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { feel } from '../feel';
+import { play } from '../sound';
 import { useCalm } from './motion';
 import { edgeOf, useTheme } from './theme';
 
@@ -79,9 +80,12 @@ export function Medal({ size, color, star, delay }: { size: number; color: strin
   useEffect(() => {
     if (wait === null) return;
     v.value = withDelay(wait, withTiming(1, { duration: STAMP_MS + 200, easing: Easing.linear }));
-    const id = setTimeout(feel.fuse, wait + STAMP_MS);
+    const id = setTimeout(() => {
+      play(star ? 'star' : 'stamp');
+      feel.meet(star ? 4 : 3);
+    }, wait + STAMP_MS);
     return () => clearTimeout(id);
-  }, [v, wait]);
+  }, [v, wait, star]);
   const hit = STAMP_MS / (STAMP_MS + 200);
   const seal = useAnimatedStyle(() => ({
     opacity: interpolate(v.value, [0, hit * 0.5], [0, 1], 'clamp'),

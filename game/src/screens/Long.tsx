@@ -7,23 +7,32 @@ import { hashSeed } from '../engine/rng';
 import { shapeKey } from '../engine/shape';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { getData, update, useStore } from '../store';
+import { feel } from '../feel';
+import { play } from '../sound';
 import { ads } from '../shop/ads';
-import { GOAL_HINTS, LONG_GAME } from '../shop/rules';
+import { giftOf, GOAL_HINTS, LONG_GAME } from '../shop/rules';
 import { wallet } from '../shop/wallet';
 import { Btn, IconBtn, Sheet } from '../ui/controls';
 import { LessonCard } from '../ui/Lesson';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
 import { BAR_H, GoalBar } from '../ui/GoalBar';
+import { useGiftText } from '../ui/Gifts';
 import { Strip } from '../ui/Strip';
+import { MEET_MS } from '../ui/Board';
+import { Climb, Gold, Pop } from '../ui/juice';
 import { Burst } from '../ui/Medal';
 import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
-import { openDay, useGame } from '../useGame';
+import { openDay, useFact, useGame } from '../useGame';
 import { useShare } from '../useShare';
 import type { Go } from './nav';
 import { Scissors, Table, useFrame } from './Table';
+
+/** The last score climbs from nothing: when it starts, how long it takes, and when it has as good as arrived. */
+const CLIMB = { delay: 320, ms: 1000 };
+const ARRIVED = CLIMB.delay + CLIMB.ms * 0.75;
 
 const newSeed = () => (Date.now() ^ (Math.random() * 2 ** 31)) | 0;
 
@@ -104,11 +113,14 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     [s],
   );
   const onChange = useCallback((g: Game) => update(daily ? { [slot]: { day, game: g } } : { endless: g }), [daily, slot, day]);
-  const c = useGame({ start, undoDepth: 1, label, onChange });
-  const layout = useFrame(c.game, 96, 150);
   const best = useStore((d) => d.best);
   const results = useStore((d) => d.results);
-  const [record] = useState({ best });
+  /** The best before this game, and whether this game has been counted. */
+  const record = useFact('record', () => ({ best, counted: false, cheered: false }));
+  /** Whether a finished game got where it was meant to. Such an end does not sound like a defeat. */
+  const great = (g: Game) => (daily ? goal !== null && g.score >= goal : record.best > 0 && g.score > record.best);
+  const c = useGame({ start, undoDepth: 1, label, onChange, ending: (g) => (great(g) ? 'win' : 'over') });
+  const layout = useFrame(c.game, 96, 150);
   /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
   const [joins] = useState(() => !results.some((r) => r.day === day));
   const [sheet, setSheet] = useState<'used' | 'restart' | null>(null);
@@ -117,25 +129,44 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const g = c.game;
 
   useEffect(() => {
-    if (!over || !c.settled) return;
+    if (!over || !c.settled || record.counted) return;
+    record.counted = true;
     if (!daily || joins) {
       if (daily && g.score >= (goal ?? Infinity)) wallet.addHints(GOAL_HINTS);
+      if (daily && !past && !getData().results.some((r) => r.day === day)) wallet.gift(giftOf(streakOf([...getData().results, { day, score: 0, log: [] }], day)));
       wallet.finished(LONG_GAME);
     }
     update((d) => {
       if (daily) return d.results.some((r) => r.day === day) ? {} : { results: [...d.results, { day, score: g.score, log: g.log, used: g.used, ...(past && { late: true }) }] };
       return { best: Math.max(d.best, g.score), endless: null };
     });
-  }, [over, c.settled, daily, day, past, g.score, g.log, g.used]);
+  }, [over, c.settled, record, daily, day, past, g.score, g.log, g.used]);
+
+  const cheers = over && c.settled && great(g);
+  useEffect(() => {
+    if (!cheers || record.cheered) return;
+    const id = setTimeout(() => {
+      record.cheered = true;
+      play('star');
+      feel.pair();
+    }, ARRIVED);
+    return () => clearTimeout(id);
+  }, [cheers, record]);
 
   const again = async () => {
     if (over && wallet.adDue() && (await ads.show('interstitial'))) wallet.adShown();
     record.best = getData().best;
+    record.counted = false;
+    record.cheered = false;
     c.restart(fresh());
     setSheet(null);
   };
+  const giftText = useGiftText();
+  const streak = streakOf(results, day);
   const left = (g.deck ?? 0) + g.tray.filter(Boolean).length;
-  const newBest = !daily && over && g.score > record.best && record.best > 0;
+  const newBest = !daily && over && great(g);
+  /** How far away the best score or the goal still was. */
+  const short = daily ? (goal ?? 0) - g.score : record.best > 0 ? record.best - g.score : 0;
   /** What this game was made of: every pair in order, or the last ones of a very long game. */
   const made = g.used.slice(-36);
   const top = g.log.length ? Math.max(...g.log) : 0;
@@ -185,9 +216,9 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
             </Txt>
           ) : (
             <>
-              <Txt kind="number" style={{ flex: 1 }} accessibilityLabel={`${s.score} ${g.score}`}>
-                {num(g.score, lang)}
-              </Txt>
+              <View style={{ flex: 1 }}>
+                <Climb to={g.score} delay={MEET_MS} label={`${s.score} ${g.score}`} />
+              </View>
               <Txt kind="small">{daily ? [goal && (met ? s.goalMet : fill(s.goal, { n: goal })), fill(s.piecesLeft, { n: left })].filter(Boolean).join(' · ') : best > 0 ? fill(s.best, { n: num(Math.max(best, g.score), lang) }) : ''}</Txt>
             </>
           )}
@@ -227,21 +258,37 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       </Presence>
       {over && c.settled && (newBest || met) && (
         <View style={{ position: 'absolute', left: 0, right: 0, top: '42%', zIndex: 60 }} pointerEvents="none">
-          <Burst size={110} delay={320} />
+          <Burst size={110} delay={ARRIVED} />
         </View>
       )}
       <Presence>
         {over && c.settled && (
           <Sheet>
-            <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
-              {newBest ? s.newBest : met ? `${s.goalBeaten} · ${fill(s.plusHints, { n: GOAL_HINTS })}` : past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
-            </Txt>
-            <Txt kind="number" center style={{ fontSize: 64, lineHeight: 74 }}>
-              {num(g.score, lang)}
-            </Txt>
+            {newBest || met ? (
+              // Keeps its place while the score is still climbing.
+              <View style={{ height: 32, alignItems: 'center' }}>
+                <Pop at={ARRIVED}>
+                  <Gold icon="star" label={newBest ? s.newBest : `${s.goalBeaten} · ${GOAL_HINTS === 1 ? s.plusHint : fill(s.plusHints, { n: GOAL_HINTS })}`} />
+                </Pop>
+              </View>
+            ) : (
+              <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
+                {past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
+              </Txt>
+            )}
+            <View>
+              <Climb to={g.score} from={0} {...CLIMB} center style={{ fontSize: 64, lineHeight: 74 }} />
+              {short > 0 && (
+                <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
+                  {fill(daily ? s.toGoal : s.toBest, { n: num(short, lang) })}
+                </Txt>
+              )}
+            </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, justifyContent: 'center' }}>
-              {made.map((k) => (
-                <Glyph key={k} shape={k} size={made.length > 12 ? 30 : 42} cell={made.length > 12 ? 8 : 12} look="paper" />
+              {made.map((k, i) => (
+                <Pop key={k} at={CLIMB.delay + i * Math.min(80, CLIMB.ms / made.length)}>
+                  <Glyph shape={k} size={made.length > 12 ? 30 : 42} cell={made.length > 12 ? 8 : 12} look="paper" />
+                </Pop>
               ))}
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 4 }}>
@@ -250,6 +297,11 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
             </View>
             {daily && !past && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
+            {daily && !past && joins && played.has(day) && (
+              <Txt kind="button" center>
+                {`${fill(s.giftDay, { n: streak })}: ${giftText(giftOf(streak))}`}
+              </Txt>
+            )}
             {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
             {daily ? <Btn label={s.calendar} icon="calendar" quiet onPress={() => go({ name: 'days', day })} /> : <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />}
           </Sheet>

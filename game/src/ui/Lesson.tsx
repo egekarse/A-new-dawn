@@ -8,7 +8,7 @@ import { useStrings } from '../i18n';
 import { MAX_LIVES } from '../shop/rules';
 import { update } from '../store';
 import { Blob, bounds, PAD } from './Blob';
-import { Board, type Fx } from './Board';
+import { Board, delaysOf, type Fx } from './Board';
 import { Btn, Sheet } from './controls';
 import { Icon } from './Icon';
 import { useCalm } from './motion';
@@ -101,13 +101,14 @@ function Play({ scene, label }: { scene: Scene; label: string }) {
           now = o.game;
           setG(now);
           hand.value = withTiming(0, { duration: 160 });
-          const pairs: Fx[] = o.pairs.map((pair) => ({ id: ++key, kind: 'pair', pair, delay: 0, label: '' }));
+          const delays = delaysOf(o.pairs);
+          const pairs: Fx[] = o.pairs.map((pair, i) => ({ id: ++key, kind: 'pair', pair, delay: delays[i]!, label: '' }));
           setFx(pairs);
           await wait(200);
           px.value = 0;
           py.value = 0;
           size.value = REST;
-          await wait(pairs.length ? 1500 : 500);
+          await wait(pairs.length ? 1500 + delays.at(-1)! : 500);
           setFx([]);
         }
         await wait(700);

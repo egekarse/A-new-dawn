@@ -11,12 +11,14 @@ export const MiniBoard = memo(function MiniBoard({ g, u, well, ink, stone }: { g
       .join('');
   const wells = each((c) => c !== VOID && c !== STONE, 0.05, 0.22);
   const stones = each((c) => c === STONE, 0.09, 0.08);
+  const under = points(g, g.under ?? []).map((p) => outline([p], u, u * 0.27, u * 0.12, 0)).join('');
   const paper = [...blobsOf(g).values()].map((cells) => outline(points(g, cells), u, u * 0.05, u * 0.27, u * 0.13)).join('');
   return (
     <Svg width={g.w * u} height={g.h * u}>
       <Path d={wells} fill={well} />
       {stones !== '' && <Path d={stones} fill={stone} />}
       {paper !== '' && <Path d={paper} fill={ink} />}
+      {under !== '' && <Path d={under} fill={well} />}
     </Svg>
   );
 });

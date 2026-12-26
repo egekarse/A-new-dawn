@@ -31,11 +31,14 @@ export const Blob = memo(function Blob({
   u,
   color,
   look = 'paper',
+  high = [],
 }: {
   cells: readonly (readonly [number, number])[];
   u: number;
   color: string;
   look?: Look;
+  /** The cells with a second sheet below: the paper bulges there. */
+  high?: readonly (readonly [number, number])[];
 }) {
   const t = useTheme();
   const b = bounds(cells);
@@ -47,6 +50,8 @@ export const Blob = memo(function Blob({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, u]);
   const depth = Math.max(1, u * 0.075);
+  const bulge = high.map(([x, y]) => outline([[x - b.x, y - b.y]], u, u * 0.2, u * 0.16, 0, PAD * u)).join('');
+  const base = look === 'paper' ? color : mix(color, t.well, look === 'used' ? 0.5 : 0.42);
   return (
     <Svg width={(b.w + 2 * PAD) * u} height={(b.h + 2 * PAD) * u}>
       {look === 'paper' && (
@@ -62,6 +67,12 @@ export const Blob = memo(function Blob({
         </>
       )}
       {look === 'ghost' && <Path d={face} fill={mix(color, t.well, 0.42)} />}
+      {bulge !== '' && (
+        <>
+          <Path d={bulge} fill={edgeOf(base)} transform={`translate(0 ${depth})`} />
+          <Path d={bulge} fill={mix(base, '#FFFFFF', 0.3)} />
+        </>
+      )}
       {look === 'ring' && <Path d={face} fill="none" stroke={color} strokeWidth={Math.max(2, u * 0.085)} strokeLinejoin="round" />}
     </Svg>
   );

@@ -18,7 +18,7 @@ export function GoalBar({ score, goal, color, width }: { score: number; goal: nu
   const before = useRef(score);
   useEffect(() => {
     // The bar moves when the twins meet, together with their points.
-    fill.value = calm ? share : withDelay(MEET_MS, withTiming(share, { duration: 320 }));
+    fill.value = calm ? share : withDelay(score > before.current ? MEET_MS : 0, withTiming(share, { duration: 320 }));
     const reached = before.current < goal && score >= goal;
     before.current = score;
     if (!reached) return;

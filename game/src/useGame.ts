@@ -1,15 +1,14 @@
 /** Runs one game on screen: rules, undo, effects, sounds and saving. The rules themselves live in engine/. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { blobsOf, fit, isNext, pieceCells, place, preview, snip, status, type Game, type Outcome, type Preview } from './engine/game';
+import { blobsOf, EMPTY, fit, isNext, pieceCells, place, points, preview, snip, status, type Game, type Outcome, type Preview } from './engine/game';
+import { shapeKey } from './engine/shape';
 import { feel } from './feel';
 import { play } from './sound';
-import { pairSound } from './soundFiles';
+import { pairSound, type SoundName } from './soundFiles';
 import { dayKey } from './days';
-import { update } from './store';
-import { MEET_MS, PAIR_MS, STONE_MS, type Fx } from './ui/Board';
+import { getData, update } from './store';
+import { delaysOf, FRESH_MS, MEET_MS, PAIR_MS, STONE_MS, type Fx } from './ui/Board';
 import type { Landing } from './ui/Tray';
-
-const PAIR_GAP = 300;
 
 /** The nearest spot within reach where the piece fits. */
 function snapTo(g: Game, slot: number, x: number, y: number): { at: Landing; cells: number[] } | null {
@@ -43,12 +42,20 @@ function aimAt(g: Game, slot: number, cell: number): { at: Landing; cells: numbe
 }
 
 /** The game on screen. It outlives the screen itself when an unfolded phone has the screen built again. */
-let kept: { game: Game; past: Game[] } | null = null;
+let kept: { game: Game; past: Game[]; newShapes: string[] } | null = null;
 let day: string | null = null;
+let facts = new Map<string, unknown>();
 export const leaveGame = () => {
   kept = null;
   day = null;
+  facts = new Map();
 };
+/** Something that is found out when a game comes on screen and still counts when an unfolded phone has the screen built again. By then the level is solved, the record is beaten, and the same question would get another answer. */
+export const useFact = <T>(name: string, find: () => T): T =>
+  useState(() => {
+    if (!facts.has(name)) facts.set(name, find());
+    return facts.get(name) as T;
+  })[0];
 /** The day this game began. A game that runs past midnight still belongs to it. */
 export const openDay = () => (day ??= dayKey());
 
@@ -58,24 +65,28 @@ export function useGame({
   undoDepth,
   label,
   onChange,
+  ending,
 }: {
   start: Game;
   /** The moves before start, when a saved game goes on. */
   history?: Game[];
   /** How many steps can be taken back. */
   undoDepth: number;
-  label: (o: Outcome['pairs'][number]) => string;
+  /** What rises from a pair. nth counts the pairs of one move from 0. */
+  label: (o: Outcome['pairs'][number], nth: number) => string;
   onChange?: (g: Game) => void;
+  /** The sound of a finished game, where it is not simply won or lost. */
+  ending?: (g: Game) => SoundName;
 }) {
   const [game, setGame] = useState(() => kept?.game ?? start);
   const [past, setPast] = useState<Game[]>(() => kept?.past ?? history);
-  useEffect(() => {
-    kept = { game, past };
-  }, [game, past]);
   const [fx, setFx] = useState<Fx[]>([]);
   const [hover, setHover] = useState<Preview | null>(null);
   const [wantsCut, setCutting] = useState(false);
-  const [newShapes, setNewShapes] = useState<string[]>([]);
+  const [newShapes, setNewShapes] = useState<string[]>(() => kept?.newShapes ?? []);
+  useEffect(() => {
+    kept = { game, past, newShapes };
+  }, [game, past, newShapes]);
   /** Tap to place: the chosen piece, and where it would go. */
   const [picked, setPicked] = useState<number | null>(null);
   const aim = useRef<{ at: Landing; cells: number[] } | null>(null);
@@ -89,6 +100,8 @@ export function useGame({
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const change = useRef(onChange);
   change.current = onChange;
+  const close = useRef(ending);
+  close.current = ending;
 
   const later = useCallback((ms: number, f: () => void) => {
     const id = setTimeout(() => {
@@ -118,13 +131,19 @@ export function useGame({
       setPicked(null);
       aim.current = null;
       const add: Fx[] = fade ? [fade] : [];
+      const delays = delaysOf(o.pairs);
+      const lastDelay = delays.at(-1) ?? 0;
       o.pairs.forEach((pair, i) => {
-        const delay = i * PAIR_GAP;
-        add.push({ id: ++fxId.current, kind: 'pair', pair, delay, label: label(pair) });
+        const delay = delays[i]!;
+        const fresh = !getData().album[pair.key];
+        add.push({ id: ++fxId.current, kind: 'pair', pair, delay, label: label(pair, i), fresh });
+        later(delay + 130, () => play('fly'));
         later(delay + MEET_MS - 20, () => {
-          play(pairSound(pair.size));
-          feel.pair();
+          // Every further pair of a chain sounds a step higher and lands harder.
+          play(pairSound(pair.chained ? o.pairs[0]!.size + i : pair.size));
+          feel.meet(pair.size + i);
           if (pair.family) later(260, () => play('family'));
+          else if (fresh) later(300, () => play('new'));
         });
         if (pair.stone !== null)
           later(delay + STONE_MS - 20, () => {
@@ -135,7 +154,7 @@ export function useGame({
       if (add.length) {
         const ids = new Set(add.map((f) => f.id));
         setFx((f) => [...f, ...add]);
-        later((o.pairs.length ? PAIR_MS + 400 : 260) + Math.max(0, o.pairs.length - 1) * PAIR_GAP, () => setFx((f) => f.filter((q) => !ids.has(q.id))));
+        later((o.pairs.length ? PAIR_MS + 400 + FRESH_MS : 260) + lastDelay, () => setFx((f) => f.filter((q) => !ids.has(q.id))));
       }
       if (o.pairs.length)
         update((d) => {
@@ -150,9 +169,9 @@ export function useGame({
         setSettled(false);
         // A solved level can go on while its last pair is still leaving. A lost game waits for the end.
         const wait = s === 'won' ? MEET_MS + 240 : (o.pairs.length ? PAIR_MS : 0) + 320;
-        later(Math.max(0, o.pairs.length - 1) * PAIR_GAP + wait, () => {
+        later(lastDelay + wait, () => {
           setSettled(true);
-          play(s === 'won' ? 'win' : 'over');
+          play(s === 'won' ? 'win' : (close.current?.(o.game) ?? 'over'));
         });
       } else setSettled(true);
       if (o.game.snips === 0) setCutting(false);
@@ -180,7 +199,13 @@ export function useGame({
 
   const onDrop = useCallback((slot: number, x: number, y: number): Landing | null => {
     const s = snapTo(live.current, slot, x, y);
-    if (!s) setHover(null);
+    if (!s) {
+      setHover(null);
+      // It goes back to the tray. A soft word only, for it is no mistake.
+      play('lift');
+      const { w, h } = live.current;
+      if (x > -1 && y > -1 && x < w && y < h) feel.tick();
+    }
     return s?.at ?? null;
   }, []);
 
@@ -275,11 +300,24 @@ export function useGame({
     (steps = 1) => {
       if (!past.length) return;
       const i = Math.max(0, past.length - steps);
+      const from = live.current;
+      const to = past[i]!;
       play('turn');
-      reset(past[i]!);
+      feel.tick();
+      reset(to);
       setPast(past.slice(0, i));
+      // What was there fades over what is there again, and what had left the board comes back.
+      const shapes = (g: Game) => new Map([...blobsOf(g).values()].map((cells) => [cells.join(), cells]));
+      const then = shapes(to);
+      const add: Fx[] = [];
+      for (const [k, cells] of shapes(from))
+        if (!then.has(k)) add.push({ id: ++fxId.current, kind: 'fade', look: from.used.includes(shapeKey(points(from, cells))) ? 'used' : 'paper', cells, size: cells.length });
+      const cells = to.cells.flatMap((c, k) => (c > 0 && from.cells[k] === EMPTY ? [k] : []));
+      if (cells.length) add.push({ id: ++fxId.current, kind: 'back', cells });
+      setFx(add);
+      later(260, () => setFx((f) => f.filter((q) => !add.includes(q))));
     },
-    [past, reset],
+    [past, reset, later],
   );
 
   const restart = useCallback(

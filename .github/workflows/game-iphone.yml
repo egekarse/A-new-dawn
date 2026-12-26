@@ -34,13 +34,14 @@ jobs:
           path: game/built
           key: tipatip-ios-signed-${{ runner.arch }}-${{ hashFiles('game/src/**', 'game/assets/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
       # Signed for this machine only, without any account. Without it the simulator refuses notifications and the keychain.
+      # One core stays free, because the old Macs twice lost touch with GitHub while building with all of them.
       - name: Build for the simulator
         if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           npx expo prebuild -p ios
           scheme=$(basename ios/*.xcworkspace .xcworkspace)
-          xcodebuild -workspace "ios/$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+          xcodebuild -jobs $(( $(sysctl -n hw.ncpu) - 1 )) -workspace "ios/$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual COMPILER_INDEX_STORE_ENABLE=NO \
             > build.log 2>&1 || { grep -E 'error:|BUILD FAILED' build.log | head -40; tail -40 build.log; exit 1; }
           mkdir built && cp -R ios/build/Build/Products/Release-iphonesimulator/*.app built/

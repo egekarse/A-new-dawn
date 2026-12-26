@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { dayKey, FIRST_DAY, goalOf, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
+import { FIRST_DAY, goalOf, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
 import { fill, num, useLang, useStrings } from '../i18n';
+import { giftsHad } from '../shop/rules';
 import { useStore } from '../store';
 import { Btn, IconBtn } from '../ui/controls';
+import { Gifts } from '../ui/Gifts';
 import { Glyph } from '../ui/Glyph';
 import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
 import { edgeOf, useTheme } from '../ui/theme';
 import { useShare } from '../useShare';
+import { useToday } from '../useToday';
 import type { Go } from './nav';
 import { Page } from './Page';
 
@@ -22,7 +25,7 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const results = useStore((d) => d.results);
   const begun = useStore((d) => d.daily?.day);
   const { share, copied } = useShare();
-  const today = dayKey();
+  const today = useToday();
   const [open, setOpen] = useState(start ?? today);
   const [month, setMonth] = useState((start ?? today).slice(0, 7));
   const u = Math.floor(Math.min((width - 32) / 7, 62));
@@ -41,11 +44,16 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const met = (r: { day: string; score: number }) => r.score >= (goalOf(r.day) ?? Infinity);
   const goal = goalOf(open);
   const shown = of(open);
-  const streak = streakOf(results);
+  const streak = streakOf(results, today);
+  const had = giftsHad(streak, time.has(today));
   return (
     <Page title={s.daily} go={go} max={7 * u}>
       <Txt style={{ marginBottom: 14 }}>{streak > 1 ? fill(s.streak, { n: streak }) : s.daysBody}</Txt>
       {!of(today) && <Btn label={begun === today ? s.goOn : s.playToday} color={color} onPress={() => go({ name: 'daily' })} style={{ marginBottom: 20 }} />}
+      <Gifts done={had} next={of(today) ? null : had} u={u} color={color} />
+      <Txt kind="small" style={{ marginTop: 6, marginBottom: 22 }}>
+        {s.giftBody}
+      </Txt>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
         <Txt kind="title" style={{ flex: 1, fontSize: 22, lineHeight: 30 }}>
           {monthName(`${month}-01`, lang)}

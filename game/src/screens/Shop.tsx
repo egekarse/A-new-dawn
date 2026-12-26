@@ -13,7 +13,7 @@ import { edgeOf, useTheme } from '../ui/theme';
 import type { Go, Route } from './nav';
 import { Page } from './Page';
 
-const PAPER = { ultimate: 3, starter: 1, big_pack: 4, no_ads: 5, lives_10: 2, hints_15: 7 } as const;
+const PAPER = { ultimate: 3, starter: 1, big_pack: 4, small_pack: 6, no_ads: 5, lives_5: 2, hints_5: 7 } as const;
 
 /** One piece of paper for each pack. The whole card is the button. */
 function Card({ p, price, until, owned, busy, onBuy }: { p: Product; price?: string; /** How long it is still on sale. */ until?: string; owned: boolean; busy: boolean; onBuy: () => void }) {

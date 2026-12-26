@@ -71,6 +71,7 @@ export const TrayPiece = memo(function TrayPiece({
   waits,
   picked,
   motion,
+  wait,
   onGrab,
   onHover,
   onDrop,
@@ -87,6 +88,8 @@ export const TrayPiece = memo(function TrayPiece({
   waits: boolean;
   picked: boolean;
   motion: Motion;
+  /** ms until it comes into the tray. */
+  wait: number;
   onGrab: (slot: number) => void;
   /** Position of the piece's corner on the board, in cells. */
   onHover: (slot: number, x: number, y: number) => void;
@@ -114,7 +117,9 @@ export const TrayPiece = memo(function TrayPiece({
   const downY = useSharedValue(0);
 
   useEffect(() => {
-    scale.value = calm ? rest : withSpring(rest, { duration: 380, dampingRatio: 0.7 });
+    scale.value = calm ? rest : withDelay(wait, withSpring(rest, { duration: 380, dampingRatio: 0.7 }));
+    // Only the first time counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rest, calm, scale]);
 
   const turn = () => {
