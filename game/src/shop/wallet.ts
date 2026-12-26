@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { dayKey } from '../days';
 import { demoOn } from '../demo';
 import { getData, saveNow, update, useStore } from '../store';
-import { adDue, adShown, addLives, canSpend, finished, grant, grown, lifeAd, MAX_LIVES, regain, spendLife, watched, type Gift, type Wallet } from './rules';
+import { adDue, adShown, canSpend, finished, gifted, grant, grown, lifeAd, MAX_LIVES, GIFT_MS, regain, spendLife, watched, type Gift, type Wallet } from './rules';
 
 const change = (f: (w: Wallet) => Wallet) => update((d) => ({ wallet: f(d.wallet) }));
 
@@ -16,7 +16,7 @@ export const wallet = {
   },
   addHints: (n: number) => change((w) => ({ ...w, hints: Math.max(0, w.hints + n) })),
   lifeAd: () => change((w) => lifeAd(w, Date.now())),
-  gift: (g: Gift) => change((w) => ({ ...addLives(w, g.lives, Date.now()), hints: w.hints + g.hints })),
+  gift: (g: Gift) => change((w) => gifted(w, g, Date.now())),
   watched: () => change((w) => watched(w, dayKey(), Date.now())),
   finished: (levels?: number) => change((w) => finished(w, levels)),
   adDue: () => !demoOn() && adDue(getData().wallet, dayKey(), Date.now()),
@@ -33,8 +33,8 @@ export const wallet = {
   },
 };
 
-/** A life that began to grow in the future, because the clock was set back since, would not come until then. Its wait begins now. */
-const heal = (w: Wallet, now: number) => void (w.lives < MAX_LIVES && now < w.since && change((v) => grown(v, now)));
+/** After the clock was set back, a wait that began in the future would not end until then. It begins now. Gift lives past their time go. */
+const heal = (w: Wallet, now: number) => void (((w.lives < MAX_LIVES && now < w.since) || (w.extra && (now >= w.extraUntil || w.extraUntil > now + GIFT_MS))) && change((v) => grown(v, now)));
 
 /** The wallet and the time, ticking each second while something counts down. */
 export function useWallet(): { w: Wallet; now: number } {

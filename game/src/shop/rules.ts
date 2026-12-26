@@ -28,6 +28,8 @@ export const GIFTS: readonly Gift[] = [
 export const giftOf = (streak: number): Gift => GIFTS[(Math.max(1, streak) - 1) % GIFTS.length]!;
 /** How many of the seven are already had. A full row stays full until the next day is played. */
 export const giftsHad = (streak: number, playedToday: boolean) => (playedToday && streak ? ((streak - 1) % GIFTS.length) + 1 : streak % GIFTS.length);
+/** A gift life above the five stays this long. It is the first one to be spent. Bought and watched lives never go away. */
+export const GIFT_MS = 24 * 3_600_000;
 const REWARDS_A_DAY = 8;
 /** Ads to watch for one life. A hint and a set of undos take one. The first ad is kept until the second one follows, on any day. */
 export const LIFE_ADS = 2;
@@ -63,6 +65,9 @@ export type Wallet = {
   receipts: string[];
   day: string;
   rewards: number;
+  /** How many of the lives above five were gifts, and until when they stay. */
+  extra: number;
+  extraUntil: number;
   /** Ads already watched towards the next life. */
   lifeAds: number;
   ads: number;
@@ -75,7 +80,7 @@ export type Wallet = {
   offers: number;
   offerAt: number;
 };
-export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, lifeAds: 0, ads: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
+export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, extra: 0, extraUntil: 0, lifeAds: 0, ads: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
 
 export type ProductId = 'ultimate' | 'starter' | 'big_pack' | 'small_pack' | 'no_ads' | 'lives_5' | 'hints_5';
 export type Product = {
@@ -115,8 +120,18 @@ export const startOffer = (w: Wallet, now: number): Wallet => ({ ...w, offers: w
 export const onOffer = (w: Wallet, now: number) => PRODUCTS.filter((p) => !(p.id === 'ultimate' && !w.ultimate && !offerLeft(w, now)) && !(p.id === 'starter' && w.starter) && !(p.id === 'no_ads' && w.ultimate));
 
 export const isFree = (w: Wallet, now: number) => now < w.freeUntil;
-/** The wallet with every life that has grown back by now. */
-export function grown(w: Wallet, now: number): Wallet {
+/** Gift lives go when their time is up. One that is needed to make up the five has become a life like any other. */
+function settled(w: Wallet, now: number): Wallet {
+  if (!w.extra) return w;
+  const extra = Math.min(w.extra, Math.max(0, w.lives - MAX_LIVES));
+  if (now >= w.extraUntil) return { ...w, lives: w.lives - extra, extra: 0 };
+  // A clock that was set back does not make a gift last longer than its day.
+  const extraUntil = Math.min(w.extraUntil, now + GIFT_MS);
+  return extra === w.extra && extraUntil === w.extraUntil ? w : { ...w, extra, extraUntil };
+}
+/** The wallet as it is by now: lives that grew back are in, gift lives past their time are out. */
+export function grown(old: Wallet, now: number): Wallet {
+  const w = settled(old, now);
   if (w.lives >= MAX_LIVES) return w;
   // A clock that was set back starts the wait again instead of making it endless.
   if (now < w.since) return { ...w, since: now };
@@ -132,11 +147,18 @@ export const canSpend = (w: Wallet, now: number) => isFree(w, now) || grown(w, n
 export function spendLife(w: Wallet, now: number): Wallet {
   if (isFree(w, now)) return w;
   const g = grown(w, now);
-  return { ...g, lives: Math.max(0, g.lives - 1), since: g.lives >= MAX_LIVES ? now : g.since };
+  return { ...g, lives: Math.max(0, g.lives - 1), extra: Math.max(0, g.extra - 1), since: g.lives >= MAX_LIVES ? now : g.since };
 }
 export function addLives(w: Wallet, n: number, now: number): Wallet {
   const g = grown(w, now);
   return { ...g, lives: g.lives + n };
+}
+
+/** Hands out the gift of a day. What does not fit under the five stays for a day. */
+export function gifted(w: Wallet, gift: Gift, now: number): Wallet {
+  const g = addLives(w, gift.lives, now);
+  const over = Math.min(gift.lives, Math.max(0, g.lives - MAX_LIVES));
+  return { ...g, hints: g.hints + gift.hints, ...(over && { extra: g.extra + over, extraUntil: now + GIFT_MS }) };
 }
 
 export function grant(w: Wallet, id: string, receipt: string, now: number): Wallet {

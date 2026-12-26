@@ -36,7 +36,8 @@ const sum = (parts: Record<string, Part>, k: 'lives' | 'hints') => Object.values
 /** The book of this device, brought up to date with its wallet. */
 export function noted(link: Link, w: Wallet): Link {
   const { [link.dev]: mine, ...others } = link.parts;
-  const lives = w.lives - NEW_WALLET.lives - sum(others, 'lives');
+  // Gift lives with an end stay on the phone that got them.
+  const lives = w.lives - w.extra - NEW_WALLET.lives - sum(others, 'lives');
   const hints = w.hints - NEW_WALLET.hints - sum(others, 'hints');
   if (mine ? mine.lives === lives && mine.hints === hints : !lives && !hints) return link;
   return { ...link, parts: { ...others, [link.dev]: { n: (mine?.n ?? 0) + 1, lives, hints } } };
@@ -77,7 +78,7 @@ export function merge(d: Synced, link: Link, far: Save, now: number): { data: Sy
   joined.born = Math.min(w.born || Infinity, far.wallet.born || Infinity);
   if (joined.born === Infinity) joined.born = 0;
   joined.receipts = [...new Set([...far.wallet.receipts, ...w.receipts])];
-  joined.lives = Math.max(0, NEW_WALLET.lives + sum(parts, 'lives'));
+  joined.lives = Math.max(0, NEW_WALLET.lives + sum(parts, 'lives')) + w.extra;
   joined.hints = Math.max(0, NEW_WALLET.hints + sum(parts, 'hints'));
   const next: Link = { ...link, parts, epoch: Math.max(link.epoch, far.epoch) };
   if (far.epoch < link.epoch) return { data: { ...d, wallet: joined }, link: next };

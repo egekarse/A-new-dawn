@@ -5,7 +5,7 @@ import { dayKey } from '../days';
 import { fill, useStrings } from '../i18n';
 import { ads } from '../shop/ads';
 import { billing } from '../shop/billing';
-import { canWatch, grown, isFree, LIFE_ADS, nextLife, type ProductId } from '../shop/rules';
+import { canWatch, grown, isFree, LIFE_ADS, MAX_LIVES, nextLife, type ProductId } from '../shop/rules';
 import { stage } from '../shop/testAds';
 import type { Bought } from '../shop/testBilling';
 import { useWallet, wallet } from '../shop/wallet';
@@ -40,18 +40,19 @@ export function Lives({ onPress }: { onPress?: () => void }) {
   const s = useStrings();
   const t = useTheme();
   const { w, now } = useWallet();
-  const lives = grown(w, now).lives;
+  const { lives, extra, extraUntil } = grown(w, now);
   const wait = nextLife(w, now);
   const free = isFree(w, now);
-  const n = free ? '∞' : lives;
-  const time = free ? clock(w.freeUntil - now) : wait === null ? null : clock(wait);
+  // Six of five: the sixth is a gift. Bought lives are a number of their own.
+  const n = free ? '∞' : lives - extra > MAX_LIVES ? lives : `${lives}/${MAX_LIVES}`;
+  const time = free ? clock(w.freeUntil - now) : extra ? (extraUntil - now > 3_600_000 ? fill(s.shortHours, { n: Math.ceil((extraUntil - now) / 3_600_000) }) : clock(extraUntil - now)) : wait === null ? null : clock(wait);
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
       hitSlop={8}
       accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={free ? s.livesFree : fill(s.livesLeft, { n: lives })}
+      accessibilityLabel={free ? s.livesFree : `${fill(s.livesLeft, { n: lives })}${extra ? `. ${fill(s.giftLeft, { t: clock(extraUntil - now) })}` : ''}`}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1, backgroundColor: t.surface, borderRadius: 14, paddingHorizontal: 12, height: 34 })}
     >
       <Count icon="heart" n={n} />
@@ -62,6 +63,14 @@ export function Lives({ onPress }: { onPress?: () => void }) {
       )}
     </Pressable>
   );
+}
+
+/** Says what the clock beside a sixth life means. */
+export function GiftLeft() {
+  const s = useStrings();
+  const { w, now } = useWallet();
+  const { extra, extraUntil } = grown(w, now);
+  return extra && !isFree(w, now) ? <Txt kind="small" style={{ marginTop: -6, marginBottom: 14, fontVariant: ['tabular-nums'] }}>{fill(s.giftLeft, { t: clock(extraUntil - now) })}</Txt> : null;
 }
 
 /** A life for two ads. Each is a choice of its own, and it says how many are still to come. */

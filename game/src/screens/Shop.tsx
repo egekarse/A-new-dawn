@@ -6,7 +6,7 @@ import { offer } from '../shop/offer';
 import { offerLeft, onOffer, type Product } from '../shop/rules';
 import { useWallet, wallet } from '../shop/wallet';
 import { Btn } from '../ui/controls';
-import { clock, Count, Lives, useBuy, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
+import { clock, Count, Lives, useBuy, usePrices, GiftLeft, WatchBtn, WatchLife } from '../ui/Goods';
 import { Icon } from '../ui/Icon';
 import { PackIcon } from '../ui/PackIcon';
 import { Txt } from '../ui/text';
@@ -92,6 +92,7 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
         <Lives />
         <Count icon="hint" n={w.hints} />
       </View>
+      <GiftLeft />
       <View style={{ gap: 10, marginBottom: 20 }}>
         <WatchLife quiet />
         <WatchBtn label={s.watchHint} onEarned={() => wallet.addHints(1)} quiet />

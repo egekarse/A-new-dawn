@@ -264,8 +264,9 @@ check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
 
 
 def lives():
-    find(r'^\d+ lives$')
-    return next(int(n[0].split()[0]) for n in nodes() if re.search(r'^\d+ lives$', n[0]))
+    # A gift life adds its time to the label.
+    find(r'^\d+ lives(\. |$)')
+    return next(int(n[0].split()[0]) for n in nodes() if re.search(r'^\d+ lives(\. |$)', n[0]))
 
 
 def shop():
@@ -281,7 +282,7 @@ def shop():
     find('^Thank you')
     sh('input swipe 540 700 540 1900 300')
     time.sleep(1)
-    find(f'^{had + 5} lives$')
+    find(rf'^{had + 5} lives(\. |$)')
     tap(find('^Watch an ad for a hint$'))
     time.sleep(12)
     shot('ad')
@@ -292,7 +293,7 @@ def shop():
     sh(f'am start -W -n {PKG}/.MainActivity')
     time.sleep(2)
     tap(find('^Shop$'))
-    find(f'^{had + 5} lives$')
+    find(rf'^{had + 5} lives(\. |$)')
     sh('input keyevent BACK')
     time.sleep(1)
 

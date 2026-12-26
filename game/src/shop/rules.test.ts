@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest';
-import { lifeAd, giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, regain, spendLife, startOffer, watched } from './rules';
+import { describe, expect, it } from 'vitest';
+import { GIFT_MS, gifted, lifeAd, giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, regain, spendLife, startOffer, watched } from './rules';
 
 const T0 = 1_800_000_000_000;
 const D = '2027-01-15';
@@ -98,4 +98,27 @@ it('gives a life for two ads, also above the five that grow back, and keeps the 
   // Time alone never goes above five, and never takes away what is above.
   expect(grown(two, T0 + 999 * LIFE_MS).lives).toBe(6);
   expect(grown(spendLife(spendLife(two, T0), T0), T0 + 999 * LIFE_MS).lives).toBe(MAX_LIVES);
+});
+describe('a gift life above five', () => {
+  const one = { lives: 1, hints: 0 };
+  const six = gifted(NEW_WALLET, one, T0);
+  it('goes after a day', () => {
+    expect([six.lives, six.extra]).toEqual([6, 1]);
+    expect(grown(six, T0 + GIFT_MS - 1).lives).toBe(6);
+    expect(grown(six, T0 + GIFT_MS).lives).toBe(5);
+  });
+  it('is spent first, and a missing life is simply filled up', () => {
+    const five = spendLife(six, T0);
+    expect([five.lives, five.extra]).toEqual([5, 0]);
+    expect(grown(five, T0 + GIFT_MS).lives).toBe(5);
+    expect(gifted({ ...NEW_WALLET, lives: 3, since: T0 }, one, T0)).toMatchObject({ lives: 4, extra: 0 });
+    expect(gifted({ ...NEW_WALLET, lives: 4, since: T0 }, { lives: 2, hints: 2 }, T0)).toMatchObject({ lives: 6, extra: 1, hints: 7 });
+  });
+  it('never takes a bought or watched life with it', () => {
+    const more = lifeAd(lifeAd(grant(six, 'lives_5', 'r', T0), T0), T0);
+    expect(more.lives).toBe(12);
+    expect(grown(more, T0 + GIFT_MS).lives).toBe(11);
+    expect(grown(spendLife(more, T0), T0 + GIFT_MS).lives).toBe(11);
+  });
+  it('does not last longer when the clock is set back', () => expect(grown(six, T0 - 9 * GIFT_MS).extraUntil).toBe(T0 - 8 * GIFT_MS));
 });

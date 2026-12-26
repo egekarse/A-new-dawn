@@ -115,6 +115,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const onChange = useCallback((g: Game) => update(daily ? { [slot]: { day, game: g } } : { endless: g }), [daily, slot, day]);
   const best = useStore((d) => d.best);
   const results = useStore((d) => d.results);
+  const extra = useStore((d) => d.wallet.extra);
   /** The best before this game, and whether this game has been counted. */
   const record = useFact('record', () => ({ best, counted: false, cheered: false }));
   /** Whether a finished game got where it was meant to. Such an end does not sound like a defeat. */
@@ -299,7 +300,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
             {daily && !past && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
             {daily && !past && joins && played.has(day) && (
               <Txt kind="button" center>
-                {`${fill(s.giftDay, { n: streak })}: ${giftText(giftOf(streak))}`}
+                {`${fill(s.giftDay, { n: streak })}: ${giftText(giftOf(streak))}${extra && giftOf(streak).lives ? ` (${s.giftStays})` : ''}`}
               </Txt>
             )}
             {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
