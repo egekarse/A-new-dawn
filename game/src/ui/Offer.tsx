@@ -1,6 +1,6 @@
 /** The Ultimate pack, for the hours it is on sale. Comes up at most once for each offer, on the home screen. */
 import { useEffect, useState } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 import { fill, useStrings } from '../i18n';
 import { remind } from '../remind/remind';
 import { offer, useOpened } from '../shop/offer';
@@ -33,6 +33,7 @@ function Good({ art, what }: { art: ArtName; what: string }) {
 
 function Pack({ onClose }: { onClose: () => void }) {
   const s = useStrings();
+  const { height } = useWindowDimensions();
   const t = useTheme();
   const { w, now } = useWallet();
   const { prices } = usePrices();
@@ -51,7 +52,7 @@ function Pack({ onClose }: { onClose: () => void }) {
         {s.offer}
       </Txt>
       <View style={{ alignItems: 'center' }}>
-        <PackIcon id="ultimate" size={150} />
+        <PackIcon id="ultimate" size={height < 700 ? 108 : 150} />
       </View>
       <Txt kind="hero" center>
         {s.packs.ultimate}

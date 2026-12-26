@@ -188,8 +188,8 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
           <>
             <Head>{s.watchTitle}</Head>
             <View style={{ flexDirection: 'row', gap: 10 }}>
-              <WatchLife quiet short />
-              <WatchBtn label={s.adForHint} onEarned={() => wallet.addHints(1)} quiet grow />
+              <WatchLife tile />
+              <WatchBtn label={s.watchHint} onEarned={() => wallet.addHints(1)} tile={{ art: 'hint', gain: s.gainHint, cost: s.adsOne }} />
             </View>
           </>
         )}

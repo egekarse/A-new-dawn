@@ -241,7 +241,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
         <IconBtn name="back" label={past ? s.back : s.home} onPress={up} />
         <View style={{ flex: 1, justifyContent: 'center' }}>
           {layout.head.w >= 320 && (
-            <Txt kind="title" numberOfLines={1} style={{ fontSize: past ? 17 : 23, lineHeight: 30 }}>
+            <Txt kind="title" numberOfLines={1} style={{ fontSize: past ? 17 : !daily && !layout.help && layout.head.w < 380 ? 19 : 23, lineHeight: 30 }}>
               {past ? longDate(past, lang) : daily ? s.daily : s.endless}
             </Txt>
           )}

@@ -21,7 +21,8 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}', CALLED: "${{ github.workflow != 'Game (Tıpatıp) on an Android emulator' }}", RANGE: '${{ github.event.before }}...${{ github.sha }}' }
         run: |
           app=no
-          [ "$CALLED" = true ] || app=$(gh api "repos/$GITHUB_REPOSITORY/compare/$RANGE" --jq '[.files[].filename|select(test("^game/(src|assets|modules|App|app|package)"))]|if length>0 then "yes" else "no" end' || echo no)
+          # The first push of a branch has nothing to compare with, and no old APK either.
+          [ "$CALLED" = true ] || app=$(gh api "repos/$GITHUB_REPOSITORY/compare/$RANGE" --jq '[.files[].filename|select(test("^game/(src|assets|modules|App|app|package)"))]|if length>0 then "yes" else "no" end') || app=yes
           [ "$app" = yes ] && echo go=no >> "$GITHUB_OUTPUT" || echo go=yes >> "$GITHUB_OUTPUT"
 
   phone:

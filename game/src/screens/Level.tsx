@@ -362,7 +362,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
             <Txt kind="title" numberOfLines={1} style={{ fontSize: 28, lineHeight: 38 }}>{won && c.settled ? cheer : fill(s.level, { n: index + 1 })}</Txt>
           </Swap>
           <Txt kind="small" numberOfLines={1} style={{ flex: 1, fontSize: 16, lineHeight: 21, textAlign: level.s || (limited && !layout.help) ? 'left' : 'right' }}>
-            {won && c.settled ? (whole || last ? '' : fill(s.level, { n: index + 1 })) : s.chapters[ch]}
+            {won && c.settled ? (whole || last ? '' : fill(s.level, { n: index + 1 })) : /* No room next to the scissors and the lives. */ level.s && limited && !layout.help && layout.head.w < 380 ? '' : s.chapters[ch]}
           </Txt>
           {!(won && c.settled) && (!!level.s || (limited && !layout.help)) && (
             <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 8 }}>

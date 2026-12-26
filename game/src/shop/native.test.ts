@@ -22,7 +22,8 @@ vi.mock('expo-iap', () => ({
   requestPurchase: () => store.request(),
 }));
 
-const ad = vi.hoisted(() => ({ shown: [] as string[], load: true }));
+const ad = vi.hoisted(() => ({ shown: [] as string[], load: true, quiet: [] as boolean[] }));
+vi.mock('../music', () => ({ music: { ad: (yes: boolean) => void ad.quiet.push(yes) } }));
 vi.mock('react-native-google-mobile-ads', () => {
   class Ad {
     on = new Map<string, (() => void)[]>();
@@ -66,7 +67,7 @@ async function phone() {
 beforeEach(() => {
   vi.stubGlobal('__DEV__', false);
   Object.assign(store, { os: 'android', owned: [], pending: [], finish: async () => {}, request: async () => {} });
-  Object.assign(ad, { shown: [], load: true });
+  Object.assign(ad, { shown: [], load: true, quiet: [] });
 });
 
 it('hands out what was paid for but never arrived', async () => {
@@ -133,6 +134,8 @@ it('never makes anyone wait for an ad between levels, also when the one at hand 
   ads.prepare();
   await soon();
   expect(await ads.show('interstitial')).toBe(true);
+  // The music stops for it and may come back after it.
+  expect(ad.quiet).toEqual([true, false]);
   const now = Date.now();
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60 * 60_000);
   ad.load = false;
@@ -140,6 +143,7 @@ it('never makes anyone wait for an ad between levels, also when the one at hand 
   clock.mockRestore();
   expect(answer).toBe(false);
   expect(ad.shown).toEqual(['interstitial']);
+  expect(ad.quiet).toHaveLength(2);
 });
 it('does not bring up an ad for someone who has moved on', async () => {
   vi.resetModules();

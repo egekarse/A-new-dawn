@@ -51,6 +51,17 @@ def find(pattern, by=0, wait=6):
             raise RuntimeError(f'not on screen: {pattern}')
 
 
+def scroll_to(pattern, by=0):
+    """Scrolls a page down until something is well in view, and says where it is."""
+    for _ in range(8):
+        hits = [n[2:] for n in nodes() if re.search(pattern, n[by]) and 300 < n[3] and n[5] < 2100]
+        if hits:
+            return hits[-1]
+        sh('input swipe 540 1600 540 1000 400')
+        time.sleep(0.8)
+    raise RuntimeError(f'not on the page: {pattern}')
+
+
 def tap(box):
     sh(f'input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}')
 
@@ -293,8 +304,44 @@ def back_home():
 
 check('the phone asks about reminders, once back at home', back_home)
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
+
+
+def plays(yes, wait=8):
+    """Waits until the game makes a sound, or none. With nobody touching it that is the music."""
+    pid = sh(f'pidof {PKG}').strip()
+    for _ in range(wait):
+        state = sh('dumpsys audio')
+        on = re.findall(rf'u/pid:\d+/{pid} state:started.*', state)
+        if bool(on) == yes:
+            return state
+        time.sleep(1)
+    raise RuntimeError(f'music {"missing" if yes else "still there"}: {on} {re.findall("(?i)ringer mode.*", state)[:3]}')
+
+
+def music():
+    """The music plays on the home screen, makes way for a call, and is quiet as soon as the game is out of sight."""
+    plays(True)
+    adb('emu', 'gsm', 'call', '5551234')
+    time.sleep(2)
+    shot('call')
+    state = plays(False)
+    print('sound goes to:', re.findall(r'-- pack: (\S+)', state), 'mode:', re.findall(r'(?i)^.*mode owner.*$|^.*mMode.*$', state, re.M)[:2])
+    adb('emu', 'gsm', 'cancel', '5551234')
+    plays(True, 12)
+    sh('input keyevent HOME')
+    state = plays(False, 3)
+    if PKG in re.findall(r'-- pack: (\S+)', state):
+        raise RuntimeError('the game still claims the sound')
+    sh(f'am start -W -n {PKG}/.MainActivity')
+    plays(True)
+    find(r'^Endless\.')
+
+
+check('music', music)
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
+# It lasts 58 seconds, and that game takes longer.
+check('the music goes round', lambda: plays(True))
 
 
 def lives():
@@ -318,14 +365,10 @@ def shop():
         sh('input keyevent BACK')
         time.sleep(0.5)
         find('^Shop$')
-    sh('input swipe 540 1800 540 700 300')
-    time.sleep(1)
-    tap(find(r'^5 Lives\. '))
+    tap(scroll_to(r'^5 Lives\. '))
     find('^Thank you')
-    sh('input swipe 540 700 540 1900 300')
-    time.sleep(1)
     find(rf'^{had + 5} lives(\. |$)')
-    tap(find('^Watch an ad for a hint$'))
+    tap(scroll_to('^Watch an ad for a hint$'))
     time.sleep(12)
     shot('ad')
     top = sh('dumpsys activity activities | grep -E "ResumedActivity"')
@@ -348,14 +391,9 @@ def reminders():
     """Agrees to reminders, gets one on the home screen of the phone and opens the game with it."""
     tap(find('^Settings$'))
     time.sleep(1)
-    for _ in range(6):
-        if any(n[0] == 'Reminders' and n[5] < 1900 for n in nodes()):
-            break
-        sh('input swipe 540 1700 540 1100 400')
-        time.sleep(0.8)
-    screen = nodes()
-    y = next(n[3] for n in screen if n[0] == 'Reminders')
-    tap(min((n[2:] for n in screen if n[0] == 'On' and n[3] >= y), key=lambda b: b[1]))
+    # The heading has the same name as the switch below it.
+    scroll_to('^News of an offer that ends$')
+    tap(max((n[2:] for n in nodes() if n[0] == 'Reminders'), key=lambda b: b[1]))
     time.sleep(1.5)
     shot('ask')
     tap(find('^Allow$'))
@@ -364,7 +402,7 @@ def reminders():
     print('reminders planned:', planned)
     if planned < 20:
         raise RuntimeError('too few reminders')
-    tap(find('^Send one in 10'))
+    tap(scroll_to('^Send one in 10'))
     sh('input keyevent HOME')
     for _ in range(12):
         time.sleep(5)

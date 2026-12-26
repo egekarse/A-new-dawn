@@ -19,6 +19,7 @@ import { LongScreen } from './src/screens/Long';
 import { parentOf, type Route } from './src/screens/nav';
 import { ShopScreen } from './src/screens/Shop';
 import { SettingsScreen } from './src/screens/Settings';
+import { music } from './src/music';
 import { prepareSounds } from './src/sound';
 import { flush, load, useStore } from './src/store';
 import { billing } from './src/shop/billing';
@@ -117,6 +118,7 @@ export default function App() {
       cloud.start();
     });
     const app = AppState.addEventListener('change', (s) => {
+      music.away(s !== 'active');
       if (s === 'active') {
         cloud.sync();
         return offer.open();
@@ -128,11 +130,16 @@ export default function App() {
       }
       flush();
     });
+    music.away(AppState.currentState !== 'active');
     return () => app.remove();
   }, []);
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+  // Not before it is ready: music that is already there goes on while Android builds the window again.
+  useEffect(() => {
+    if (ready) music.want(!opening && settings.music);
+  }, [ready, opening, settings.music]);
   useEffect(() => {
     if (Platform.OS === 'web') document.body.style.backgroundColor = theme.bg;
     else SystemUI.setBackgroundColorAsync(theme.bg).catch(() => {});
@@ -147,7 +154,10 @@ export default function App() {
   }, [opened]);
   useEffect(() => {
     if (!show.before) return;
-    const id = setTimeout(() => setShow((o) => (o.id === show.id ? { ...o, before: null } : o)), GO.duration + 20);
+    const id = setTimeout(() => {
+      setShow((o) => (o.id === show.id ? { ...o, before: null } : o));
+      music.again();
+    }, GO.duration + 20);
     return () => clearTimeout(id);
   }, [show.id, show.before]);
   useEffect(() => (ready ? remind.onTap((to) => go({ name: to })) : undefined), [ready, go]);

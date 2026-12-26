@@ -36,6 +36,7 @@ The same run plays the APK on an Android emulator, and a second one plays a buil
 | `src/store.ts` | Everything that is saved, as one JSON document on the device. |
 | `src/days.ts` | Dates, days in a row and the calendar grid. |
 | `src/i18n.ts` | All text, English and Turkish. |
+| `src/music.ts`, `modules/audio-focus/` | The music, and the phone's word on whether the player listens to something else. The piece itself is `assets/music/tune.mp3`. |
 | `src/remind/`, `src/cloud/` | Reminders, and saving to the player's own account. |
 | `src/data/levels.json`, `layers.json` | The levels, each with one proven solution. The second file is chapter 11, "Layers". |
 | `src/data/goals.json` | The goal of each daily game until late 2031, from `python3 tools/bots.py goals`. Run it again after changing the rules or the dealing. |

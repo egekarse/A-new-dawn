@@ -22,5 +22,8 @@ export const SOUNDS = {
   new: require('../assets/sounds/new.mp3'),
 } as const satisfies Record<string, number>;
 
+/** The music. Where it comes from: assets/music/README.md. */
+export const TUNE: number = require('../assets/music/tune.mp3');
+
 export type SoundName = keyof typeof SOUNDS;
 export const pairSound = (size: number) => `pair${Math.min(size, 8)}` as SoundName;

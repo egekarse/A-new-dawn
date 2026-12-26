@@ -12,7 +12,7 @@ import { useWallet, wallet } from '../shop/wallet';
 import { demoOn } from '../demo';
 import { ART } from './art';
 import { clock } from './clock';
-import { Btn, IconBtn } from './controls';
+import { Btn, IconBtn, Slab } from './controls';
 import { GiftTime } from './GiftTime';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './text';
@@ -76,11 +76,11 @@ export function Lives({ onPress }: { onPress?: () => void }) {
 }
 
 /** A life for two ads. Each is a choice of its own, and it says how many are still to come. */
-export function WatchLife({ quiet, short }: { quiet?: boolean; /** Few words, for half a row. */ short?: boolean }) {
+export function WatchLife({ quiet, tile }: { quiet?: boolean; /** Half a row of the shop, with a square for each ad. */ tile?: boolean }) {
   const s = useStrings();
   const { w } = useWallet();
   const more = LIFE_ADS - w.lifeAds;
-  return <WatchBtn label={more === 1 ? (short ? s.adForLife : s.watchLifeLast) : fill(short ? s.adsForLife : s.watchLife, { n: more })} onEarned={wallet.lifeAd} quiet={quiet} grow={short} begun={w.lifeAds > 0} />;
+  return <WatchBtn label={more === 1 ? s.watchLifeLast : fill(s.watchLife, { n: more })} onEarned={wallet.lifeAd} quiet={quiet} tile={tile ? { art: 'heart', gain: s.gainLife, cost: fill(s.adsSeen, { a: w.lifeAds, n: LIFE_ADS }), seen: w.lifeAds, of: LIFE_ADS } : undefined} begun={w.lifeAds > 0} />;
 }
 
 /** Whether there is anything left to earn with ads today. */
@@ -90,7 +90,7 @@ export function useCanWatch() {
 }
 
 /** An ad by choice. It says what it pays, and only pays when it was watched to the end. */
-export function WatchBtn({ label, onEarned, quiet, begun, grow }: { label: string; onEarned: () => void; quiet?: boolean; /** Shares its row evenly. */ grow?: boolean; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
+export function WatchBtn({ label, onEarned, quiet, begun, tile }: { label: string; onEarned: () => void; quiet?: boolean; /** Half a row of the shop: what it brings and what it costs. */ tile?: { art: 'heart' | 'hint'; gain: string; cost: string; seen?: number; of?: number }; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const { w } = useWallet();
@@ -111,7 +111,46 @@ export function WatchBtn({ label, onEarned, quiet, begun, grow }: { label: strin
     wallet.watched();
     onEarned();
   };
-  return <Btn label={state === 'loading' ? s.adLoading : state === 'none' ? s.adNone : label} icon="ad" color={t.card[4]} quiet={quiet} onPress={watch} style={grow && { flex: 1 }} />;
+  const said = state === 'loading' ? s.adLoading : state === 'none' ? s.adNone : null;
+  if (tile)
+    return (
+      <Pressable onPress={watch} accessibilityRole="button" accessibilityLabel={said ?? label} style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}>
+        <Slab face={t.surface} edge={t.under} r={15} deep={2} style={{ minHeight: 66, paddingHorizontal: 10, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ width: 37, height: 38, justifyContent: 'center' }}>
+            <Icon name={tile.art} size={32} />
+            <View style={{ position: 'absolute', right: 0, bottom: 0, backgroundColor: t.surface, borderRadius: 7, padding: 1 }}>
+              <Icon name="ad" size={18} />
+            </View>
+          </View>
+          {said ? (
+            <Txt kind="small" style={{ flex: 1 }}>
+              {said}
+            </Txt>
+          ) : (
+            <>
+              <View style={{ flex: 1 }}>
+                <Txt kind="button" numberOfLines={1} style={{ fontSize: 15.5, lineHeight: 21 }}>
+                  {tile.gain}
+                </Txt>
+                <Txt kind="small" numberOfLines={1}>
+                  {tile.cost}
+                </Txt>
+              </View>
+              {tile.of && (
+                <View style={{ gap: 4 }}>
+                  {Array.from({ length: tile.of }, (_, i) => (
+                    <View key={i} style={{ width: 15, height: 15, borderRadius: 5, backgroundColor: i < tile.seen! ? t.card[3] : t.well, alignItems: 'center', justifyContent: 'center' }}>
+                      {i < tile.seen! && <Icon name="check" size={10} color="#FFFFFF" />}
+                    </View>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+        </Slab>
+      </Pressable>
+    );
+  return <Btn label={said ?? label} icon="ad" color={t.card[4]} quiet={quiet} onPress={watch} />;
 }
 
 /** The prices of the store, asked for once and again when it could not be reached. */

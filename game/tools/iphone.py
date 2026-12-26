@@ -106,6 +106,17 @@ class Phone:
                 raise RuntimeError(f'not on screen: {pattern}. There is: {list(dict.fromkeys(n[0] or n[1] for n in seen if n[0] or n[1]))[:30]}')
             time.sleep(0.4)
 
+    def scroll_to(self, pattern):
+        """Scrolls a page up until something is well in view."""
+        for _ in range(8):
+            screen = self.nodes()
+            w, h = max(n[4] for n in screen[:3]), max(n[5] for n in screen[:3])
+            if any(re.search(pattern, n[0]) and n[4] > n[2] and 120 < n[3] and n[5] < h - 60 for n in screen):
+                return
+            self.finger(w / 2, h * 0.7, (400, w / 2, h * 0.45), (200, w / 2, h * 0.45))
+            time.sleep(0.6)
+        raise RuntimeError(f'not on the page: {pattern}')
+
     def finger(self, x, y, *way):
         """Down at x, y, then along the way of (ms, x, y), then up."""
         steps = [{'type': 'pointerMove', 'duration': 0, 'x': x, 'y': y}, {'type': 'pointerDown', 'button': 0}]
@@ -172,12 +183,9 @@ def play(kind, port):
 
     def reminders():
         p.press('^Settings')
-        # In view without scrolling on both devices.
-        p.find('^Reminders$')
-        screen = p.nodes()
-        top = max(n[3] for n in screen if n[0] == 'Reminders')
-        on = middle(min((n[2:] for n in screen if n[0] == 'On' and n[3] > top and n[4] > n[2]), key=lambda b: b[1]))
-        p.tap(*on)
+        p.scroll_to('^News of an offer that ends$')
+        # The heading has the same name as the switch below it.
+        p.tap(*middle(max((n[2:] for n in p.nodes() if n[0] == 'Reminders' and n[4] > n[2]), key=lambda b: b[1])))
         for _ in range(6):
             time.sleep(2)
             p.shot('ask')
@@ -190,8 +198,8 @@ def play(kind, port):
             raise RuntimeError('no question from the phone')
         time.sleep(2)
         # Only shown once the phone has agreed.
-        p.find('^Send one in 10')
-        p.find('^Save to iCloud$')
+        p.scroll_to('^Send one in 10')
+        p.scroll_to('^Save to iCloud$')
         p.shot('reminders')
         p.open()
     check('reminders and iCloud', reminders)

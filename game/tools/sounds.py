@@ -18,8 +18,13 @@ def noise(sec, lo, hi):
     return x / np.abs(x).max()
 
 
+# The notes below are written in C. The music (assets/music) is in A major, and two half steps up every one of them is a note of it.
+UP = 2 ** (2 / 12)
+
+
 def note(freq, sec=0.7, soft=1.0):
     """A small wooden mallet: strong first partial, a short bright one, a paper tick."""
+    freq *= UP
     x = t(sec)
     y = np.sin(2 * np.pi * freq * x) * np.exp(-x * 6.5)
     y += 0.28 * np.sin(2 * np.pi * freq * 3.93 * x) * np.exp(-x * 24) * soft

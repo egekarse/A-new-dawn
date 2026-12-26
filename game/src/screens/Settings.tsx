@@ -152,7 +152,7 @@ export function SettingsScreen({ go }: { go: Go }) {
   };
   const [choices, setChoices] = useState<(() => void) | null>(null);
   useEffect(() => void ads.choices().then((f) => setChoices(() => f)), []);
-  const flag = (label: string, k: 'sound' | 'haptics' | 'numbers' | 'calm' | 'taps' | 'demo', note?: string) => <Flag label={label} note={note} value={v[k]} onPick={(x) => setSetting(k, x)} />;
+  const flag = (label: string, k: 'sound' | 'music' | 'haptics' | 'numbers' | 'calm' | 'taps' | 'demo', note?: string) => <Flag label={label} note={note} value={v[k]} onPick={(x) => setSetting(k, x)} />;
   const [blocked, setBlocked] = useState(false);
   const notes = (label: string, k: 'remind' | 'offers', note?: string) => (
     <Flag
@@ -186,6 +186,7 @@ export function SettingsScreen({ go }: { go: Go }) {
         <Head>{s.soundAnd}</Head>
         <Group>
           {flag(s.sound, 'sound')}
+          {flag(s.music, 'music')}
           {Platform.OS !== 'web' && flag(s.haptics, 'haptics')}
         </Group>
         <Head>{s.inGame}</Head>

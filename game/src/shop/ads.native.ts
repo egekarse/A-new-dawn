@@ -2,6 +2,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import mobileAds, { AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, InterstitialAd, MaxAdContentRating, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
+import { music } from '../music';
 import type { AdKind, Ads } from './testAds';
 import { AD_UNITS, TEST_SHOP } from './ids';
 
@@ -70,12 +71,14 @@ export const ads: Ads = {
     return new Promise<boolean>((resolve) => {
       let earned = kind === 'interstitial';
       const end = (ok: boolean) => {
+        music.ad(false);
         if (slots[kind] === slot) delete slots[kind];
         load(kind);
         resolve(ok);
       };
       if (slot.ad instanceof RewardedAd) slot.ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => (earned = true));
       on(slot.ad, AdEventType.CLOSED, () => end(earned));
+      music.ad(true);
       slot.ad.show().catch(() => end(false));
     });
   },

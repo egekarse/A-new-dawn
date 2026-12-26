@@ -1,4 +1,6 @@
 /** Stand-in ads: AdStage draws them. ads.native.ts shows real ones. */
+import { music } from '../music';
+
 export type AdKind = 'rewarded' | 'interstitial';
 export type Ads = {
   /** Loads ads ahead of time. */
@@ -15,6 +17,7 @@ let playing: Playing | null = null;
 const listeners = new Set<() => void>();
 const set = (p: Playing | null) => {
   playing = p;
+  music.ad(!!p);
   listeners.forEach((l) => l());
 };
 export const stage = {

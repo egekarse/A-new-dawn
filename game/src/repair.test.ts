@@ -31,6 +31,12 @@ it('brings back a whole save as it was', async () => {
   // What this version added since then is there as well.
   expect(d.settings.sound).toBe(true);
 });
+it('gives nobody music who had the sound off before there was any', async () => {
+  expect((await start({ v: 1, settings: { sound: false } })).settings).toMatchObject({ sound: false, music: false });
+  expect((await start({ v: 1, settings: { sound: true } })).settings.music).toBe(true);
+  expect((await start({ v: 1, settings: { sound: false, music: true } })).settings.music).toBe(true);
+  expect((await start({ v: 1 })).settings.music).toBe(true);
+});
 it('leaves out what is broken and keeps the rest', async () => {
   const cut = (g: Game) => ({ ...g, cells: g.cells.slice(3) });
   const d = await start({
