@@ -62,6 +62,18 @@ it('keeps deleted progress deleted, and what was paid for', () => {
   expect(b.d.solved).toEqual([]);
   expect(b.d.wallet.noAds).toBe(true);
 });
+it('joins the stars of two phones, also with a copy from before there were any', () => {
+  const cloud = { save: null as Save | null };
+  const a = phone('a', { ...none, solved: [0, 1, 2], stars: [0, 2] });
+  sync(a, cloud);
+  const { stars, ...old } = cloud.save!;
+  expect(stars).toEqual([0, 2]);
+  const b = phone('b', { ...none, solved: [1], stars: [1] });
+  sync(b, { save: old });
+  expect(b.d.stars).toEqual([1]);
+  sync(b, cloud);
+  expect([...b.d.stars].sort()).toEqual([0, 1, 2]);
+});
 it('leaves strange copies alone', () => {
   expect(parse('')).toBeNull();
   expect(parse('{"v":2}')).toBeNull();

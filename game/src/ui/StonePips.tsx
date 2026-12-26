@@ -14,7 +14,8 @@ function Pip({ on }: { on: boolean }) {
   const size = useSharedValue(1);
   useEffect(() => {
     if (full.value === (on ? 1 : 0)) return;
-    full.value = withDelay(MEET_MS, withTiming(on ? 1 : 0, { duration: 80 }));
+    // Emptied by an undo, and that is at once.
+    full.value = withDelay(on ? MEET_MS : 0, withTiming(on ? 1 : 0, { duration: 80 }));
     if (on && !calm) size.value = withDelay(MEET_MS, withSequence(withTiming(2, { duration: 120 }), withTiming(1, { duration: 260 })));
   }, [on, calm, full, size]);
   const style = useAnimatedStyle(() => ({ opacity: full.value, transform: [{ scale: size.value }] }));

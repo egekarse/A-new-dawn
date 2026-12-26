@@ -27,6 +27,7 @@ const Chapter = memo(function Chapter({ ch, u, solved, stars, next, go }: { ch: 
   const all = Array.from({ length: PER_CHAPTER }, (_, i) => ch * PER_CHAPTER + i);
   const at = (i: number) => [i % COLS, Math.floor((i % PER_CHAPTER) / COLS)] as const;
   const done = all.filter((i) => solved.has(i));
+  const gold = done.filter((i) => stars.has(i)).length;
   const wells = all.filter((i) => !solved.has(i)).map((i) => outline([at(i % PER_CHAPTER)], u, u * 0.05, u * 0.24, 0)).join('');
   const paper = outline(done.map((i) => at(i % PER_CHAPTER)), u, u * 0.05, u * 0.24, u * 0.13);
   const demo = useDemo();
@@ -37,9 +38,19 @@ const Chapter = memo(function Chapter({ ch, u, solved, stars, next, go }: { ch: 
         <Txt kind="title" color={start ? t.ink : t.soft} style={{ fontSize: 22, lineHeight: 30 }}>
           {s.chapters[ch]}
         </Txt>
-        <Txt kind="small" style={{ marginLeft: 'auto' }}>
-          {done.length}/{PER_CHAPTER}
-        </Txt>
+        <View style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          {gold > 0 && (
+            <>
+              <Icon name="star" size={13} color={gold === PER_CHAPTER ? t.paper[0]! : t.soft} solid />
+              <Txt kind="small" style={{ marginRight: 7, fontVariant: ['tabular-nums'] }}>
+                {gold}
+              </Txt>
+            </>
+          )}
+          <Txt kind="small" style={{ fontVariant: ['tabular-nums'] }}>
+            {done.length}/{PER_CHAPTER}
+          </Txt>
+        </View>
       </View>
       <Txt kind="small" style={{ marginBottom: 8 }}>
         {s.chapterNotes[ch]}

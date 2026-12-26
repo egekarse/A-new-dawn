@@ -19,12 +19,12 @@ import { Glyph } from '../ui/Glyph';
 import { Icon } from '../ui/Icon';
 import { LessonCard } from '../ui/Lesson';
 import type { Rect } from '../ui/layout';
-import { Pop } from '../ui/juice';
+import { Gold, Pop } from '../ui/juice';
 import { Burst } from '../ui/Medal';
 import { Presence, useCalm } from '../ui/motion';
 import { JOIN_MS, Strip } from '../ui/Strip';
 import { Txt } from '../ui/text';
-import { CHAPTER_PAPER, T, THEMES, useTheme } from '../ui/theme';
+import { CHAPTER_PAPER, T, useTheme } from '../ui/theme';
 import { useGame } from '../useGame';
 import type { Go } from './nav';
 import { Scissors, Table, useFrame } from './Table';
@@ -88,12 +88,7 @@ function Won({ index, rect, isNew, gift, trophies, go }: { index: number; rect: 
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 }}>
           {trophies > 0 && (
             <Pop at={700}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: t.paper[0] }}>
-                <Icon name="trophy" size={17} color={THEMES.light.ink} />
-                <Txt kind="button" color={THEMES.light.ink} numberOfLines={1}>
-                  {trophies > 1 ? fill(s.newTrophies, { n: trophies }) : s.newTrophy}
-                </Txt>
-              </View>
+              <Gold icon="trophy" label={trophies > 1 ? fill(s.newTrophies, { n: trophies }) : s.newTrophy} />
             </Pop>
           )}
           {gift && <Txt kind="button">{fill(s.plusHints, { n: CHAPTER_HINTS })}</Txt>}

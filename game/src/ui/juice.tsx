@@ -1,10 +1,12 @@
 /** Small answers to what the player does: things give, count up, pop in and ask to be noticed. All of them rest when less motion is asked for. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { StyleProp, TextStyle, ViewStyle } from 'react-native';
+import { View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { num, useLang } from '../i18n';
+import { Icon, type IconName } from './Icon';
 import { useCalm } from './motion';
 import { Txt } from './text';
+import { THEMES, useTheme } from './theme';
 
 /** A number on its way to `to`: it waits `delay` ms and then climbs. It never climbs down, that is simply the new number. */
 export function useClimb(to: number, { from = to, delay = 0, ms = 420 }: { from?: number; delay?: number; ms?: number }) {
@@ -56,6 +58,20 @@ export function Climb({ to, from, delay = 0, ms, label, center, style }: { to: n
         {num(n, lang)}
       </Txt>
     </Animated.View>
+  );
+}
+
+/** The gold label of everything that was won: a trophy, a best score, a goal. */
+export function Gold({ icon, label }: { icon: IconName; label: string }) {
+  const t = useTheme();
+  const ink = THEMES.light.ink;
+  return (
+    <View style={{ backgroundColor: t.paper[0], borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+      <Icon name={icon} size={17} color={ink} solid={icon === 'star'} />
+      <Txt kind="button" color={ink} numberOfLines={1} style={{ flexShrink: 1 }}>
+        {label}
+      </Txt>
+    </View>
   );
 }
 

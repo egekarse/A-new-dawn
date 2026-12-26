@@ -22,11 +22,11 @@ import { shapeKey } from '../engine/shape';
 import { fill, useStrings } from '../i18n';
 import { Blob, bounds, PAD, type Look } from './Blob';
 import { Drop, Finish } from './Finish';
-import { Icon } from './Icon';
+import { Gold } from './juice';
 import { useCalm } from './motion';
 import { outline } from './outline';
 import { Txt } from './text';
-import { edgeOf, mix, paperFor, THEMES, useTheme } from './theme';
+import { edgeOf, mix, paperFor, useTheme } from './theme';
 
 /** The pairs of a solved level, and whether it was solved in one go. */
 export type Finished = { pairs: readonly string[]; star: boolean };
@@ -261,9 +261,6 @@ function PairFx({ g, u, pair, delay, label, fresh, last, kick }: { g: Game; u: n
     const d = Math.hypot((i % g.w) + 0.5 - bb.x - bb.w / 2, Math.floor(i / g.w) + 0.5 - bb.y - bb.h / 2);
     return c === EMPTY && d <= reach ? [{ i, d }] : [];
   });
-  const words = [label, fresh ? s.newTrophy : ''].filter(Boolean).join('  ');
-  const pill = fresh ? t.paper[0]! : t.ink;
-  const ink = fresh ? THEMES.light.ink : t.bg;
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 5 }]} pointerEvents="none">
       {lit.map(({ i, d }) => (
@@ -283,13 +280,18 @@ function PairFx({ g, u, pair, delay, label, fresh, last, kick }: { g: Game; u: n
           ))}
         </View>
       )}
-      {words !== '' && (
+      {(fresh || label !== '') && (
         <Animated.View style={[{ position: 'absolute', left: lx - wide / 2, width: wide, top: cy - 20, alignItems: 'center', zIndex: 3 }, text]}>
-          <View onLayout={(e) => setHalf(Math.min(wide, e.nativeEvent.layout.width) / 2)} style={{ backgroundColor: pill, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-            {fresh && <Icon name="trophy" size={17} color={ink} />}
-            <Txt kind="button" color={ink} numberOfLines={1}>
-              {words}
-            </Txt>
+          <View onLayout={(e) => setHalf(Math.min(wide, e.nativeEvent.layout.width) / 2)}>
+            {fresh ? (
+              <Gold icon="trophy" label={label ? `${s.newTrophy}  ${label}` : s.newTrophy} />
+            ) : (
+              <View style={{ backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}>
+                <Txt kind="button" color={t.bg} numberOfLines={1}>
+                  {label}
+                </Txt>
+              </View>
+            )}
           </View>
         </Animated.View>
       )}

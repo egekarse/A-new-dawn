@@ -19,7 +19,7 @@ import { ShapeStrip } from '../ui/ShapeStrip';
 import { BAR_H, GoalBar } from '../ui/GoalBar';
 import { Strip } from '../ui/Strip';
 import { MEET_MS } from '../ui/Board';
-import { Climb, Pop } from '../ui/juice';
+import { Climb, Gold, Pop } from '../ui/juice';
 import { Burst } from '../ui/Medal';
 import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
@@ -255,9 +255,18 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       <Presence>
         {over && c.settled && (
           <Sheet>
-            <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
-              {newBest ? s.newBest : met ? `${s.goalBeaten} · ${fill(s.plusHints, { n: GOAL_HINTS })}` : past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
-            </Txt>
+            {newBest || met ? (
+              // Keeps its place while the score is still climbing.
+              <View style={{ height: 32, alignItems: 'center' }}>
+                <Pop at={ARRIVED}>
+                  <Gold icon="star" label={newBest ? s.newBest : `${s.goalBeaten} · ${GOAL_HINTS === 1 ? s.plusHint : fill(s.plusHints, { n: GOAL_HINTS })}`} />
+                </Pop>
+              </View>
+            ) : (
+              <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
+                {past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
+              </Txt>
+            )}
             <View>
               <Climb to={g.score} from={0} {...CLIMB} center style={{ fontSize: 64, lineHeight: 74 }} />
               {short > 0 && (
