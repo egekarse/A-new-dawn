@@ -13,6 +13,21 @@ export const UNDOS = 5;
 export const FREE_LEVELS = 15;
 export const CHAPTER_HINTS = 3;
 export const GOAL_HINTS = 1;
+/** What each day in a row brings when its daily game is finished on time. After the seventh day it starts over. */
+export type Gift = { lives: number; hints: number };
+export const GIFTS: readonly Gift[] = [
+  { lives: 1, hints: 0 },
+  { lives: 0, hints: 1 },
+  { lives: 1, hints: 0 },
+  { lives: 0, hints: 1 },
+  { lives: 1, hints: 0 },
+  { lives: 0, hints: 1 },
+  { lives: 2, hints: 2 },
+];
+/** The gift for the day that made it `streak` days in a row. */
+export const giftOf = (streak: number): Gift => GIFTS[(Math.max(1, streak) - 1) % GIFTS.length]!;
+/** How many of the seven are already had. A full row stays full until the next day is played. */
+export const giftsHad = (streak: number, playedToday: boolean) => (playedToday && streak ? ((streak - 1) % GIFTS.length) + 1 : streak % GIFTS.length);
 const REWARDS_A_DAY = 8;
 /** An ad between levels needs this many levels and this much time since the last one. */
 const AD_LEVELS = 3;
@@ -58,7 +73,7 @@ export type Wallet = {
 };
 export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, ads: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
 
-export type ProductId = 'ultimate' | 'starter' | 'big_pack' | 'no_ads' | 'lives_10' | 'hints_15';
+export type ProductId = 'ultimate' | 'starter' | 'big_pack' | 'small_pack' | 'no_ads' | 'lives_5' | 'hints_5';
 export type Product = {
   id: ProductId;
   /** Consumables can be bought again and again. */
@@ -72,14 +87,15 @@ export type Product = {
   try: string;
 };
 export const PRODUCTS: readonly Product[] = [
-  // Only on sale during an offer. Costs less than Big pack and No ads together, which hold a little less.
-  { id: 'ultimate', once: true, lives: 50, hints: 50, hours: 24, usd: '$6.99', try: '₺199,99' },
+  // Ege set the packs and the lira prices on 26 December 2026. Ultimate is only on sale during an offer.
+  { id: 'ultimate', once: true, lives: 15, hints: 20, hours: 2, usd: '$6.99', try: '₺299,99' },
   // Offered a single time, but sold as a consumable, because it holds lives and hints.
-  { id: 'starter', once: false, lives: 15, hints: 15, usd: '$1.99', try: '₺49,99' },
-  { id: 'big_pack', once: false, lives: 40, hints: 40, usd: '$4.99', try: '₺129,99' },
-  { id: 'no_ads', once: true, usd: '$3.99', try: '₺99,99' },
-  { id: 'lives_10', once: false, lives: 10, usd: '$0.99', try: '₺29,99' },
-  { id: 'hints_15', once: false, hints: 15, usd: '$1.99', try: '₺49,99' },
+  { id: 'starter', once: false, lives: 5, hints: 5, usd: '$0.99', try: '₺49,99' },
+  { id: 'big_pack', once: false, lives: 10, hints: 15, usd: '$4.99', try: '₺249,99' },
+  { id: 'small_pack', once: false, lives: 5, hints: 5, usd: '$2.49', try: '₺129,99' },
+  { id: 'no_ads', once: true, usd: '$2.99', try: '₺149,99' },
+  { id: 'lives_5', once: false, lives: 5, usd: '$1.99', try: '₺99,99' },
+  { id: 'hints_5', once: false, hints: 5, usd: '$0.99', try: '₺49,99' },
 ];
 export const productOf = (id: string) => PRODUCTS.find((p) => p.id === id);
 /** Milliseconds until the Ultimate pack goes off sale, 0 when it is not on sale. */

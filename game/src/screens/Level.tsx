@@ -90,7 +90,7 @@ function MoreLives({ center, toShop, go }: { center?: boolean; toShop: () => voi
     <>
       <Txt center={center}>{fill(s.nextLife, { t: clock(nextLife(w, now) ?? 0) })}</Txt>
       <WatchBtn label={s.watchLife} onEarned={wallet.addLife} />
-      {prices?.lives_10 && <Btn label={`${fill(s.nLives, { n: 10 })} · ${prices.lives_10}`} icon="heart" color={t.paper[1]} onPress={() => buy('lives_10')} />}
+      {prices?.lives_5 && <Btn label={`${fill(s.nLives, { n: 10 })} · ${prices.lives_5}`} icon="heart" color={t.paper[1]} onPress={() => buy('lives_5')} />}
       <Btn label={s.packsAll} icon="shop" quiet onPress={toShop} />
       <Btn label={s.playEndless} quiet onPress={() => go({ name: 'endless' })} />
     </>

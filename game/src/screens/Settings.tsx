@@ -15,6 +15,9 @@ import { useTheme } from '../ui/theme';
 import type { Go } from './nav';
 import { Page } from './Page';
 
+/** The public address, the same as in the privacy text. */
+const MAIL = 'aegeanworks.studio@gmail.com';
+
 function Choice<T extends string | boolean>({ label, value, options, onPick }: { label: string; value: T; options: [T, string][]; onPick: (v: T) => void }) {
   const t = useTheme();
   return (
@@ -158,6 +161,7 @@ export function SettingsScreen({ go }: { go: Go }) {
         </Txt>
         <Txt style={{ marginBottom: 20 }}>{s.privacyBody}</Txt>
         {choices && <Btn label={s.adChoices} quiet onPress={choices} style={{ marginBottom: 12 }} />}
+        <Btn label={s.writeUs} quiet onPress={() => Linking.openURL(`mailto:${MAIL}?subject=${encodeURIComponent(`${s.game} ${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version ?? ''})`)}`).catch(() => {})} style={{ marginBottom: 12 }} />
         <Btn label={s.reset} quiet onPress={() => setAsk(true)} />
         <Txt kind="small" center style={{ marginTop: 20 }} suppressHighlighting onPress={DEMO ? knock : undefined}>
           {fill('{game} {v}', { game: s.game, v: Constants.expoConfig?.version ?? '' })}
