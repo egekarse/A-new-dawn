@@ -51,7 +51,8 @@ function useRide(i: number, x: number, wide: number, b: number, goal: Goal | nul
     const hop = i < 4 ? Math.sin(Math.PI * stage(now, TW.z + (3 - i) * 22, 150)) * 0.16 * b : 0;
     const g = goal ?? { x: -(WIDE / 2) * b, y: 0, u: b };
     return {
-      opacity: now >= TW.end ? 0 : goal ? 1 : 1 - k,
+      // The name of the home screen comes up under this one, and only then this one goes, so not even an edge jumps.
+      opacity: goal ? 1 - stage(now, TW.end + 90, 110) : 1 - k,
       transform: [
         { translateX: ((WIDE - row) / 2) * b * (1 - k) + (g.x + (x + wide / 2) * g.u - from * b) * k },
         { translateY: (g.y + 1.5 * g.u) * k - hop },
