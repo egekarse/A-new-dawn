@@ -1,0 +1,74 @@
+name: Game (Tıpatıp) on an iPhone simulator
+
+# Standard macOS runners are free for public repositories. If this repository ever becomes private, remove this file.
+on:
+  push:
+    paths: ['game/src/**', 'game/assets/**', 'game/App.tsx', 'game/app*', 'game/package*.json', 'game/tools/iphone.py', '.github/workflows/game-iphone.yml', '!game/**/*.test.ts']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iphone:
+    if: ${{ !github.event.repository.private }}
+    # The arm64 Macs are three times as fast but sometimes out of reach, so the slow ones try as well.
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    defaults: { run: { working-directory: game } }
+    env: { EXPO_PUBLIC_TEST_SHOP: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - run: npm ci
+      # The built app is kept, so a change to the script alone does not build it again.
+      - uses: actions/cache/restore@v4
+        id: built
+        with:
+          path: game/built
+          key: tipatip-ios-signed-${{ runner.arch }}-${{ hashFiles('game/src/**', 'game/assets/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
+      # Signed for this machine only, without any account. Without it the simulator refuses notifications and the keychain.
+      # One core stays free, because the old Macs twice lost touch with GitHub while building with all of them.
+      - name: Build for the simulator
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          npx expo prebuild -p ios
+          scheme=$(basename ios/*.xcworkspace .xcworkspace)
+          xcodebuild -jobs $(( $(sysctl -n hw.ncpu) - 1 )) -workspace "ios/$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual COMPILER_INDEX_STORE_ENABLE=NO \
+            > build.log 2>&1 || { grep -E 'error:|BUILD FAILED' build.log | head -40; tail -40 build.log; exit 1; }
+          mkdir built && cp -R ios/build/Build/Products/Release-iphonesimulator/*.app built/
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with: { path: game/built, key: '${{ steps.built.outputs.cache-primary-key }}' }
+      # The open test driver that gives the script real touches.
+      - name: Build the test driver
+        run: |
+          mkdir ../driver && cd ../driver && npm pack appium-webdriveragent@17.5.1 >/dev/null && tar xzf *.tgz
+          xcodebuild build-for-testing -project package/WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath out ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > driver.log 2>&1 || { grep -E 'error:' driver.log | head; tail -20 driver.log; exit 1; }
+      - run: python3 tools/iphone.py built/*.app ../driver/out iPhone iPad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'tipatip-iphone-${{ matrix.os }}', path: game/iphone, retention-days: 14 }
+      # Small copies in the log, so the pictures can be checked without downloading anything.
+      - if: always()
+        run: |
+          python3 -m venv /tmp/v && /tmp/v/bin/pip install -q pillow
+          /tmp/v/bin/python - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('iphone/*.png')):
+              i = Image.open(f).convert('RGB')
+              i.thumbnail((560, 700))
+              b = io.BytesIO()
+              i.save(b, 'WEBP', quality=60)
+              print('PICTURE', f, base64.b64encode(b.getvalue()).decode())
+          PY

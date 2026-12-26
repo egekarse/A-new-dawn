@@ -1,0 +1,92 @@
+import { expect, it } from 'vitest';
+import { giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, regain, spendLife, startOffer, watched } from './rules';
+
+const T0 = 1_800_000_000_000;
+const D = '2027-01-15';
+
+it('loses lives and grows them back one by one', () => {
+  let w = NEW_WALLET;
+  for (let i = 0; i < MAX_LIVES; i++) w = spendLife(w, T0 + i * 1000);
+  expect(w.lives).toBe(0);
+  expect(canSpend(w, T0 + LIFE_MS - 1)).toBe(false);
+  expect(nextLife(w, T0 + 5000)).toBe(LIFE_MS - 5000);
+  expect(grown(w, T0 + LIFE_MS).lives).toBe(1);
+  // Spending in the middle does not start the wait again.
+  expect(nextLife(spendLife(w, T0 + LIFE_MS * 1.5), T0 + LIFE_MS * 1.5)).toBe(LIFE_MS / 2);
+  expect(grown(w, T0 + LIFE_MS * 99).lives).toBe(MAX_LIVES);
+  expect(nextLife(w, T0 + LIFE_MS * 99)).toBeNull();
+});
+it('does not lock anyone out when the clock is set back', () => {
+  const w = spendLife(NEW_WALLET, T0);
+  expect(nextLife(w, T0 - LIFE_MS * 100)).toBe(LIFE_MS);
+});
+it('keeps bought lives above the usual five', () => {
+  const w = spendLife(addLives(NEW_WALLET, 10, T0), T0);
+  expect(w.lives).toBe(14);
+  expect(nextLife(w, T0)).toBeNull();
+});
+it('hands every purchase out once', () => {
+  const a = grant(NEW_WALLET, 'big_pack', 'r1', T0);
+  expect([a.lives, a.hints]).toEqual([15, 20]);
+  expect(spendLife(a, T0 + 1).lives).toBe(14);
+  expect(grant(a, 'big_pack', 'r1', T0)).toBe(a);
+  expect(grant(a, 'big_pack', 'r2', T0).lives).toBe(25);
+  expect(grant(a, 'something else', 'r3', T0)).toBe(a);
+  const u = grant(grant(NEW_WALLET, 'no_ads', 'n1', T0), 'ultimate', 'u1', T0);
+  expect([u.lives, u.hints, u.noAds]).toEqual([20, 25, true]);
+  expect(spendLife(u, T0 + 1).lives).toBe(20);
+  expect(spendLife(u, T0 + 3 * 3_600_000).lives).toBe(19);
+  // Restored from the store account: nothing is handed out a second time.
+  expect(grant(u, 'ultimate', 'u2', T0 + 1)).toMatchObject({ lives: 20, hints: 25, freeUntil: u.freeUntil });
+  expect(onOffer(u, T0).map((p) => p.id)).toEqual(['ultimate', 'starter', 'big_pack', 'small_pack', 'lives_5', 'hints_5']);
+});
+it('brings back what lasts, but not lives and hints that were handed out before', () => {
+  const w = regain(NEW_WALLET, 'ultimate', 'u1');
+  expect(w).toEqual({ ...NEW_WALLET, ultimate: true, noAds: true, receipts: ['u1'] });
+  expect(regain(NEW_WALLET, 'no_ads', 'n1')).toMatchObject({ ultimate: false, noAds: true });
+  // Neither a second time nor for something that is used up.
+  expect(regain(w, 'ultimate', 'u1')).toBe(w);
+  expect(regain(NEW_WALLET, 'big_pack', 'b1')).toBe(NEW_WALLET);
+});
+it('spaces ads by levels, time and day, and never shows one to a buyer', () => {
+  let w = finished(finished(NEW_WALLET));
+  expect(adDue(w, D, T0)).toBe(false);
+  w = finished(w);
+  expect(adDue(w, D, T0)).toBe(true);
+  expect(adDue(grant(w, 'no_ads', 'n', T0), D, T0)).toBe(false);
+  w = finished(adShown(w, D, T0), 3);
+  expect(adDue(w, D, T0 + 60_000)).toBe(false);
+  expect(adDue(w, D, T0 + 300_000)).toBe(true);
+  for (let i = 0; i < 8; i++) w = watched(w, D, T0);
+  expect(canWatch(w, D)).toBe(false);
+  expect(canWatch(w, '2027-01-16')).toBe(true);
+});
+it('offers Ultimate on a schedule of its own and really takes it away again', () => {
+  const H = 3_600_000;
+  const born = { ...NEW_WALLET, born: T0 };
+  const ids = (w: typeof born, now: number) => onOffer(w, now).map((p) => p.id);
+  expect(offerDue(born, 60, T0 + 47 * H)).toBe(false);
+  expect(offerDue(born, 19, T0 + 90 * H)).toBe(false);
+  expect(offerDue(born, 20, T0 + 48 * H)).toBe(true);
+  expect(ids(born, T0 + 48 * H)).not.toContain('ultimate');
+  let at = T0 + 48 * H;
+  let w = startOffer(born, at);
+  expect(ids(w, at + 23 * H)).toContain('ultimate');
+  expect(ids(w, at + 24 * H)).not.toContain('ultimate');
+  // A clock set back does not bring it back.
+  expect(offerLeft(w, at - 1)).toBe(0);
+  for (const days of [2, 3, 5, 5]) {
+    const next = at + (days + 1) * 24 * H;
+    expect(offerDue(w, 99, next - 1)).toBe(false);
+    expect(offerDue(w, 99, next)).toBe(true);
+    w = startOffer(w, (at = next));
+  }
+  const paid = grant(w, 'no_ads', 'n', at);
+  expect([offerLeft(paid, at), offerDue(paid, 99, at + 9999 * H)]).toEqual([0, false]);
+});
+
+it('gives something for every day in a row, and starts over after seven', () => {
+  for (let n = 1; n <= 14; n++) expect(giftOf(n).lives + giftOf(n).hints).toBeGreaterThan(0);
+  expect(giftOf(8)).toEqual(giftOf(1));
+  expect([giftsHad(0, false), giftsHad(1, true), giftsHad(7, true), giftsHad(7, false), giftsHad(8, true)]).toEqual([0, 1, 7, 0, 1]);
+});

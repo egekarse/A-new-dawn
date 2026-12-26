@@ -1,0 +1,312 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { blobsOf, newGame, points, status, STONE, untilStone, type Game, type Pair } from '../engine/game';
+import { knows, type LessonId } from '../data/lessons';
+import { goalOf, longDate, onTime, shift, streakOf } from '../days';
+import { hashSeed } from '../engine/rng';
+import { shapeKey } from '../engine/shape';
+import { fill, num, useLang, useStrings } from '../i18n';
+import { getData, update, useStore } from '../store';
+import { feel } from '../feel';
+import { play } from '../sound';
+import { ads } from '../shop/ads';
+import { giftOf, GOAL_HINTS, LONG_GAME } from '../shop/rules';
+import { wallet } from '../shop/wallet';
+import { Btn, IconBtn, Sheet } from '../ui/controls';
+import { LessonCard } from '../ui/Lesson';
+import { Glyph } from '../ui/Glyph';
+import { ShapeStrip } from '../ui/ShapeStrip';
+import { BAR_H, GoalBar } from '../ui/GoalBar';
+import { useGiftText } from '../ui/Gifts';
+import { Strip } from '../ui/Strip';
+import { MEET_MS } from '../ui/Board';
+import { Climb, Gold, Pop } from '../ui/juice';
+import { Burst } from '../ui/Medal';
+import { Presence } from '../ui/motion';
+import { Txt } from '../ui/text';
+import { useTheme } from '../ui/theme';
+import { openDay, useFact, useGame } from '../useGame';
+import { useShare } from '../useShare';
+import type { Go } from './nav';
+import { Scissors, Table, useFrame } from './Table';
+
+/** The last score climbs from nothing: when it starts, how long it takes, and when it has as good as arrived. */
+const CLIMB = { delay: 320, ms: 1000 };
+const ARRIVED = CLIMB.delay + CLIMB.ms * 0.75;
+
+const newSeed = () => (Date.now() ^ (Math.random() * 2 ** 31)) | 0;
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center' }}>
+      <Txt kind="title">{value}</Txt>
+      <Txt kind="small" center>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+type Lesson = 'usedNow' | 'growIt' | 'cutEarned' | 'stoneLeft';
+
+const stones = (g: Game) => g.cells.filter((c) => c === STONE).length;
+
+/** What someone has to know for the first move, if they came here before the levels taught it. */
+const firstRule = () => (['match', 'turn'] as const).find((id) => !knows(id, getData())) ?? null;
+
+/** Explains a rule in the moment it first matters, twice at most, and only until the next move. */
+function useLesson(g: Game, show: (id: LessonId) => void): Lesson | null {
+  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const before = useRef(g);
+  useEffect(() => {
+    const old = before.current;
+    before.current = g;
+    if (g.placed <= old.placed) {
+      if (g.placed < old.placed) setLesson(null);
+      return;
+    }
+    const outlined = (x: Game) => [...blobsOf(x).values()].filter((b) => x.used.includes(shapeKey(points(x, b)))).length;
+    const seen = getData().seen;
+    // A rule gets its card before it matters: used shapes after the first pair, stones just before the first one,
+    // scissors when a cut is earned. They wait until the pair is gone.
+    const rules: [LessonId, boolean][] = [
+      ['once', g.used.length > 0],
+      ['fifth', untilStone(g) === 1 || stones(g) > 0],
+      ['cut', g.snips > old.snips],
+    ];
+    const card = rules.find(([id, now]) => now && !knows(id, getData()))?.[0];
+    if (card && status(g) === 'playing') {
+      setLesson(null);
+      const id = setTimeout(() => show(card), 1400);
+      return () => clearTimeout(id);
+    }
+    const due: [Lesson, boolean][] = [
+      ['stoneLeft', stones(g) > stones(old)],
+      ['usedNow', g.used.length > old.used.length],
+      ['growIt', outlined(g) > outlined(old)],
+      ['cutEarned', g.snips > old.snips],
+    ];
+    const next = due.find(([k, now]) => now && seen.filter((q) => q === k).length < 2)?.[0] ?? null;
+    if (next) update((d) => ({ seen: [...d.seen, next] }));
+    setLesson(next);
+  }, [g, show]);
+  return lesson;
+}
+
+/** Endless and daily: one long game for points. `past` is the earlier day that is being caught up on. */
+export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past?: string; go: Go }) {
+  const s = useStrings();
+  const t = useTheme();
+  const lang = useLang();
+  const daily = mode === 'daily';
+  const [day] = useState(() => past ?? openDay());
+  const goal = daily ? goalOf(day) : null;
+  const slot = past ? 'past' : 'daily';
+  const fresh = useCallback(() => newGame(mode, daily ? hashSeed(`daily ${day}`) : newSeed()), [mode, daily, day]);
+  const [start] = useState(() => {
+    const d = getData();
+    const saved = daily ? (d[slot]?.day === day ? d[slot].game : null) : d.endless;
+    return saved ?? fresh();
+  });
+  const label = useCallback(
+    (p: Pair) => (p.family ? `${fill(s.family, { n: p.family })} +${p.points + p.bonus}` : `+${p.points}`),
+    [s],
+  );
+  const onChange = useCallback((g: Game) => update(daily ? { [slot]: { day, game: g } } : { endless: g }), [daily, slot, day]);
+  const best = useStore((d) => d.best);
+  const results = useStore((d) => d.results);
+  /** The best before this game, and whether this game has been counted. */
+  const record = useFact('record', () => ({ best, counted: false, cheered: false }));
+  /** Whether a finished game got where it was meant to. Such an end does not sound like a defeat. */
+  const great = (g: Game) => (daily ? goal !== null && g.score >= goal : record.best > 0 && g.score > record.best);
+  const c = useGame({ start, undoDepth: 1, label, onChange, ending: (g) => (great(g) ? 'win' : 'over') });
+  const layout = useFrame(c.game, 96, 150);
+  /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
+  const [joins] = useState(() => !results.some((r) => r.day === day));
+  const [sheet, setSheet] = useState<'used' | 'restart' | null>(null);
+  const { share, copied } = useShare();
+  const over = c.state === 'over';
+  const g = c.game;
+
+  useEffect(() => {
+    if (!over || !c.settled || record.counted) return;
+    record.counted = true;
+    if (!daily || joins) {
+      if (daily && g.score >= (goal ?? Infinity)) wallet.addHints(GOAL_HINTS);
+      if (daily && !past && !getData().results.some((r) => r.day === day)) wallet.gift(giftOf(streakOf([...getData().results, { day, score: 0, log: [] }], day)));
+      wallet.finished(LONG_GAME);
+    }
+    update((d) => {
+      if (daily) return d.results.some((r) => r.day === day) ? {} : { results: [...d.results, { day, score: g.score, log: g.log, used: g.used, ...(past && { late: true }) }] };
+      return { best: Math.max(d.best, g.score), endless: null };
+    });
+  }, [over, c.settled, record, daily, day, past, g.score, g.log, g.used]);
+
+  const cheers = over && c.settled && great(g);
+  useEffect(() => {
+    if (!cheers || record.cheered) return;
+    const id = setTimeout(() => {
+      record.cheered = true;
+      play('star');
+      feel.pair();
+    }, ARRIVED);
+    return () => clearTimeout(id);
+  }, [cheers, record]);
+
+  const again = async () => {
+    if (over && wallet.adDue() && (await ads.show('interstitial'))) wallet.adShown();
+    record.best = getData().best;
+    record.counted = false;
+    record.cheered = false;
+    c.restart(fresh());
+    setSheet(null);
+  };
+  const giftText = useGiftText();
+  const streak = streakOf(results, day);
+  const left = (g.deck ?? 0) + g.tray.filter(Boolean).length;
+  const newBest = !daily && over && great(g);
+  /** How far away the best score or the goal still was. */
+  const short = daily ? (goal ?? 0) - g.score : record.best > 0 ? record.best - g.score : 0;
+  /** What this game was made of: every pair in order, or the last ones of a very long game. */
+  const made = g.used.slice(-36);
+  const top = g.log.length ? Math.max(...g.log) : 0;
+  const up = () => go(past ? { name: 'days', day: past } : { name: 'home' });
+  /** The last seven days, today at the end. */
+  const week = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
+  const played = onTime(results);
+  const met = goal !== null && g.score >= goal;
+  /** What the bar under the score fills up to. */
+  const target = daily ? (goal ?? 0) : record.best;
+  const firstTime = best === 0 && results.length === 0 && g.placed < 2;
+  const [card, setCard] = useState<LessonId | null>(() => (g.placed === 0 ? firstRule() : null));
+  // Everyone starts with two cuts, so the scissors may be picked up before one is earned.
+  useEffect(() => {
+    if (c.cutting && !knows('cut', getData())) setCard('cut');
+  }, [c.cutting]);
+  const lesson = useLesson(g, setCard);
+
+  return (
+    <View style={{ flex: 1 }}>
+      <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', gap: 8 }}>
+        <IconBtn name="back" label={past ? s.back : s.home} onPress={up} />
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          {layout.head.w >= 320 && (
+            <Txt kind="button" numberOfLines={1}>
+              {past ? longDate(past, lang) : daily ? s.daily : s.endless}
+            </Txt>
+          )}
+        </View>
+        {!daily && <IconBtn name="restart" label={s.restart} disabled={g.placed === 0} onPress={() => setSheet('restart')} />}
+        {!daily && <IconBtn name="undo" label={s.undo} disabled={!c.past.length || over} onPress={() => c.undo()} />}
+        {daily && !past && <IconBtn name="calendar" label={s.calendar} onPress={() => go({ name: 'days' })} />}
+        <Scissors c={c} />
+      </View>
+      <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', height: 52 }}>
+          {c.hover?.tooLate ? (
+            <>
+              <Glyph shape={c.hover.key} size={48} cell={16} look="used" />
+              <Txt style={{ flex: 1, marginLeft: 12 }} numberOfLines={2}>
+                {s.already}
+              </Txt>
+            </>
+          ) : c.cutting || c.state === 'stuck' || firstTime || lesson ? (
+            <Txt style={{ flex: 1 }} numberOfLines={2}>
+              {c.cutting ? s.snipHere : c.state === 'stuck' ? s.stuck : lesson ? s[lesson] : s.endlessTip}
+            </Txt>
+          ) : (
+            <>
+              <View style={{ flex: 1 }}>
+                <Climb to={g.score} delay={MEET_MS} label={`${s.score} ${g.score}`} />
+              </View>
+              <Txt kind="small">{daily ? [goal && (met ? s.goalMet : fill(s.goal, { n: goal })), fill(s.piecesLeft, { n: left })].filter(Boolean).join(' · ') : best > 0 ? fill(s.best, { n: num(Math.max(best, g.score), lang) }) : ''}</Txt>
+            </>
+          )}
+        </View>
+        <View style={{ height: 6 + BAR_H + 2 }}>{target > 0 && <GoalBar score={g.score} goal={target} color={t.paper[daily ? 5 : 1]!} width={layout.info.w} />}</View>
+        <ShapeStrip g={g} width={layout.info.w} height={Math.max(36, Math.min(92, layout.info.h - 60 - BAR_H))} onPress={() => setSheet('used')} />
+      </View>
+      <Table c={c} layout={layout} />
+      <Presence>{card && <LessonCard id={card} key={card} onClose={() => setCard(card === 'match' ? firstRule() : null)} />}</Presence>
+      <Presence>
+        {sheet === 'used' && (
+          <Sheet onClose={() => setSheet(null)}>
+            <Txt kind="title">{s.used}</Txt>
+            <Txt>{s.usedHint}</Txt>
+            {g.used.length > 0 && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                {[...g.used].sort((a, b) => a.length - b.length).map((k) => (
+                  <Glyph key={k} shape={k} size={52} cell={13} look="used" />
+                ))}
+              </View>
+            )}
+            <Btn label={s.close} quiet onPress={() => setSheet(null)} />
+          </Sheet>
+        )}
+      </Presence>
+      <Presence>
+        {sheet === 'restart' && (
+          <Sheet onClose={() => setSheet(null)}>
+            <Txt kind="title">{s.restart}</Txt>
+            <Btn label={s.restart} color={t.paper[1]} icon="restart" onPress={() => {
+                if (g.score > getData().best) update({ best: g.score });
+                again();
+              }} />
+            <Btn label={s.cancel} quiet onPress={() => setSheet(null)} />
+          </Sheet>
+        )}
+      </Presence>
+      {over && c.settled && (newBest || met) && (
+        <View style={{ position: 'absolute', left: 0, right: 0, top: '42%', zIndex: 60 }} pointerEvents="none">
+          <Burst size={110} delay={ARRIVED} />
+        </View>
+      )}
+      <Presence>
+        {over && c.settled && (
+          <Sheet>
+            {newBest || met ? (
+              // Keeps its place while the score is still climbing.
+              <View style={{ height: 32, alignItems: 'center' }}>
+                <Pop at={ARRIVED}>
+                  <Gold icon="star" label={newBest ? s.newBest : `${s.goalBeaten} · ${GOAL_HINTS === 1 ? s.plusHint : fill(s.plusHints, { n: GOAL_HINTS })}`} />
+                </Pop>
+              </View>
+            ) : (
+              <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
+                {past ? longDate(past, lang) : daily && left === 0 ? s.dailyOver : s.over}
+              </Txt>
+            )}
+            <View>
+              <Climb to={g.score} from={0} {...CLIMB} center style={{ fontSize: 64, lineHeight: 74 }} />
+              {short > 0 && (
+                <Txt kind="small" center style={{ fontSize: 16, lineHeight: 22 }}>
+                  {fill(daily ? s.toGoal : s.toBest, { n: num(short, lang) })}
+                </Txt>
+              )}
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, justifyContent: 'center' }}>
+              {made.map((k, i) => (
+                <Pop key={k} at={CLIMB.delay + i * Math.min(80, CLIMB.ms / made.length)}>
+                  <Glyph shape={k} size={made.length > 12 ? 30 : 42} cell={made.length > 12 ? 8 : 12} look="paper" />
+                </Pop>
+              ))}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 8, marginVertical: 4 }}>
+              <Stat label={s.pairs} value={String(g.log.length)} />
+              {goal ? <Stat label={s.goalLabel} value={num(goal, lang)} /> : <Stat label={s.biggest} value={String(top)} />}
+              {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
+            </View>
+            {daily && !past && <Strip done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
+            {daily && !past && joins && played.has(day) && (
+              <Txt kind="button" center>
+                {`${fill(s.giftDay, { n: streak })}: ${giftText(giftOf(streak))}`}
+              </Txt>
+            )}
+            {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
+            {daily ? <Btn label={s.calendar} icon="calendar" quiet onPress={() => go({ name: 'days', day })} /> : <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />}
+          </Sheet>
+        )}
+      </Presence>
+    </View>
+  );
+}

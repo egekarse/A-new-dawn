@@ -1,0 +1,85 @@
+{
+  "expo": {
+    "name": "Twinzle",
+    "locales": {
+      "en": { "ios": { "CFBundleDisplayName": "Twinzle" }, "android": { "app_name": "Twinzle" } },
+      "tr": { "ios": { "CFBundleDisplayName": "Tıpatıp" }, "android": { "app_name": "Tıpatıp" } }
+    },
+    "slug": "tipatip",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#F9EAE1",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.aegeanworks.tipatip",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.aegeanworks.tipatip",
+      "versionCode": 5,
+      "adaptiveIcon": {
+        "backgroundColor": "#F9EAE1",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Twinzle"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#F9EAE1",
+          "dark": {
+            "backgroundColor": "#160E19"
+          }
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "en",
+              "tr"
+            ],
+            "android": [
+              "en",
+              "tr"
+            ]
+          }
+        }
+      ]
+    ]
+  }
+}
