@@ -4,7 +4,7 @@ Names and texts stay within the limits of both stores: name 30, Apple subtitle 3
 
 ## English
 
-**Name:** Tipatip: Twin Shapes
+**Name:** Twice: Twin Shapes
 **Apple subtitle:** A calm shape matching puzzle
 **Google short text:** Build two matching shapes and they vanish. A calm block puzzle.
 **Apple keywords:** block,puzzle,polyomino,match,shape,logic,brain,offline,relax,twin,merge,calm

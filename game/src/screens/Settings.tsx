@@ -160,7 +160,7 @@ export function SettingsScreen({ go }: { go: Go }) {
         {choices && <Btn label={s.adChoices} quiet onPress={choices} style={{ marginBottom: 12 }} />}
         <Btn label={s.reset} quiet onPress={() => setAsk(true)} />
         <Txt kind="small" center style={{ marginTop: 20 }} suppressHighlighting onPress={DEMO ? knock : undefined}>
-          {fill('Tıpatıp {v}', { v: Constants.expoConfig?.version ?? '' })}
+          {fill('{game} {v}', { game: s.game, v: Constants.expoConfig?.version ?? '' })}
         </Txt>
       </Page>
       <Presence>

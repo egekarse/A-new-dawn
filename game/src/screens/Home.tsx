@@ -15,7 +15,7 @@ import { Glyph } from '../ui/Glyph';
 import { Lives } from '../ui/Goods';
 import { Icon, type IconName } from '../ui/Icon';
 import { AT, useLanding } from '../ui/intro';
-import { Logo, LOGO_H, LOGO_W } from '../ui/Logo';
+import { Logo, LOGO_H, useWord } from '../ui/Logo';
 import { MiniBoard } from '../ui/MiniBoard';
 import { Offer } from '../ui/Offer';
 import { outline } from '../ui/outline';
@@ -169,6 +169,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const lang = useLang();
+  const word = useWord();
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const solved = useStore((d) => d.solved);
@@ -187,7 +188,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   /** On a phone held sideways the name stands between the buttons. */
   const flat = H < 480;
   const head = 10 + 46;
-  const lu = flat ? 11 : Math.min((W - gap * 2) / LOGO_W, H * 0.038, 34);
+  const lu = flat ? 11 : Math.min((W - gap * 2) / word.wide, H * 0.038, 34);
   const room = H - head - (flat ? 8 : LOGO_H * lu + 36) - 12;
   const across = Math.min(W - gap * 2, wide ? 1080 : 560);
   // The plan that leaves the least empty.

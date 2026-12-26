@@ -159,7 +159,7 @@ def daily(density):
     shot('share')
     top = sh('dumpsys activity activities | grep -E "ResumedActivity"')
     print('on top while sharing:', top.strip())
-    text = [n[0] for n in nodes() if 'Tıpatıp' in n[0]]
+    text = [n[0] for n in nodes() if 'Twice' in n[0] or 'Tıpatıp' in n[0]]
     print('text offered:', text)
     if PKG in top:
         raise RuntimeError('no share sheet')

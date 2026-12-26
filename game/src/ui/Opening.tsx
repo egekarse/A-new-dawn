@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } fro
 import { feel } from '../feel';
 import { Blob, PAD } from './Blob';
 import { AT, clock, glide, settle, stage, startClock, whenNamed } from './intro';
-import { TWIN_AT } from './Logo';
+import { useWord } from './Logo';
 import { MARK_H, MARK_L, MARK_R, MARK_W } from './mark';
 import { COME, useCalm } from './motion';
 import { useTheme } from './theme';
@@ -18,7 +18,7 @@ const ARM = [[0, 0], [1, 0]] as const;
 type To = { x: number; y: number; scale: number };
 
 /** One half of the mark. It becomes a whole T and flies to its place in the name. */
-function Twin({ way, to }: { way: -1 | 1; to: To | null }) {
+function Twin({ way, to, late }: { way: -1 | 1; to: To | null; /** Lands this much later, in ms. */ late: number }) {
   const t = useTheme();
   const first = way < 0;
   const fly = useAnimatedStyle(() => {
@@ -26,13 +26,13 @@ function Twin({ way, to }: { way: -1 | 1; to: To | null }) {
     // The halves press together before they jump apart.
     const press = Math.sin(Math.PI * stage(now, AT.part - 130, 170));
     const apart = settle(stage(now, AT.part, 330), 1.7);
-    const k = to ? glide(stage(now, AT.fly, AT.land - AT.fly)) : 0;
+    const k = to ? glide(stage(now, AT.fly + late, AT.land - AT.fly)) : 0;
     const x = way * U * (APART * apart - 0.1 * press);
     const away = to ? to : { x: 0, y: 0, scale: 1 };
     // Up in an arc, and with a turn that ends where it began.
     const arc = Math.sin(Math.PI * k);
     return {
-      opacity: now >= AT.land ? 0 : 1,
+      opacity: now >= AT.land + late ? 0 : 1,
       transform: [
         { translateX: x + (away.x - x) * k + way * U * 0.5 * arc },
         { translateY: away.y * k },
@@ -67,6 +67,7 @@ function Twin({ way, to }: { way: -1 | 1; to: To | null }) {
 export function Opening({ onDone }: { onDone: () => void }) {
   const t = useTheme();
   const calm = useCalm();
+  const { twins, gap } = useWord();
   const box = useRef<ComponentRef<typeof View>>(null);
   const [to, setTo] = useState<[To, To] | null>(null);
   const gone = useSharedValue(0);
@@ -82,14 +83,14 @@ export function Opening({ onDone }: { onDone: () => void }) {
       if (begun) return;
       begun = true;
       startClock();
-      ids.push(setTimeout(feel.tick, AT.land), setTimeout(feel.drop, AT.a + 200), setTimeout(onDone, AT.end + 60));
+      ids.push(setTimeout(feel.tick, AT.land), ...(gap ? [setTimeout(feel.tick, AT.land + gap)] : []), setTimeout(feel.drop, AT.a + 200), setTimeout(onDone, AT.end + 60));
     };
     const stop = whenNamed((name) =>
       box.current?.measureInWindow((x, y, w, h) => {
         if (begun || !w) return;
         const scale = name.u / U;
         // From the middle of a T in the mark to the middle of a T in the name.
-        const go = (i: 0 | 1): To => ({ x: name.x + (TWIN_AT[i] + 1.5) * name.u - (x + w / 2 + (i ? 0.5 : -0.5) * U), y: name.y + 1.5 * name.u - (y + h / 2), scale });
+        const go = (i: 0 | 1): To => ({ x: name.x + (twins[i] + 1.5) * name.u - (x + w / 2 + (i ? 0.5 : -0.5) * U), y: name.y + 1.5 * name.u - (y + h / 2), scale });
         setTo([go(0), go(1)]);
         begin();
       }),
@@ -100,15 +101,15 @@ export function Opening({ onDone }: { onDone: () => void }) {
       stop();
       ids.forEach(clearTimeout);
     };
-  }, [calm, onDone, gone]);
+  }, [calm, onDone, gone, twins, gap]);
   const paper = useAnimatedStyle(() => ({ opacity: calm ? 1 - gone.value : 1 - stage(clock.value, AT.fly + 120, 300) }));
   const mark = useAnimatedStyle(() => ({ opacity: 1 - gone.value }));
   return (
     <View ref={box} collapsable={false} style={[StyleSheet.absoluteFill, { zIndex: 90, alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.bg }, paper]} />
       <Animated.View style={[{ width: MARK_W * U, height: MARK_H * U }, mark]}>
-        <Twin way={-1} to={to && to[0]} />
-        <Twin way={1} to={to && to[1]} />
+        <Twin way={-1} to={to && to[0]} late={0} />
+        <Twin way={1} to={to && to[1]} late={gap} />
       </Animated.View>
     </View>
   );

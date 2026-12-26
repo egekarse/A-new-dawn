@@ -1,6 +1,10 @@
 {
   "expo": {
-    "name": "Tıpatıp",
+    "name": "Twice",
+    "locales": {
+      "en": { "ios": { "CFBundleDisplayName": "Twice" }, "android": { "app_name": "Twice" } },
+      "tr": { "ios": { "CFBundleDisplayName": "Tıpatıp" }, "android": { "app_name": "Tıpatıp" } }
+    },
     "slug": "tipatip",
     "version": "1.0.0",
     "orientation": "default",
@@ -16,7 +20,7 @@
     },
     "android": {
       "package": "com.aegeanworks.tipatip",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#F9EAE1",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -36,7 +40,7 @@
     },
     "web": {
       "favicon": "./assets/favicon.png",
-      "name": "Tıpatıp"
+      "name": "Twice"
     },
     "plugins": [
       [
