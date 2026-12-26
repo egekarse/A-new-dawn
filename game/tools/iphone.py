@@ -294,7 +294,7 @@ def play(kind, port):
     if kind == 'iPhone':
         # About a hundred touches: too many for a Mac that is having a slow day.
         if time.time() - begin < 900:
-            check('a whole daily game, its stone and sharing it', daily)
+            check('a whole daily game, its stone and its day in the calendar', daily)
         else:
             print('skip', 'the daily game, because this Mac is slow', flush=True)
 
