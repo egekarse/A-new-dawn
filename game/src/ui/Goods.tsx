@@ -1,5 +1,5 @@
 /** Hearts, hints and the buttons that bring more of them. */
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { dayKey } from '../days';
 import { fill, useStrings } from '../i18n';
@@ -70,11 +70,17 @@ export function WatchBtn({ label, onEarned, quiet }: { label: string; onEarned: 
   const t = useTheme();
   const { w } = useWallet();
   const [state, setState] = useState<'idle' | 'loading' | 'none'>('idle');
+  /** An ad can take a few seconds to arrive. It must not come up in the middle of whatever the player does by then. */
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   if (!demoOn() && !canWatch(w, dayKey())) return null;
   const watch = async () => {
     if (state === 'loading') return;
     setState('loading');
-    const ok = demoOn() || (await ads.show('rewarded'));
+    const ok = demoOn() || (await ads.show('rewarded', () => here.current));
     setState(ok ? 'idle' : 'none');
     if (!ok) return;
     wallet.watched();

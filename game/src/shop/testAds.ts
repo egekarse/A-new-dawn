@@ -3,8 +3,9 @@ export type AdKind = 'rewarded' | 'interstitial';
 export type Ads = {
   /** Loads ads ahead of time. */
   prepare: () => void;
-  /** Resolves when the ad is closed. True when it was watched to the end, false when it was not or when there was none. */
-  show: (kind: AdKind) => Promise<boolean>;
+  /** Resolves when the ad is closed. True when it was watched to the end, false when it was not or when there was none.
+      `wanted` is asked once the ad is there: by then the player may have gone on to something else. */
+  show: (kind: AdKind, wanted?: () => boolean) => Promise<boolean>;
   /** Opens the consent choices. null where the law asks for none. */
   choices: () => Promise<(() => void) | null>;
 };

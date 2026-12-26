@@ -25,7 +25,7 @@ import { Burst } from '../ui/Medal';
 import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
-import { openDay, useGame } from '../useGame';
+import { openDay, useFact, useGame } from '../useGame';
 import { useShare } from '../useShare';
 import type { Go } from './nav';
 import { Scissors, Table, useFrame } from './Table';
@@ -115,7 +115,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const onChange = useCallback((g: Game) => update(daily ? { [slot]: { day, game: g } } : { endless: g }), [daily, slot, day]);
   const best = useStore((d) => d.best);
   const results = useStore((d) => d.results);
-  const [record] = useState({ best });
+  /** The best before this game, and whether this game has been counted. */
+  const record = useFact('record', () => ({ best, counted: false, cheered: false }));
   /** Whether a finished game got where it was meant to. Such an end does not sound like a defeat. */
   const great = (g: Game) => (daily ? goal !== null && g.score >= goal : record.best > 0 && g.score > record.best);
   const c = useGame({ start, undoDepth: 1, label, onChange, ending: (g) => (great(g) ? 'win' : 'over') });
@@ -128,7 +129,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const g = c.game;
 
   useEffect(() => {
-    if (!over || !c.settled) return;
+    if (!over || !c.settled || record.counted) return;
+    record.counted = true;
     if (!daily || joins) {
       if (daily && g.score >= (goal ?? Infinity)) wallet.addHints(GOAL_HINTS);
       if (daily && !past && !getData().results.some((r) => r.day === day)) wallet.gift(giftOf(streakOf([...getData().results, { day, score: 0, log: [] }], day)));
@@ -138,21 +140,24 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       if (daily) return d.results.some((r) => r.day === day) ? {} : { results: [...d.results, { day, score: g.score, log: g.log, used: g.used, ...(past && { late: true }) }] };
       return { best: Math.max(d.best, g.score), endless: null };
     });
-  }, [over, c.settled, daily, day, past, g.score, g.log, g.used]);
+  }, [over, c.settled, record, daily, day, past, g.score, g.log, g.used]);
 
   const cheers = over && c.settled && great(g);
   useEffect(() => {
-    if (!cheers) return;
+    if (!cheers || record.cheered) return;
     const id = setTimeout(() => {
+      record.cheered = true;
       play('star');
       feel.pair();
     }, ARRIVED);
     return () => clearTimeout(id);
-  }, [cheers]);
+  }, [cheers, record]);
 
   const again = async () => {
     if (over && wallet.adDue() && (await ads.show('interstitial'))) wallet.adShown();
     record.best = getData().best;
+    record.counted = false;
+    record.cheered = false;
     c.restart(fresh());
     setSheet(null);
   };

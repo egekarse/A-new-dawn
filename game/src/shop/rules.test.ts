@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, spendLife, startOffer, watched } from './rules';
+import { giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, regain, spendLife, startOffer, watched } from './rules';
 
 const T0 = 1_800_000_000_000;
 const D = '2027-01-15';
@@ -39,6 +39,14 @@ it('hands every purchase out once', () => {
   // Restored from the store account: nothing is handed out a second time.
   expect(grant(u, 'ultimate', 'u2', T0 + 1)).toMatchObject({ lives: 20, hints: 25, freeUntil: u.freeUntil });
   expect(onOffer(u, T0).map((p) => p.id)).toEqual(['ultimate', 'starter', 'big_pack', 'small_pack', 'lives_5', 'hints_5']);
+});
+it('brings back what lasts, but not lives and hints that were handed out before', () => {
+  const w = regain(NEW_WALLET, 'ultimate', 'u1');
+  expect(w).toEqual({ ...NEW_WALLET, ultimate: true, noAds: true, receipts: ['u1'] });
+  expect(regain(NEW_WALLET, 'no_ads', 'n1')).toMatchObject({ ultimate: false, noAds: true });
+  // Neither a second time nor for something that is used up.
+  expect(regain(w, 'ultimate', 'u1')).toBe(w);
+  expect(regain(NEW_WALLET, 'big_pack', 'b1')).toBe(NEW_WALLET);
 });
 it('spaces ads by levels, time and day, and never shows one to a buyer', () => {
   let w = finished(finished(NEW_WALLET));

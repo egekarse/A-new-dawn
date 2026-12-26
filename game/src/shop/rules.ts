@@ -152,6 +152,16 @@ export function grant(w: Wallet, id: string, receipt: string, now: number): Wall
   };
 }
 
+/**
+ * A purchase for good that was handed out before, on another phone or here before the game was installed again. What lasts comes
+ * back. Its lives, hints and hours do not, or every new install would bring them again.
+ */
+export function regain(w: Wallet, id: string, receipt: string): Wallet {
+  const p = productOf(id);
+  if (!p?.once || w.receipts.includes(receipt)) return w;
+  return { ...w, ultimate: w.ultimate || p.id === 'ultimate', noAds: w.noAds || p.id === 'no_ads' || p.id === 'ultimate', receipts: [...w.receipts, receipt].slice(-200) };
+}
+
 const today = (w: Wallet, day: string): Wallet => (w.day === day ? w : { ...w, day, rewards: 0, ads: 0 });
 export const canWatch = (w: Wallet, day: string) => today(w, day).rewards < REWARDS_A_DAY;
 export function watched(w: Wallet, day: string, now: number): Wallet {
