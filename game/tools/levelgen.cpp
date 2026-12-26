@@ -359,7 +359,10 @@ static const Cfg CH[] = {{5, 5, 1, 2, 1, 1, 2, 4, 0, 0, 0, 0.6, 2.6, false, fals
                          {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, false},                   // 15 Second look: see blocked()
                          {5, 5, 2, 4, 2, 3, 2, 6, 1, 0, 0, 1.6, 8.0, false, false, false, true},  // 16 The right moment: in order, with one cut
                          {6, 6, 2, 4, 1, 1, 8, 11, 0, 0, 0, 1.6, 9.0, false, false},              // 17 Giants: one large pair
-                         {0, 0, 4, 6, 3, 5, 3, 8, 2, 2, 2, 0, 99, false, false}};                 // 18 Everything again, on boards from LARGE
+                         {0, 0, 4, 6, 3, 5, 3, 8, 2, 2, 2, 0, 99, false, false},                  // 18 Everything again, on boards from LARGE
+                         {0, 0, 2, 4, 2, 3, 3, 7, 0, 0, 0, 1.6, 7.0, false, false},               // 19 Islands: boards from ISLANDS
+                         {5, 5, 3, 5, 2, 3, 2, 6, 0, 0, 0, 1.0, 8.0, false, false},               // 20 Tight: small boards, and a piece that does not fit yet
+                         {5, 6, 2, 4, 2, 3, 3, 7, 1, 2, 1, 1.6, 9.0, false, false}};              // 21 One way: exactly one solution
 
 static const vector<vector<string>> BOARDS = {
     {"_..._", ".....", ".....", ".....", "_..._"},                                // round
@@ -413,6 +416,24 @@ static const vector<vector<string>> LARGE = {
     {"_....._", ".......", "._..._.", ".......", ".......", "_....._", "_._._._"},  // skull
     {"._..._.", ".......", "..._...", ".......", "..._...", ".......", "._..._."},  // eyes
     {"......_", "......_", "..__...", "..__...", ".......", "_......", "_......"},  // slanted
+};
+
+// Boards in parts. Paper cannot reach from one to the other, but twins find each other across the water.
+static const vector<vector<string>> ISLANDS = {
+    {"..._...", "..._...", "..._...", "..._...", "..._..."},                        // two rooms
+    {"..._...", "..._...", "..._...", "_______", "..._...", "..._...", "..._..."},  // four rooms
+    {".......", ".......", "_______", ".......", "......."},                        // two bars
+    {"...._..", "...._..", "...._..", "_______", ".._....", ".._....", ".._...."},  // pinwheel
+    {"..___..", "..___..", "__...__", "__...__", "__...__", "..___..", "..___.."},  // five of a die
+    {"..____", ".._...", ".._...", ".._...", "..____", "......"},                  // an L around a square
+    {".......", "._____.", "._..._.", "._..._.", "._..._.", "._____.", "......."},  // moat
+    {".._._..", ".._._..", ".._._..", ".._._..", ".._._.."},                        // three towers
+    {".......", ".......", "_______", "..._...", "..._...", "..._..."},             // one above two
+    {".._..", ".._..", ".._..", "_____", ".._..", ".._..", ".._.."},                // window
+    {"....._.", "....._.", "....._.", "....._.", "....._."},                        // a large one and a pier
+    {"....___", "....___", "...._..", "...._..", "_____..", "......."},             // a square and a hook
+    {"..._...", "..._...", "..._...", "___.___", "..._...", "..._..."},             // five rooms
+    {"_..._", ".....", "_____", ".....", ".....", "_..._"},                         // a boat and its reflection
 };
 
 static int GROUP = -1;
@@ -734,7 +755,7 @@ int main(int c, char** v) {
     ch == 12 ? chains(secs) : ch == 13 ? letters(secs) : blocked(secs);
     return 0;
   }
-  const bool last = ch == 17, big = ch == 7 || last, shapes = ch == 9 || last;
+  const bool last = ch == 17, big = ch == 7 || last, isles = ch == 18, shapes = ch == 9 || last || isles;
   auto t0 = chrono::steady_clock::now();
   if (!shapes) setup(g.w, g.h);
   set<string> seen;
@@ -747,17 +768,23 @@ int main(int c, char** v) {
     // The last chapter has the pieces in order on every third board.
     const bool order = ch == 10 || g.order || (last && tries / LARGE.size() % 2 == 0);
     if (shapes) {
-      boardOf(last ? LARGE[GROUP = tries % LARGE.size()] : BOARDS[ri(BOARDS.size())]);
+      boardOf(last ? LARGE[GROUP = tries % LARGE.size()] : isles ? ISLANDS[GROUP = tries % ISLANDS.size()] : BOARDS[ri(BOARDS.size())]);
       st = HOLES;
     }
+    if (ch == 19) {
+      static const int SZ[][2] = {{4, 4}, {5, 4}, {4, 5}, {6, 4}, {5, 5}};
+      auto z = SZ[ri(5)];
+      if (z[0] != W || z[1] != H) cm.clear();
+      setup(z[0], z[1]);
+    }
     int how = ri(3);
-    for (int i = 0; i < g.stones; i++) {
+    for (int i = ch == 20 ? ri(g.stones + 1) : g.stones; i > 0; i--) {
       u64 m = 1ull << ri(N);
       st |= m | twinStone(m, how);
     }
     vector<Act> back;
     vector<u64> used;
-    if (g.used) {
+    if (g.used && (ch != 20 || ri(2))) {
       int n = 1 + ri(g.used);
       while ((int)used.size() < n) {
         u64 b = randBlob(max(2, g.smin - 1) + ri(3), FULL);
@@ -767,7 +794,7 @@ int main(int c, char** v) {
       }
       sort(used.begin(), used.end());
     }
-    int snips = ch == 2 ? 1 + ri(g.snips) : g.snips;
+    int snips = ch == 2 ? 1 + ri(g.snips) : ch == 20 ? ri(4) == 0 : g.snips;
     int np = g.pmin + ri(g.pmax - g.pmin + 1), pairs = g.pairMin + ri(g.pairMax - g.pairMin + 1);
     pairs = min(pairs, np + snips);
     u64 b = 0;
@@ -857,7 +884,26 @@ int main(int c, char** v) {
     if (g.bridge && !gotBridge) continue;
     if (wantMirror && !gotMirror) continue;
     int fill = __builtin_popcountll(b);
-    if (fill < 2 || fill > (N - __builtin_popcountll(HOLES)) * 0.62) continue;
+    if (fill < 2 || fill > (N - __builtin_popcountll(HOLES)) * (ch == 19 ? 0.9 : 0.62)) continue;
+    if (ch == 19) {
+      // Some piece has to wait for a pair to make room, but not all of them.
+      int fits = 0, waits = 0;
+      for (int t = 0; t < 4; t++)
+        if (P[t]) (any_of(placeOf[t].begin(), placeOf[t].end(), [&](u64 m) { return !(m & (b | st)); }) ? fits : waits)++;
+      if (!waits || !fits) continue;
+    }
+    if (isles) {
+      // No island lies there for nothing: all have paper, or get some.
+      u64 on = b;
+      for (auto& a : back) on |= a.m;
+      bool idle = false;
+      for (u64 q = FULL & ~HOLES; q;) {
+        u64 f = flood(q & -q, FULL & ~HOLES);
+        q &= ~f;
+        idle |= !(f & on);
+      }
+      if (idle) continue;
+    }
     if (!atRest(b, used)) continue;
     if (order) {
       for (auto a = back.rbegin(); a != back.rend(); ++a)
@@ -884,6 +930,7 @@ int main(int c, char** v) {
     NLIM = 150000;
     R r = solve(s);
     if (nodes > NLIM || r.sol <= 0) continue;
+    if (ch == 20 && r.sol != 1) continue;
     double d = -log10(r.p);
     if (d < g.lo || d > g.hi) continue;
     if (snips && np) {

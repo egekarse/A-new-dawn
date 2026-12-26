@@ -334,9 +334,15 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
               <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : s.inOneGo}</Txt>
             </Swap>
           ) : null
-        ) : level.u?.length && !tip && !c.hover?.tooLate ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 6 }}>
-            <Txt kind="small">{s.usedHere}</Txt>
+        ) : level.u?.length && !c.hover?.tooLate ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: tip ? 2 : 6 }}>
+            {tip ? (
+              <Txt numberOfLines={2} style={{ flexShrink: 1 }}>
+                {tip}
+              </Txt>
+            ) : (
+              <Txt kind="small">{s.usedHere}</Txt>
+            )}
             {level.u.map((k) => (
               <Glyph key={k} shape={k} size={40} cell={11} look="used" />
             ))}
