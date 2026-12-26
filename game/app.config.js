@@ -8,7 +8,7 @@ const ADMOB_APP = STORE
   : { android: 'ca-app-pub-3940256099942544~3347511713', ios: 'ca-app-pub-3940256099942544~1458002511' };
 
 /** The project id from the Play Console, under Play Games Services. Not secret. Empty: Android saves nothing to the cloud. */
-const PLAY_GAMES_ID = '';
+const PLAY_GAMES_ID = '977713065557';
 
 const playGames = (config) => {
   if (!PLAY_GAMES_ID) return config;
