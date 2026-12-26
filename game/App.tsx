@@ -25,6 +25,7 @@ import { billing } from './src/shop/billing';
 import { offer } from './src/shop/offer';
 import { cloud } from './src/cloud/cloud';
 import { remind } from './src/remind/remind';
+import { GiftNote } from './src/ui/GiftTime';
 import { AdStage } from './src/ui/Goods';
 import { Opening } from './src/ui/Opening';
 import { CalmContext, COME, GO } from './src/ui/motion';
@@ -174,6 +175,7 @@ export default function App() {
                 return false;
               }}
             >
+              {ready && <GiftNote />}
               {ready && <AdStage />}
               {ready && opening && <Opening onDone={opened} />}
               {ready &&

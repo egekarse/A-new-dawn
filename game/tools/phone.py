@@ -276,6 +276,13 @@ def shop():
     shot('shop')
     # Lives may already be above five by now: the daily game brings a gift.
     had = lives()
+    if had > 5:
+        tap(find(r'^A gift life stays'))
+        find(r'^Time left: ')
+        shot('gift-life')
+        sh('input keyevent BACK')
+        time.sleep(0.5)
+        find('^Shop$')
     sh('input swipe 540 1800 540 700 300')
     time.sleep(1)
     tap(find(r'^5 Lives\. '))
