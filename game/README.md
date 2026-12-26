@@ -6,7 +6,7 @@ A block puzzle where shapes cancel out. The name is Turkish for "exactly alike".
 2. Two shapes that match leave the board. Turned and mirrored copies match too.
 3. Each shape pairs only once per game, so you have to build bigger ones.
 4. A pair of four squares or more earns a cut. Scissors remove one square.
-5. In Endless and Daily every fifth pair leaves a stone. Nothing sticks to it and it never goes away.
+5. In Endless and Daily every fifth pair leaves a stone. Nothing sticks to it and it never goes away. Each stone also begins a new stage: after a lost Endless game the player can go on from the start of the last stage, with new pieces.
 6. In the chapter Layers some squares hold two sheets of paper. Twins leave with the upper one; the lower one stays and may have a twin of its own, so one piece can set off a chain.
 
 315 levels in 21 chapters, an endless game, a daily game that is the same for everyone with a calendar to catch up on missed days, and an album of all 56 shapes up to six squares. English and Turkish. Works offline, has no account and no server. Free, with rare ads, lives and a shop.

@@ -52,6 +52,8 @@ export type Data = {
   album: Record<string, number>;
   best: number;
   endless: Game | null;
+  /** Endless as the stage began that was reached last. It outlives a lost game, so that the player can go on from there. */
+  stage: Game | null;
   /** Today's game, and the game of an earlier day that is being caught up on. */
   daily: { day: string; game: Game } | null;
   past: { day: string; game: Game } | null;
@@ -76,6 +78,7 @@ const FRESH: Data = {
   album: {},
   best: 0,
   endless: null,
+  stage: null,
   daily: null,
   past: null,
   results: [],

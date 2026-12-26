@@ -25,7 +25,7 @@ function begun(i: number): Attempt {
 
 it('brings back a whole save as it was', async () => {
   const day = { day: '2026-12-26', game: newGame('daily', 5) };
-  const save = { v: 1, solved: [0, 1], best: 90, album: { '3': 2 }, endless: newGame('endless', 7), daily: day, past: null, open: { '20': begun(20) }, results: [{ day: '2026-12-25', score: 80, log: [1, 2] }], wallet: { ...NEW_WALLET, lives: 3, receipts: ['a'] }, link: { dev: 'x', epoch: 1, parts: {} }, seen: ['cut'] };
+  const save = { v: 1, solved: [0, 1], best: 90, album: { '3': 2 }, endless: newGame('endless', 7), stage: newGame('endless', 8), daily: day, past: null, open: { '20': begun(20) }, results: [{ day: '2026-12-25', score: 80, log: [1, 2] }], wallet: { ...NEW_WALLET, lives: 3, receipts: ['a'] }, link: { dev: 'x', epoch: 1, parts: {} }, seen: ['cut'] };
   const d = await start(save);
   expect(d).toMatchObject(save);
   // What this version added since then is there as well.

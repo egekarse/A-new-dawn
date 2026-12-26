@@ -318,6 +318,20 @@ export function newGame(mode: 'endless' | 'daily', seed: number): Game {
   return g;
 }
 
+/** Endless goes in stages. Each stone ends one, and a lost game can go on from the start of the last one. */
+export const stageOf = (g: Pick<Game, 'log'>) => Math.floor(g.log.length / STONE_EVERY) + 1;
+
+/** The game as a stage began, with new pieces and enough cuts to try it another way. */
+export function fromStage(g: Game, seed: number): Game {
+  const n: Game = { ...copy(g), rng: seed | 0, snips: Math.max(START_SNIPS, g.snips) };
+  // Pieces that do not fit would end it right there.
+  for (let i = 0; i < 30; i++) {
+    n.tray = Array.from({ length: TRAY }, () => deal(n));
+    if (status(n) === 'playing') break;
+  }
+  return n;
+}
+
 export type LevelData = {
   /** Rows split by '/': '.' empty, 'o' paper, 'O' two sheets of paper, '#' stone, '_' no square at all. */
   b: string;

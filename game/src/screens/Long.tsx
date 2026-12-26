@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import { blobsOf, newGame, points, status, STONE, untilStone, type Game, type Pair } from '../engine/game';
+import { blobsOf, fromStage, newGame, points, stageOf, status, STONE, untilStone, type Game, type Pair } from '../engine/game';
 import { knows, type LessonId } from '../data/lessons';
 import { goalOf, longDate, onTime, shift, streakOf } from '../days';
 import { hashSeed } from '../engine/rng';
@@ -113,7 +113,19 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     (p: Pair) => (p.family ? `${fill(s.family, { n: p.family })} +${p.points + p.bonus}` : `+${p.points}`),
     [s],
   );
-  const onChange = useCallback((g: Game) => update(daily ? { [slot]: { day, game: g } } : { endless: g }), [daily, slot, day]);
+  /** The stage before the last one, for the one move that can be taken back. */
+  const earlier = useFact('earlier', () => ({ stage: null as Game | null }));
+  const onChange = useCallback(
+    (g: Game) => {
+      if (daily) return update({ [slot]: { day, game: g } });
+      const { stage } = getData();
+      const reached = stage ? stageOf(stage) : 1;
+      if (stageOf(g) > reached) earlier.stage = stage;
+      update({ endless: g, ...(stageOf(g) > reached ? { stage: g } : stageOf(g) < reached && { stage: earlier.stage }) });
+    },
+    [daily, slot, day, earlier],
+  );
+  const stage = useStore((d) => (daily ? null : d.stage));
   const best = useStore((d) => d.best);
   const results = useStore((d) => d.results);
   /** The best before this game, and whether this game has been counted. */
@@ -124,7 +136,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const layout = useFrame(c.game, 96, 150);
   /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
   const joins = useFact('joins', () => !results.some((r) => r.day === day));
-  const [sheet, setSheet] = useState<'used' | 'restart' | null>(null);
+  // After a lost game that reached a stage, Endless opens with the question where to begin.
+  const [sheet, setSheet] = useState<'used' | 'restart' | 'where' | null>(() => (!daily && !getData().endless && getData().stage ? 'where' : null));
   const { share, copied } = useShare();
   const over = c.state === 'over';
   const g = c.game;
@@ -154,12 +167,13 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     return () => clearTimeout(id);
   }, [cheers, record]);
 
-  const again = async () => {
+  const again = async (from: Game | null = null) => {
     if (over && wallet.adDue() && (await ads.show('interstitial'))) wallet.adShown();
     record.best = getData().best;
     record.counted = false;
     record.cheered = false;
-    c.restart(fresh());
+    if (!daily && !from) update({ stage: null });
+    c.restart(from ? fromStage(from, newSeed()) : fresh());
     setSheet(null);
   };
   const giftText = useGiftText();
@@ -185,6 +199,14 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     if (c.cutting && !knows('cut', getData())) setCard('cut');
   }, [c.cutting]);
   const lesson = useLesson(g, setCard);
+  /** The move that began the second stage says what stages are for. The next move brings the score back. */
+  const begun = !daily && !over && stage !== null && stageOf(g) === 2 && g.placed === stage.placed && c.past.length > 0;
+  const starts = (first: ReactNode) => (
+    <>
+      {stage && <Btn label={fill(s.fromStage, { n: stageOf(stage) })} color={t.paper[1]} onPress={() => again(stage)} />}
+      {first}
+    </>
+  );
 
   return (
     <View style={{ flex: 1 }}>
@@ -211,16 +233,16 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
                 {s.already}
               </Txt>
             </>
-          ) : c.cutting || c.state === 'stuck' || firstTime || lesson ? (
+          ) : c.cutting || c.state === 'stuck' || firstTime || lesson || begun ? (
             <Txt style={{ flex: 1 }} numberOfLines={2}>
-              {c.cutting ? s.snipHere : c.state === 'stuck' ? s.stuck : lesson ? s[lesson] : s.endlessTip}
+              {c.cutting ? s.snipHere : c.state === 'stuck' ? s.stuck : begun ? fill(s.stageNew, { n: stageOf(g) }) : lesson ? s[lesson] : s.endlessTip}
             </Txt>
           ) : (
             <>
               <View style={{ flex: 1 }}>
                 <Climb to={g.score} delay={MEET_MS} label={`${s.score} ${g.score}`} />
               </View>
-              <Txt kind="small">{daily ? [goal && (met ? s.goalMet : fill(s.goal, { n: goal })), fill(s.piecesLeft, { n: left })].filter(Boolean).join(' · ') : best > 0 ? fill(s.best, { n: num(Math.max(best, g.score), lang) }) : ''}</Txt>
+              <Txt kind="small">{daily ? [goal && (met ? s.goalMet : fill(s.goal, { n: goal })), fill(s.piecesLeft, { n: left })].filter(Boolean).join(' · ') : [stageOf(g) > 1 && fill(s.stage, { n: stageOf(g) }), best > 0 && fill(s.best, { n: num(Math.max(best, g.score), lang) })].filter(Boolean).join(' · ')}</Txt>
             </>
           )}
         </View>
@@ -249,11 +271,29 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
         {sheet === 'restart' && (
           <Sheet onClose={() => setSheet(null)}>
             <Txt kind="title">{s.restart}</Txt>
-            <Btn label={s.restart} color={t.paper[1]} icon="restart" onPress={() => {
-                if (g.score > getData().best) update({ best: g.score });
-                again();
-              }} />
+            {stage && <Txt>{fill(s.stageBody, { n: stageOf(stage), p: num(stage.score, lang) })}</Txt>}
+            {(stage ? [stage, null] : [null]).map((from) => (
+              <Btn
+                key={from ? 'stage' : 'start'}
+                label={from ? fill(s.fromStage, { n: stageOf(from) }) : stage ? s.fromStart : s.restart}
+                color={from || !stage ? t.paper[1] : t.paper[3]}
+                icon={from ? undefined : 'restart'}
+                onPress={() => {
+                  if (g.score > getData().best) update({ best: g.score });
+                  again(from);
+                }}
+              />
+            ))}
             <Btn label={s.cancel} quiet onPress={() => setSheet(null)} />
+          </Sheet>
+        )}
+      </Presence>
+      <Presence>
+        {sheet === 'where' && stage && (
+          <Sheet onClose={up}>
+            <Txt kind="title">{fill(s.stage, { n: stageOf(stage) })}</Txt>
+            <Txt>{fill(s.stageBody, { n: stageOf(stage), p: num(stage.score, lang) })}</Txt>
+            {starts(<Btn label={s.fromStart} quiet onPress={() => again()} />)}
           </Sheet>
         )}
       </Presence>
@@ -306,7 +346,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
                 {giftOf(streak).lives > 0 && <GiftTime size={24} />}
               </View>
             )}
-            {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : <Btn label={s.again} color={t.paper[1]} onPress={again} />}
+            {daily ? <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(day, g.score, g.used)} /> : starts(<Btn label={stage ? s.fromStart : s.again} color={stage ? t.paper[3] : t.paper[1]} onPress={() => again()} />)}
             {daily ? <Btn label={s.calendar} icon="calendar" quiet onPress={() => go({ name: 'days', day })} /> : <Btn label={s.home} quiet onPress={() => go({ name: 'home' })} />}
           </Sheet>
         )}

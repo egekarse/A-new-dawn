@@ -41,6 +41,7 @@ export function repair(old: Partial<Data>, fresh: Data): Data {
     solved: d.solved.filter((i) => Number.isInteger(i) && i >= 0),
     results: d.results.filter((r) => !!r && typeof r.day === 'string' && number(r.score) && Array.isArray(r.log)),
     endless: playable(d.endless) ? d.endless : null,
+    stage: playable(d.stage) ? d.stage : null,
     daily: long(d.daily),
     past: long(d.past),
     open: Object.fromEntries(Object.entries(d.open).filter(([i, a]) => current(a, i))),

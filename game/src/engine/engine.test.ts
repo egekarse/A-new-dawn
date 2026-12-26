@@ -1,6 +1,6 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { blobsOf, EMPTY, FAMILIES, fit, isNext, levelGame, newGame, place, points, preview, snip, status, STONE, STONE_EVERY, type Game } from './game';
+import { blobsOf, EMPTY, FAMILIES, fit, fromStage, isNext, levelGame, newGame, place, points, preview, snip, stageOf, status, STONE, STONE_EVERY, type Game } from './game';
 import { CHAPTERS, LEVELS, PER_CHAPTER } from '../data/levels';
 import { CHAPTER_PAPER } from '../ui/theme';
 import { hintFor, solutionPath } from './hint';
@@ -181,6 +181,30 @@ describe('random games', () => {
   it('survives a trip through JSON', () => {
     const g = newGame('daily', 7);
     expect(JSON.parse(JSON.stringify(g))).toEqual(g);
+  });
+});
+
+describe('stages', () => {
+  it('goes on from the board and the score of a stage, with new pieces that fit', () => {
+    let found = 0;
+    for (let seed = 1; seed < 400 && found < 5; seed++) {
+      let begin: Game | null = null;
+      randomPlay(seed, Array.from({ length: 200 }, (_, i) => (i * 7919 + seed) % 100003), (g) => {
+        if (!begin && stageOf(g) === 2) begin = g;
+      });
+      if (!begin) continue;
+      found++;
+      const g: Game = begin;
+      const was = JSON.stringify(g);
+      const again = fromStage(g, 99);
+      expect(JSON.stringify(g)).toBe(was);
+      expect(again).toMatchObject({ cells: g.cells, score: g.score, used: g.used, log: g.log });
+      expect(again.snips).toBeGreaterThanOrEqual(2);
+      expect(status(again)).toBe('playing');
+      expect(fromStage(g, 99)).toEqual(again);
+      expect(fromStage(g, 100).tray).not.toEqual(again.tray);
+    }
+    expect(found).toBeGreaterThan(0);
   });
 });
 
