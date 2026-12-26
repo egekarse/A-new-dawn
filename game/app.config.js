@@ -42,6 +42,11 @@ module.exports = ({ config }) => {
   config.plugins.push(['expo-notifications', { icon: './assets/notification-icon.png', color: '#F2583E', enableRemoteNotifications: false }]);
   // The ad library opens a Room database at start and finds its class by name. The shrinker removes that constructor, and the app dies.
   config.plugins.push(['expo-build-properties', { android: { extraProguardRules: '-keep class * extends androidx.room.RoomDatabase { <init>(); }' } }]);
-  config.ios.entitlements = { ...config.ios.entitlements, 'com.apple.developer.ubiquity-kvstore-identifier': '$(TeamIdentifierPrefix)$(CFBundleIdentifier)' };
+  // The empty list of containers is what Xcode writes for the key-value store alone. EAS only turns iCloud on at Apple when it sees this key.
+  config.ios.entitlements = {
+    ...config.ios.entitlements,
+    'com.apple.developer.icloud-container-identifiers': [],
+    'com.apple.developer.ubiquity-kvstore-identifier': '$(TeamIdentifierPrefix)$(CFBundleIdentifier)',
+  };
   return playGames(keepOnUnfold(config));
 };

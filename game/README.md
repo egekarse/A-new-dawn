@@ -115,7 +115,8 @@ The first level is guided step by step in `Level.tsx`. Every new rule has a card
 ## Before a store release
 
 - Play Games: in the Play Console, set up Play Games Services for the app, add the credentials for its signing keys, turn on saved games and put the project id into `PLAY_GAMES_ID` in `app.config.js`. Until then Android shows no sign-in and saves only on the device. Try it on a real phone with a tester account; no emulator run covers it.
-- iCloud: turn on iCloud with key-value storage for the app id at Apple. The entitlement is already in `app.config.js`.
+- iCloud: `eas build` turns iCloud on for the app id at Apple, because of the entitlements in `app.config.js`.
+- iPhone test build: `npx eas-cli build -p ios --profile testflight --auto-submit` in this folder. The first run needs a person signed in at Apple: it registers the app id, makes the signing files and creates the app in App Store Connect. The build shows Google's test ads. It counts against the free iPhone builds of the Expo account.
 
 - The package name is `com.aegeanworks.tipatip` in both stores. It cannot change any more.
 - Android bundle: a commit with `[bundle]` in its message makes `game.yml` build one and leave it, not signed for Play, on the branch `game-bundle`. `tools/sign-bundle.sh` fetches it and signs it with the upload key. The key is not in this repository and must never be. Raise `versionCode` in `app.json` for every upload. `[bundle store]` builds with live ads; plain `[bundle]` keeps Google's test ads and is meant for the internal and the closed test. In such a build seven taps on the version line in the settings bring up demo mode.
