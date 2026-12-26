@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { Blob, PAD } from './Blob';
-import { AT, clock, nameIsAt, stage, useLanding } from './intro';
+import { AT, clock, nameIsAt, settle, stage, useLanding } from './intro';
 import { useCalm } from './motion';
 import { edgeOf, useTheme } from './theme';
 
@@ -11,32 +11,44 @@ type Cell = readonly [number, number];
 // The letters are pieces of the game and fit into each other: the ı stands under the arm of the T.
 const T: Cell[] = [[0, 0], [1, 0], [2, 0], [1, 1], [1, 2]];
 const I: Cell[] = [[0, 0], [0, 1]];
-/** P has a window, and the A is a real A with slanted sides: squares alone do not make one. Paths in squares. */
-const P = 'M.31 .045H1.69Q1.955 .045 1.955 .31V1.69Q1.955 1.955 1.69 1.955H1.085Q.955 1.955 .955 2.085V2.69Q.955 2.955 .69 2.955H.31Q.045 2.955 .045 2.69V.31Q.045 .045 .31 .045ZM.89 .72Q.71 .72 .71 .9V1.1Q.71 1.28 .89 1.28H1.11Q1.29 1.28 1.29 1.1V.9Q1.29 .72 1.11 .72Z';
-const A = 'M.975 .328Q1.075 .045 1.375 .045L1.725 .045Q2.025 .045 2.125 .328L2.965 2.7Q3.055 2.955 2.785 2.955L2.455 2.955Q2.255 2.955 2.188 2.766L2.084 2.473Q2.044 2.36 1.924 2.36L1.176 2.36Q1.056 2.36 1.016 2.473L.912 2.766Q.845 2.955 .645 2.955L.315 2.955Q.045 2.955 .135 2.7ZM1.49 1.133Q1.55 .963 1.61 1.133L1.813 1.707Q1.857 1.83 1.727 1.83L1.373 1.83Q1.243 1.83 1.287 1.707Z';
+const P: Cell[] = [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]];
+/** The A is two halves, exactly alike in a mirror, like the T of the app icon. Slanted, because squares alone do not make an A. Paths in squares. */
+const A = [
+  'M.873 .293Q.95 .045 1.21 .045L1.355 .045Q1.555 .045 1.555 .245L1.555 1.86Q1.555 2 1.415 2L1.392 2Q1.292 2 1.262 2.095L1.054 2.764Q.995 2.955 .795 2.955L.305 2.955Q.045 2.955 .122 2.707Z',
+  'M3.078 2.707Q3.155 2.955 2.895 2.955L2.405 2.955Q2.205 2.955 2.146 2.764L1.938 2.095Q1.908 2 1.808 2L1.785 2Q1.645 2 1.645 1.86L1.645 .245Q1.645 .045 1.845 .045L1.99 .045Q2.25 .045 2.327 .293Z',
+] as const;
 /** TIPA TIP: Turkish for "exactly alike", and a twin itself, so both TIPs look exactly alike. The foot of the A stands under the P. */
-const PARTS: { at: Cell; look: Cell[] | string; w?: number; paper: number }[] = [
+const PARTS: { at: Cell; look: Cell[] | typeof A; paper: number }[] = [
   { at: [0, 0], look: T, paper: 1 },
   { at: [2, 1], look: I, paper: 0 },
   { at: [3, 0], look: P, paper: 4 },
-  { at: [4.7, 0], look: A, w: 3.1, paper: 3 },
-  { at: [8.4, 0], look: T, paper: 1 },
-  { at: [10.4, 1], look: I, paper: 0 },
-  { at: [11.4, 0], look: P, paper: 4 },
+  { at: [4.74, 0], look: A, paper: 3 },
+  { at: [8.5, 0], look: T, paper: 1 },
+  { at: [10.5, 1], look: I, paper: 0 },
+  { at: [11.5, 0], look: P, paper: 4 },
 ];
 /** Where the two Ts stand. The opening brings them. */
 export const TWIN_AT = [PARTS[0]!.at[0], PARTS[4]!.at[0]] as const;
-export const LOGO_W = 13.4;
+export const LOGO_W = 13.5;
 export const LOGO_H = 3;
 
-function Cut({ d, wide = 2, u, color }: { d: string; wide?: number; u: number; color: string }) {
-  const w = wide + 2 * PAD;
+const A_W = 3.2;
+/** Half of the A. The halves come from both sides and close up, the way the halves of the icon parted at the start. */
+function Half({ way, u, color, still }: { way: -1 | 1; u: number; color: string; still: boolean }) {
+  const w = A_W + 2 * PAD;
   const h = 3 + 2 * PAD;
+  const d = A[way < 0 ? 0 : 1];
+  const come = useAnimatedStyle(() => {
+    const k = still ? 0 : 1 - settle(stage(clock.value, AT.a, 400), 1.1);
+    return { transform: [{ translateX: way * u * 0.9 * k }, { rotate: `${way * 14 * k}deg` }] };
+  });
   return (
-    <Svg width={w * u} height={h * u} viewBox={`${-PAD} ${-PAD} ${w} ${h}`}>
-      <Path d={d} fill={edgeOf(color)} fillRule="evenodd" transform="translate(0 0.075)" />
-      <Path d={d} fill={color} fillRule="evenodd" />
-    </Svg>
+    <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, come]}>
+      <Svg width={w * u} height={h * u} viewBox={`${-PAD} ${-PAD} ${w} ${h}`}>
+        <Path d={d} fill={edgeOf(color)} transform="translate(0 0.075)" />
+        <Path d={d} fill={color} />
+      </Svg>
+    </Animated.View>
   );
 }
 
@@ -58,7 +70,16 @@ function Letter({ p, i, u, intro }: { p: (typeof PARTS)[number]; i: number; u: n
   });
   return (
     <Animated.View style={[{ position: 'absolute', left: (p.at[0] - PAD) * u, top: (p.at[1] - PAD) * u }, land]}>
-      <Animated.View style={[{ transformOrigin: isA ? 'top' : 'bottom' }, give]}>{typeof p.look === 'string' ? <Cut d={p.look} wide={p.w} u={u} color={color} /> : <Blob cells={p.look} u={u} color={color} />}</Animated.View>
+      <Animated.View style={[{ transformOrigin: isA ? 'top' : 'bottom' }, give]}>
+        {p.look === A ? (
+          <View style={{ width: (A_W + 2 * PAD) * u, height: (3 + 2 * PAD) * u }}>
+            <Half way={-1} u={u} color={t.paper[1]!} still={still} />
+            <Half way={1} u={u} color={color} still={still} />
+          </View>
+        ) : (
+          <Blob cells={p.look as Cell[]} u={u} color={color} />
+        )}
+      </Animated.View>
     </Animated.View>
   );
 }
