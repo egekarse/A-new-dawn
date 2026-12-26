@@ -14,9 +14,12 @@ type Halves = readonly [string, string];
 const T: Cell[] = [[0, 0], [1, 0], [2, 0], [1, 1], [1, 2]];
 const I: Cell[] = [[0, 0], [0, 1]];
 const TALL: Cell[] = [[0, 0], [0, 1], [0, 2]];
-const C: Cell[] = [[0, 0], [1, 0], [0, 1], [0, 2], [1, 2]];
+const L: Cell[] = [[0, 0], [0, 1], [0, 2], [1, 2]];
 const P = 'M.31 .045H1.69Q1.955 .045 1.955 .31V1.69Q1.955 1.955 1.69 1.955H1.085Q.955 1.955 .955 2.085V2.69Q.955 2.955 .69 2.955H.31Q.045 2.955 .045 2.69V.31Q.045 .045 .31 .045ZM.93 .79Q.79 .79 .79 .93V1.07Q.79 1.21 .93 1.21H1.07Q1.21 1.21 1.21 1.07V.93Q1.21 .79 1.07 .79Z';
 const E = 'M.045 .305Q.045 .045 .305 .045L1.715 .045Q1.955 .045 1.955 .285L1.955 .545Q1.955 .785 1.715 .785L1.055 .785Q.955 .785 .955 .885L.955 1.03Q.955 1.13 1.055 1.13L1.52 1.13Q1.72 1.13 1.72 1.33L1.72 1.67Q1.72 1.87 1.52 1.87L1.055 1.87Q.955 1.87 .955 1.97L.955 2.115Q.955 2.215 1.055 2.215L1.715 2.215Q1.955 2.215 1.955 2.455L1.955 2.715Q1.955 2.955 1.715 2.955L.305 2.955Q.045 2.955 .045 2.695Z';
+/** The Z is the N on its side: the same piece, turned. */
+const N = 'M.045 .285Q.045 .045 .285 .045L.83 .045Q1.03 .045 1.142 .211L2.025 1.514Q2.07 1.58 2.07 1.5L2.07 .265Q2.07 .045 2.29 .045L2.715 .045Q2.955 .045 2.955 .285L2.955 2.715Q2.955 2.955 2.715 2.955L2.17 2.955Q1.97 2.955 1.858 2.789L.975 1.486Q.93 1.42 .93 1.5L.93 2.735Q.93 2.955 .71 2.955L.285 2.955Q.045 2.955 .045 2.715Z';
+const Z = 'M2.715 .045Q2.955 .045 2.955 .285L2.955 .83Q2.955 1.03 2.789 1.142L1.486 2.025Q1.42 2.07 1.5 2.07L2.735 2.07Q2.955 2.07 2.955 2.29L2.955 2.715Q2.955 2.955 2.715 2.955L.285 2.955Q.045 2.955 .045 2.715L.045 2.17Q.045 1.97 .211 1.858L1.514 .975Q1.58 .93 1.5 .93L.265 .93Q.045 .93 .045 .71L.045 .285Q.045 .045 .285 .045Z';
 /** The A and the W are two halves each, exactly alike in a mirror, like the T of the app icon. */
 const A: Halves = [
   'M.873 .293Q.95 .045 1.21 .045L1.355 .045Q1.555 .045 1.555 .245L1.555 1.86Q1.555 2 1.415 2L1.392 2Q1.292 2 1.262 2.095L1.054 2.764Q.995 2.955 .795 2.955L.305 2.955Q.045 2.955 .122 2.707Z',
@@ -28,7 +31,7 @@ const W: Halves = [
 ];
 
 /** wide: of a path, in squares. paper: the colour, or both colours of the halves. at: when it comes, in ms. from: where from, in squares. */
-type Part = { x: number; y?: number; look: Cell[] | string | Halves; wide?: number; paper: number | [number, number]; at: number; from: { x?: number; y?: number }; /** Which way it makes room for the A. */ give?: -1 | 1 };
+type Part = { x: number; y?: number; look: Cell[] | string | Halves; wide?: number; paper: number | [number, number]; at: number; from: { x?: number; y?: number; turn?: number }; /** Which way it makes room for the A. */ give?: -1 | 1 };
 type Word = { wide: number; /** Where the two Ts of the opening land, and how much later the second does. */ twins: [number, number]; gap: number; parts: Part[] };
 const under = { y: 2.2 };
 const right = { x: 2.4 };
@@ -48,17 +51,19 @@ const WORDS: Record<Lang, Word> = {
       { x: 11.5, look: P, wide: 2, paper: 4, at: AT.letters + 120, from: right, give: 1 },
     ],
   },
-  // TWICE: both Ts land in the same place, one after the other.
+  // TWINZLE: both Ts land in the same place, one after the other. N and Z come as twins, and one of them turns.
   en: {
-    wide: 11.6,
+    wide: 17.6,
     twins: [0, 0],
     gap: 130,
     parts: [
       { x: 0, look: T, paper: 1, at: 0, from: {} },
       { x: 3, look: W, wide: 3.6, paper: [3, 1], at: AT.letters + 150, from: { y: 2.6 } },
-      { x: 6.6, look: TALL, paper: 0, at: AT.letters + 220, from: { y: 2.6 } },
-      { x: 7.6, look: C, paper: 4, at: AT.letters + 290, from: right },
-      { x: 9.6, look: E, wide: 2, paper: 5, at: AT.letters + 360, from: right },
+      { x: 6.6, look: TALL, paper: 0, at: AT.letters + 210, from: { y: 2.6 } },
+      { x: 7.6, look: N, wide: 3, paper: 4, at: AT.letters + 270, from: { y: 3 } },
+      { x: 10.6, look: Z, wide: 3, paper: 4, at: AT.letters + 270, from: { y: 3, turn: -90 } },
+      { x: 13.6, look: L, paper: 2, at: AT.letters + 340, from: right },
+      { x: 15.6, look: E, wide: 2, paper: 5, at: AT.letters + 400, from: right },
     ],
   },
 };
@@ -96,7 +101,7 @@ function Letter({ p, u, gap, intro }: { p: Part; u: number; gap: number; intro: 
   const wedge = p.look === A;
   const { look, wide = 2, give, at } = p;
   const paper = (i: 0 | 1) => t.paper[typeof p.paper === 'number' ? p.paper : p.paper[i]]!;
-  const land = useLanding(intro && !isT, at, { x: (p.from.x ?? 0) * u, y: (p.from.y ?? 0) * u });
+  const land = useLanding(intro && !isT, at, { x: (p.from.x ?? 0) * u, y: (p.from.y ?? 0) * u, turn: p.from.turn });
   // The opening carries the Ts here. They give a little when they land, and all make room for the A.
   const soft = useAnimatedStyle(() => {
     if (still) return { opacity: 1, transform: [{ translateX: 0 }, { scaleX: 1 }, { scaleY: 1 }] };
@@ -124,7 +129,7 @@ function Letter({ p, u, gap, intro }: { p: Part; u: number; gap: number; intro: 
   );
 }
 
-/** The name of the game: TIPA TIP in Turkish, TWICE in every other language. */
+/** The name of the game: TIPA TIP in Turkish, TWINZLE in every other language. */
 export function Logo({ u, intro = false }: { u: number; intro?: boolean }) {
   const box = useRef<ComponentRef<typeof View>>(null);
   const word = useWord();

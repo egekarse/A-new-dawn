@@ -7,5 +7,5 @@
 - The shape key in `src/engine/shape.ts` and in `tools/levelgen.cpp` must stay the same.
 - Expo changes often. Look up the docs for the SDK in `package.json` before using an API.
 - What costs a life, when an ad may show and what the packs hold is in `src/shop/rules.ts` only. Hand out a purchase before finishing it with the store, never after.
-- The game is called Tıpatıp in Turkish and Twice in every other language: `game` in `src/i18n.ts`, the lettering in `src/ui/Logo.tsx`, the name under the icon in `locales` in `app.json`. The package name stays.
+- The game is called Tıpatıp in Turkish and Twinzle in every other language: `game` in `src/i18n.ts`, the lettering in `src/ui/Logo.tsx`, the name under the icon in `locales` in `app.json`. The package name stays.
 - All text lives in `src/i18n.ts`, in both languages. Check that Turkish fits.
