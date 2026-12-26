@@ -1,30 +1,62 @@
 /**
- * The first second of the game. The two halves of the start picture part, the letters land in pairs, because TIP and TIP are
- * twins too, and the menu closes up below. Only on a real start, never when the player comes back to the home screen.
+ * The first moments of the game, told with its own rule. The mark of the start picture is one T made of two equal halves. They
+ * part, each grows the arm it lacks, and there are two Ts, exactly alike. They fly to their places in the name, their letters
+ * come at the same moment, the A is wedged in between, and the menu closes up below. Only on a real start, never when the
+ * player comes back to the home screen. Everything reads one clock, so nothing can drift apart on a slow phone.
  */
-import { useEffect } from 'react';
-import { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { Easing, makeMutable, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useCalm } from './motion';
 
-/** The halves stand still for a moment and then part. */
-export const HOLD_MS = 160;
-export const PART_MS = 360;
+/** When things begin, in ms. */
+export const AT = { part: 200, fly: 620, land: 1040, letters: 960, a: 1130, menu: 1100, end: 1850 };
+export const clock = makeMutable(0);
+export const startClock = () => {
+  clock.value = 0;
+  clock.value = withTiming(AT.end, { duration: AT.end, easing: Easing.linear });
+};
 
-/** A piece that drops into its place `delay` ms after the start. on = false: it is simply there. */
-export function useLanding(on: boolean, delay: number, from: { x?: number; y?: number; turn?: number }) {
-  const calm = useCalm();
-  const still = !on || calm;
-  const v = useSharedValue(still ? 1 : 0);
-  useEffect(() => {
-    if (!still) v.value = withDelay(delay, withTiming(1, { duration: 420, easing: Easing.out(Easing.back(1.25)) }));
-  }, [still, delay, v]);
+/** How far a move that begins at `from` and takes `ms` is, 0 to 1. */
+export const stage = (now: number, from: number, ms: number) => {
+  'worklet';
+  return Math.max(0, Math.min(1, (now - from) / ms));
+};
+/** Out of its way quickly, a little too far, and back. */
+export const settle = (k: number, over = 1.4) => {
+  'worklet';
+  const q = k - 1;
+  return 1 + (over + 1) * q * q * q + over * q * q;
+};
+export const glide = (k: number) => {
+  'worklet';
+  return k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+};
+
+/** Where the name stands in the window and how large its squares are. The opening waits for it. */
+export type Spot = { x: number; y: number; u: number };
+let spot: Spot | null = null;
+let waiting: ((s: Spot) => void) | null = null;
+export const nameIsAt = (s: Spot) => {
+  spot = s;
+  waiting?.(s);
+};
+export const whenNamed = (f: (s: Spot) => void) => {
+  waiting = f;
+  if (spot) f(spot);
+  return () => void (waiting = null);
+};
+
+/** A piece that comes into its place `at` ms after the start. on = false: it is simply there. */
+export function useLanding(on: boolean, at: number, from: { x?: number; y?: number; turn?: number }) {
+  const still = useCalm() || !on;
   const { x = 0, y = 0, turn = 0 } = from;
   return useAnimatedStyle(() => {
-    const k = 1 - v.value;
+    if (still) return { opacity: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { rotate: '0deg' }, { scale: 1 }] };
+    const v = stage(clock.value, at, 400);
+    const k = 1 - settle(v);
     return {
       // iOS does not feel a touch on something fully clear, and a fast player must not have to tap twice.
-      opacity: Math.min(1, 0.02 + v.value * 2.2),
-      transform: [{ translateX: x * k }, { translateY: y * k }, { rotate: `${turn * k}deg` }, { scale: 1 - 0.25 * k }],
+      opacity: Math.max(0.011, Math.min(1, v * 3.5)),
+      transform: [{ translateX: x * k }, { translateY: y * k }, { rotate: `${turn * k}deg` }, { scale: 1 - 0.12 * k }],
     };
   });
 }

@@ -14,7 +14,7 @@ import { IconBtn } from '../ui/controls';
 import { Glyph } from '../ui/Glyph';
 import { Lives } from '../ui/Goods';
 import { Icon, type IconName } from '../ui/Icon';
-import { useLanding } from '../ui/intro';
+import { AT, useLanding } from '../ui/intro';
 import { Logo, LOGO_H, LOGO_W } from '../ui/Logo';
 import { MiniBoard } from '../ui/MiniBoard';
 import { Offer } from '../ui/Offer';
@@ -59,7 +59,7 @@ function Tile({ cells, u, color, label, intro, from, onPress, children }: { cell
   const d = useMemo(() => outline(cells.map(([x, y]) => [x - b.x, y - b.y] as const), u, u * 0.06, u * 0.25, u * 0.12, PAD * u), [id, u]);
   const size = { width: (b.w + 2 * PAD) * u, height: (b.h + 2 * PAD) * u };
   const under = { position: 'absolute' as const, left: -PAD * u, top: -PAD * u };
-  const land = useLanding(intro, 620 + from.i * 80, { x: (from.x ?? 0) * u, y: (from.y ?? 0) * u });
+  const land = useLanding(intro, AT.menu + from.i * 70, { x: (from.x ?? 0) * u, y: (from.y ?? 0) * u });
   const press = {
     onPress,
     onPressIn: () => (down.value = withTiming(1, { duration: 80 })),

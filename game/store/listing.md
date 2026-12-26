@@ -58,7 +58,10 @@ Oynaması bedava. Reklam seyrek çıkar, bölümün ortasına hiç girmez ve kal
 
 - Category: Games, Puzzle. Second: Board (Apple).
 - Age rating: no violence, no chat, no gambling. Contains ads and in-app purchases. Expect 4+ and PEGI 3.
-- Data safety (Google) and privacy label (Apple): declare what AdMob collects (device id, rough location, interaction with ads), as its own help pages list it. The game itself collects nothing: saves go to the player's own iCloud or Play Games account.
+- Data safety (Google): data is collected and shared, all of it by AdMob, encrypted in transit. Tick these four, each "collected" and "shared", not optional, for advertising, analytics and fraud prevention: approximate location (from the IP address), app interactions, crash logs and diagnostics, device or other IDs. The game itself collects nothing: saves go to the player's own iCloud or Play Games account.
+- Advertising id (Google): yes, for advertising.
+- App access: everything is open without signing in. Not a news, health, finance or government app. Target age: 13 and over.
+- Privacy label (Apple): the same data, as AdMob's help page for iOS lists it.
 - Account creation: none, so neither store needs a page for deleting accounts.
 - Ads: yes, AdMob. In-app purchases: yes.
 - Encryption: none beyond the system's own (already set for Apple in `app.json`).

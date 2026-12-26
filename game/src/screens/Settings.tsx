@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 import { DEMO } from '../demo';
 import { fill, useStrings } from '../i18n';
@@ -87,6 +87,12 @@ export function SettingsScreen({ go }: { go: Go }) {
   const t = useTheme();
   const v = useStore((d) => d.settings);
   const [ask, setAsk] = useState(false);
+  // Testers of a closed test should play the real thing, so seven taps on the version bring up the demo switch.
+  const [secret, setSecret] = useState(false);
+  const taps = useRef(0);
+  const knock = () => {
+    if (++taps.current >= 7) setSecret(true);
+  };
   const [choices, setChoices] = useState<(() => void) | null>(null);
   useEffect(() => void ads.choices().then((f) => setChoices(() => f)), []);
   const flag = (label: string, k: 'sound' | 'haptics' | 'numbers' | 'calm' | 'taps' | 'demo') => (
@@ -131,7 +137,7 @@ export function SettingsScreen({ go }: { go: Go }) {
         <Txt kind="small" style={{ marginTop: -10, marginBottom: 18 }}>
           {s.tapsNote}
         </Txt>
-        {DEMO && (
+        {DEMO && (secret || v.demo) && (
           <>
             {flag(s.demo, 'demo')}
             <Txt kind="small" style={{ marginTop: -10, marginBottom: 18 }}>
@@ -153,7 +159,7 @@ export function SettingsScreen({ go }: { go: Go }) {
         <Txt style={{ marginBottom: 20 }}>{s.privacyBody}</Txt>
         {choices && <Btn label={s.adChoices} quiet onPress={choices} style={{ marginBottom: 12 }} />}
         <Btn label={s.reset} quiet onPress={() => setAsk(true)} />
-        <Txt kind="small" center style={{ marginTop: 20 }}>
+        <Txt kind="small" center style={{ marginTop: 20 }} suppressHighlighting onPress={DEMO ? knock : undefined}>
           {fill('Tıpatıp {v}', { v: Constants.expoConfig?.version ?? '' })}
         </Txt>
       </Page>

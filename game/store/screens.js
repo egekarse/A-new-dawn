@@ -49,7 +49,7 @@ const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Klasik)\. \d+/
     if (s.level) data.solved = [...Array(s.level - 1).keys()];
     await p.addInitScript((d) => localStorage.setItem('tipatip/1', d), JSON.stringify(data));
     await p.goto('http://localhost:8155/');
-    await p.waitForTimeout(1800);
+    await p.waitForTimeout(2800);
     const d = {
       open: async (n) => { await p.getByRole('button', { name: NAMES[n] }).click(); await p.waitForTimeout(600); },
       drag: async (m, W) => {
@@ -83,7 +83,7 @@ const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Klasik)\. \d+/
           await p.mouse.up();
           await p.waitForTimeout(250);
         }
-        await p.waitForTimeout(1800);
+        await p.waitForTimeout(2800);
       }
     }
     const shot = (await p.screenshot()).toString('base64');
