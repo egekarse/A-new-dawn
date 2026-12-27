@@ -6,7 +6,7 @@ Needs a Mac and WebDriverAgent built for testing (see .github/workflows/game-iph
 import glob, hashlib, json, os, re, subprocess, sys, time
 import urllib.error, urllib.request
 
-from plays import LEVELS, cell_at, daily_game, day_save, drop, holds, kept, old_save
+from plays import LEVELS, cell_at, daily_game, day_save, drop, holds, kept, old_save, over_save
 
 APP, DRIVER, KINDS = sys.argv[1], sys.argv[2], sys.argv[3:]
 PKG = 'com.aegeanworks.tipatip'
@@ -106,7 +106,7 @@ class Phone:
     def see_ad(self, most=150):
         """Google's test ad, to its end, and away with it."""
         begin = time.time()
-        home = lambda seen: any(re.search('^(Continue|Collect)$', n[0]) and n[4] > n[2] for n in seen)
+        home = lambda seen: any(re.search(r'^(Collect$|Endless\.)', n[0]) and n[4] > n[2] for n in seen)
         while home(self.nodes()):
             if time.time() - begin > 30:
                 raise RuntimeError('no ad came')
@@ -347,21 +347,16 @@ def play(kind, port):
     check('endless, shapes and settings', pages)
 
     def rewards():
-        """A chest that an ad doubles, and the big one."""
+        """A reward that an ad doubles, and the big chest."""
         day = time.strftime('%Y-%m-%d')
         p.stored(day_save(day, 3))
         p.open()
-        p.find('^Day 4, ', wait=20)
+        p.find('^Day 4, 2 lives', wait=20)
         p.shot('reward')
-        p.press('^Open the chest$', 3)
-        p.find('^1 life$')
-        p.shot('chest-small')
-        holds(p.stored(), lives=6, hints=4, giftRow=4)
         p.press('^Watch an ad to double your reward$', 0)
         p.see_ad()
         p.shot('doubled')
-        holds(p.stored(), lives=7, hints=5, giftRow=4)
-        p.press('^Continue$')
+        holds(p.stored(), lives=9, hints=3, giftRow=4)
         p.stored(day_save(day, 6))
         p.open()
         p.press('^Open the chest$', 0)
@@ -372,6 +367,19 @@ def play(kind, port):
         p.shot('chest-big')
         holds(p.stored(), lives=7, hints=5, giftRow=7, minutes=(15, 30))
         p.press('^Continue$')
+
+    def puzzle_chests():
+        """The end of a daily puzzle on its third and on its seventh day in a row."""
+        for row, name, has in ((2, 'small', {'lives': 6, 'hints': 4, 'minutes': (15,)}), (6, 'big', {'lives': 7, 'hints': 5, 'minutes': (30,)})):
+            p.stored(over_save(time.strftime('%Y-%m-%d'), row))
+            p.open()
+            p.press(r'^Daily\.', 0)
+            for i in range(3):
+                p.shot(f'puzzle-{name}-{i}')
+            time.sleep(9)
+            p.shot(f'puzzle-{name}')
+            holds(p.stored(), **has)
+            p.find('^Puzzle gift: ')
 
     def pack():
         """The window of the fullest pack, a look without buying, then a purchase in the test shop."""
@@ -433,7 +441,8 @@ def play(kind, port):
         else:
             print('skip', 'the daily game, because this Mac is slow', flush=True)
 
-    check('a chest doubled by an ad, and the big chest', rewards)
+    check('a reward doubled by an ad, and the big chest', rewards)
+    check('the two chests of the daily puzzle', puzzle_chests)
     check('the window of a pack and a purchase', pack)
     for v in (3, 4, 5):
         check(f'a save of version {v}', lambda v=v: old(v))

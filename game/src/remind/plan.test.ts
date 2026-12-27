@@ -42,8 +42,7 @@ it('has the reward of the day in place of another reminder, and says it once whe
   const later = (from: number) => [0, 3, 6, 9, 12].map((d) => [from + d, 'reward', 1]).filter(([d]) => (d as number) < 15 + DAYS);
   // Today's is taken, tomorrow brings the second one.
   expect(told({ day: 1, n: 2 })).toEqual([[16, 'reward', 2], [17, 'again', 1], ...later(20)]);
-  expect(told({ day: 1, n: 4 })[0]).toEqual([16, 'chest', 4]);
-  expect(told({ day: 1, n: 7 })[0]).toEqual([16, 'bigChest', 7]);
+  expect(told({ day: 1, n: 7 })[0]).toEqual([16, 'chest', 7]);
   expect(told({ day: 1, n: 1 })).toEqual([[16, 'reward', 1], ...later(17)]);
   // Still open in the afternoon: this evening, unless the days in a row of the daily puzzle need that place.
   expect(told({ day: 0, n: 3 }, { now: day(13) })[0]).toEqual([15, 'reward', 3]);

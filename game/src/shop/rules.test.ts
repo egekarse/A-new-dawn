@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GIFT_MS, gifted, lifeAd, giftDue, giftOf, giftsHad, REWARDS, twice, giftsHealed, takeGift, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, productOf, regain, spendLife, startOffer, watched } from './rules';
+import { GIFT_MS, gifted, lifeAd, giftDue, giftOf, giftsHad, GIFTS, REWARDS, toChest, twice, giftsHealed, takeGift, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, productOf, regain, spendLife, startOffer, watched } from './rules';
 import { shift } from '../days';
 const T0 = 1_800_000_000_000;
 const D = '2027-01-15';
@@ -90,8 +90,12 @@ it('offers Ultimate on a schedule of its own and really takes it away again', ()
   expect([offerLeft(paid, at), offerDue(paid, 99, at + 9999 * H)]).toEqual([0, false]);
 });
 
+it('knows how far the next chest is', () => {
+  expect(GIFTS.map((_, i) => toChest(GIFTS, i + 1))).toEqual([2, 1, 0, 3, 2, 1, 0]);
+  expect(REWARDS.map((_, i) => toChest(REWARDS, i + 1))).toEqual([6, 5, 4, 3, 2, 1, 0]);
+});
 it('gives something for every daily puzzle in a row, and starts over after seven', () => {
-  for (let n = 1; n <= 14; n++) expect(giftOf(n).lives + giftOf(n).hints).toBeGreaterThan(0);
+  for (let n = 1; n <= 14; n++) expect(giftOf(n).lives + giftOf(n).hints + (giftOf(n).minutes ?? 0)).toBeGreaterThan(0);
   expect(giftOf(8)).toEqual(giftOf(1));
   expect([giftsHad(0, false), giftsHad(1, true), giftsHad(7, true), giftsHad(7, false), giftsHad(8, true)]).toEqual([0, 1, 7, 0, 1]);
 });
@@ -122,8 +126,8 @@ describe('the reward for opening the game', () => {
     const a = takeGift(w, day, T0, 0);
     const b = takeGift({ ...w, freeUntil: T0 + 60_000 }, day, T0, 0.999);
     expect(a.gift).toEqual({ lives: 2, hints: 2, minutes: 15 });
-    // The six days before it are at the same moment here, and two of them brought a quarter of an hour.
-    expect(a.wallet.freeUntil).toBe(T0 + 45 * 60_000);
+    // The six days before it are at the same moment here, and two of them brought half an hour.
+    expect(a.wallet.freeUntil).toBe(T0 + 75 * 60_000);
     expect(b.wallet.freeUntil).toBe(T0 + 31 * 60_000);
     expect(takeGift(w, day, T0, 1).gift.minutes).toBe(30);
     // The best day, doubled by an ad, is half of what the pack holds.

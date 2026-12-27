@@ -4,7 +4,7 @@ import Svg, { Path } from 'react-native-svg';
 import { pressed as answer } from '../feel';
 import { FIRST_DAY, goalOf, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
 import { fill, num, useLang, useStrings } from '../i18n';
-import { GIFTS, giftsHad } from '../shop/rules';
+import { GIFTS, giftsHad, toChest } from '../shop/rules';
 import { useStore } from '../store';
 import { Btn, IconBtn, Slab } from '../ui/controls';
 import { Gifts } from '../ui/Gifts';
@@ -46,8 +46,8 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const shown = of(open);
   const streak = streakOf(results, today);
   const had = giftsHad(streak, time.has(today));
-  /** Days until the seventh gift. */
-  const chest = GIFTS.length - (had === GIFTS.length ? 0 : had) - (time.has(today) ? 0 : 1);
+  /** Days until the next chest. */
+  const chest = time.has(today) ? toChest(GIFTS, (had % GIFTS.length) + 1) + 1 : toChest(GIFTS, had + 1);
   return (
     <Page title={s.daily} go={go} max={7 * u}>
       <Slab face={color} style={{ padding: 14, gap: 12 }}>
@@ -64,13 +64,18 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
           <Txt kind="small" color={t.onPaper}>
             {fill(s.giftDay, { n: GIFTS.length })}
           </Txt>
+          {/* On a narrow phone the pictures say it without words. */}
           <Art name="heart" size={20} />
           <Txt kind="small" color={t.onPaper} style={{ marginLeft: -6 }}>
-            {fill(s.plusLives, { n: GIFTS.at(-1)!.lives })}
+            {width < 390 ? `+${GIFTS.at(-1)!.lives}` : fill(s.plusLives, { n: GIFTS.at(-1)!.lives })}
           </Txt>
           <Art name="hint" size={20} />
           <Txt kind="small" color={t.onPaper} style={{ marginLeft: -6 }}>
-            {fill(s.plusHints, { n: GIFTS.at(-1)!.hints })}
+            {width < 390 ? `+${GIFTS.at(-1)!.hints}` : fill(s.plusHints, { n: GIFTS.at(-1)!.hints })}
+          </Txt>
+          <Art name="time" size={20} />
+          <Txt kind="small" color={t.onPaper} style={{ marginLeft: -6 }}>
+            {fill(s.minShort, { n: GIFTS.at(-1)!.minutes! })}
           </Txt>
         </View>
       </Slab>

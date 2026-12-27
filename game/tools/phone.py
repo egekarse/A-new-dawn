@@ -6,7 +6,7 @@ Older APKs named old-<version>.apk beside it are updated to the new one.
 import glob, json, os, re, sqlite3, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
-from plays import LEVELS, cell_at, daily_game, day_save, drop, holds, kept, old_save
+from plays import LEVELS, cell_at, daily_game, day_save, drop, holds, kept, old_save, over_save
 
 OUT = 'phone'
 os.makedirs(OUT, exist_ok=True)
@@ -627,26 +627,17 @@ def see_ad(most=100):
     time.sleep(2)
 
 
-def small_chest():
-    """Day 4: opens the chest, then an ad doubles it."""
+def doubled():
+    """Day 4 brings two lives, and an ad makes them four."""
     stored(day_save(sh('date +%F').strip(), 3))
     start()
-    find('^Day 4, ', wait=15)
+    find('^Day 4, 2 lives', wait=15)
     time.sleep(1)
     shot('reward')
-    tap(find('^Open the chest$'))
-    time.sleep(3)
-    shot('chest-small')
-    find('^1 life$')
-    find('^1 hint$')
-    holds(stored(), lives=6, hints=4, giftRow=4)
     tap(find('^Watch an ad to double your reward$'))
     see_ad()
     shot('doubled')
-    holds(stored(), lives=7, hints=5, giftRow=4)
-    find('^2 lives$')
-    tap(find('^Continue$'))
-    time.sleep(1)
+    holds(stored(), lives=9, hints=3, giftRow=4)
     find(r'^Endless\.')
     # Once a day.
     sh(f'am force-stop {PKG}')
@@ -654,6 +645,24 @@ def small_chest():
     find(r'^Endless\.')
     if any(n[0].startswith('Day ') for n in nodes()):
         raise RuntimeError('the reward came up twice on one day')
+
+
+def puzzle_chests():
+    """The end of a daily puzzle on its third and on its seventh day in a row."""
+    day = sh('date +%F').strip()
+    for row, name, has in ((2, 'small', {'lives': 6, 'hints': 4, 'minutes': (15,)}), (6, 'big', {'lives': 7, 'hints': 5, 'minutes': (30,)})):
+        stored(over_save(day, row))
+        start()
+        tap(find(r'^Daily\.', wait=15))
+        for i in range(4):
+            time.sleep(0.6)
+            shot(f'puzzle-{name}-{i}')
+        time.sleep(9)
+        shot(f'puzzle-{name}')
+        holds(stored(), **has)
+        find('^Puzzle gift: ')
+        sh('input keyevent BACK')
+        time.sleep(1)
 
 
 def big_chest():
@@ -769,8 +778,9 @@ def reward_reminder():
 rooted = 'root' in adb('root') and (time.sleep(3), adb('wait-for-device'), 'uid=0' in sh('id'))[2]
 print('root:', rooted)
 sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
-check('a small chest, doubled by an ad', small_chest)
+check('a reward, doubled by an ad', doubled)
 check('the big chest of day 7', big_chest)
+check('the two chests of the daily puzzle', puzzle_chests)
 check('the window of a pack and a purchase', pack)
 for v in (3, 4, 5):
     check(f'a save of version {v}', lambda v=v: old(v))

@@ -21,7 +21,7 @@ The catch: every shape works only once per game. The easy ones run out quickly, 
 • Layers: some squares hold two sheets. When twins leave, the lower one stays, and one piece can set off a whole chain.
 • Endless: no clock, just your best score. Every fifth pair leaves a stone, so it pays to build big.
 • Daily: 40 pieces, the same for everyone, every day. Several days in a row bring small gifts. Missed one? The calendar keeps it. Share your largest pair as a small picture.
-• A small reward every day you open the game, with chests on the fourth and the seventh.
+• A small reward every day you open the game, with a chest on the seventh.
 • Scissors: earn a cut with every larger pair and snip a square out of any shape.
 • An album of all 56 shapes of up to six squares.
 • Hints that take you back to the last good position.
@@ -48,7 +48,7 @@ Bir parçayı tahtaya sürükle. Başka bir parçaya değerse ikisi tek ve daha 
 • Katlar: bazı karelerde iki kat var. Eşler gidince alttaki kat kalır; tek bir parça bütün bir zinciri başlatabilir.
 • Sonsuz: süre yok, yalnızca en iyi puanın var. Her beşinci çift bir taş bırakır; büyük kurmak kazandırır.
 • Günlük: 40 parça, herkese aynı, her gün yeni. Üst üste oynadığın günler küçük hediyeler getirir. Kaçırdığın gün takvimde seni bekler. En büyük çiftini küçük bir resim olarak paylaş.
-• Oyunu açtığın her gün küçük bir ödül, 4. ve 7. gün birer sandık.
+• Oyunu açtığın her gün küçük bir ödül, 7. gün bir sandık.
 • Makas: büyük çiftlerle kesme hakkı kazan, istediğin şekilden bir kare çıkar.
 • Altı kareye kadar 56 şeklin hepsini topladığın bir albüm.
 • Seni son doğru konuma geri götüren ipuçları.

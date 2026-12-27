@@ -10,12 +10,12 @@ import { getData, update, useStore } from '../store';
 import { feel } from '../feel';
 import { play } from '../sound';
 import { ads } from '../shop/ads';
-import { giftOf, GIFTS, GOAL_HINTS, LONG_GAME } from '../shop/rules';
+import { giftOf, GOAL_HINTS, LONG_GAME } from '../shop/rules';
 import { wallet } from '../shop/wallet';
-import { Chest, CHEST_MS } from '../ui/Chest';
 import { Btn, HelpBtn, IconBtn, Sheet } from '../ui/controls';
 import { LessonCard } from '../ui/Lesson';
 import { Rules } from '../ui/Rules';
+import { SMALL_MS, useGiftChest } from '../ui/GiftChest';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
 import { BAR_H, GoalBar } from '../ui/GoalBar';
@@ -195,8 +195,19 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** The last seven days, today at the end. */
   const week = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
   const played = onTime(results);
-  /** The seventh gift comes out of a chest, once the score has been counted. */
-  const chest = daily && !past && joins && played.has(day) && streak % GIFTS.length === 0;
+  const gift = daily && !past && joins && played.has(day) ? giftOf(streak) : null;
+  const chestSize = height < 700 ? 76 : Math.min(150, Math.max(96, layout.board.h * 0.36));
+  /** Two gifts come out of a chest, once the score has been counted. */
+  const chest = useGiftChest(gift?.chest, gift, chestSize);
+  const { start: openChest } = chest;
+  const opener = useRef(openChest);
+  opener.current = openChest;
+  const hasChest = over && c.settled && !!gift?.chest;
+  useEffect(() => {
+    if (!hasChest) return;
+    const id = setTimeout(() => opener.current(), JOINS);
+    return () => clearTimeout(id);
+  }, [hasChest]);
   const met = goal !== null && g.score >= goal;
   const dayAt = met ? JOINS + 400 : JOINS;
   /** What the bar under the score fills up to. */
@@ -337,14 +348,16 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               {goal ? <Stat label={s.goalLabel} value={num(goal, lang)} /> : <Stat label={s.biggest} value={String(top)} />}
               {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
             </View>
-            {chest && <Chest size={height < 700 ? 76 : Math.min(150, Math.max(96, layout.board.h * 0.36))} at={JOINS} />}
-            {daily && !past && !chest && <Strip rings wait={dayAt} done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
-            {daily && !past && joins && played.has(day) && (
-              <Pop at={chest ? JOINS + CHEST_MS - 400 : dayAt + 200} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+            {chest.art}
+            {daily && !past && !gift?.chest && <Strip rings wait={dayAt} done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
+            {/* What the big chest holds is said after its show. Its place is kept, so that the window stays as it is. */}
+            {gift?.chest === 'big' && (!chest.opened || chest.hidden) && <Txt kind="button" center style={{ opacity: 0 }} aria-hidden>{fill(s.puzzleGift, { g: giftText(gift) })}</Txt>}
+            {gift && (gift.chest !== 'big' || (chest.opened && !chest.hidden)) && (
+              <Pop at={gift.chest === 'big' ? 0 : gift.chest ? JOINS + SMALL_MS : dayAt + 200} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
                 <Txt kind="button" center>
-                  {fill(s.puzzleGift, { g: giftText(giftOf(streak)) })}
+                  {fill(s.puzzleGift, { g: giftText(gift) })}
                 </Txt>
-                {giftOf(streak).lives > 0 && <GiftTime size={24} />}
+                {gift.lives > 0 && <GiftTime size={24} />}
               </Pop>
             )}
             {daily ? <Btn label={s.calendar} icon="calendar" color={t.card[5]} onPress={() => go({ name: 'days', day })} /> : (
@@ -357,6 +370,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
           </Sheet>
         )}
       </Presence>
+      {over && c.settled && chest.layer}
     </View>
   );
 }

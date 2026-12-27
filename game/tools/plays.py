@@ -70,6 +70,16 @@ def day_save(day, row):
     return {'v': 1, 'solved': list(range(30)), 'asks': 9, 'askedAt': now, 'wallet': wallet}
 
 
+def over_save(day, row):
+    """Today's daily puzzle has just come to its end, after `row` days in a row. Its counting begins as the screen opens."""
+    game = json.load(open(os.path.join(HERE, 'daily-over.json')))
+    before = [(datetime.date.fromisoformat(day) - datetime.timedelta(i + 1)).isoformat() for i in range(row)]
+    save = day_save(day, 1)
+    save['wallet']['giftDay'] = day
+    rules = ['match', 'turn', 'mirror', 'once', 'cut', 'bridge', 'lives', 'stone', 'both', 'order', 'layers', 'fifth']
+    return {**save, 'seen': rules, 'daily': {'day': day, 'game': game}, 'results': [{'day': d, 'score': 200, 'log': [1]} for d in before]}
+
+
 def holds(save, **what):
     """Compares things in the wallet of a save. minutes: of unlimited lives, some of which may be over already."""
     w = save['wallet']
