@@ -10,12 +10,12 @@ import { play } from '../sound';
 import { getData, useStore } from '../store';
 import { useToday } from '../useToday';
 import type { ArtName } from './art';
-import { Chest, CHEST_MS, ShutChest, type ChestKind } from './Chest';
+import { Chest, CHEST_MS, leadOf, ShutChest, type ChestKind, type Joy } from './Chest';
 import { Btn, Sheet } from './controls';
 import { WatchBtn } from './Goods';
 import { Art, Icon } from './Icon';
 import { Pop } from './juice';
-import { Presence } from './motion';
+import { Presence, useCalm } from './motion';
 import { Txt } from './text';
 import { useTheme } from './theme';
 
@@ -26,6 +26,8 @@ const CELL_H = 88;
 const GAP = 8;
 /** The small chest is another one than the big one, inside and out. */
 const KIND = { small: 'small', big: 'full' } as const satisfies Record<string, ChestKind>;
+// The big chest is the week's greatest moment: it shakes before it opens, like the shop's fullest pack.
+const JOY = { small: 1, big: 3 } as const satisfies Record<string, Joy>;
 
 const artOf = (g: Gift): ArtName => (g.lives ? 'heart' : g.hints ? 'hint' : 'time');
 
@@ -114,6 +116,7 @@ function Window({ day, onClose }: { day: string; onClose: () => void }) {
     setDoubled(true);
     if (!chest) timer.current = setTimeout(onClose, SEEN_MS + 300);
   };
+  const calm = useCalm();
   const small = height < 700;
   const big = small ? (chest ? 92 : 76) : chest ? 150 : 104;
   /** Days until the next chest. */
@@ -127,12 +130,12 @@ function Window({ day, onClose }: { day: string; onClose: () => void }) {
     </View>
   );
   const open = chest && got;
-  const first = doubled ? 0 : CHEST_MS - 500;
+  const first = doubled ? 0 : CHEST_MS - 500 + (chest && !calm ? leadOf(JOY[chest]) : 0);
   return (
     <Sheet
       title={s.reward}
       tone={t.card[chest === 'big' ? 5 : chest ? 2 : 0]}
-      art={chest ? <Chest kind={KIND[chest]} size={big} at={0} open={!!got} {...(chest === 'small' && { sound: 'pack1', soundAt: 170 })} /> : <Art name={artOf(r)} size={big} />}
+      art={chest ? <Chest kind={KIND[chest]} joy={JOY[chest]} size={big} at={0} open={!!got} {...(chest === 'small' && { sound: 'pack1', soundAt: 170 })} /> : <Art name={artOf(r)} size={big} />}
       onClose={take}
     >
       <Txt kind="button" center>
