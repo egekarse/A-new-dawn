@@ -443,16 +443,16 @@ def shop():
 check('shop, lives and an ad', shop)
 def keeps_playing():
     """The small board of the home screen makes a pair every nine seconds and never stops for good."""
+    # The label is on the first square of the card, and the small board covers about two and a half of them each way.
     x0, y0, x1, y1 = find(r'^Classic\.')
+    side = x1 - x0
     # A look takes several seconds when the machine is busy, so what counts is how long the board stays as it is, not how many turns are seen.
     begin, last, looks, moved = time.time(), None, [], [0.0]
     while time.time() - begin < 80 or (len(looks) < 12 and time.time() - begin < 240):
         raw = adb('exec-out', 'screencap', raw=True)
         at = round(time.time() - begin, 1)
         w = int.from_bytes(raw[:4], 'little')
-        # Without its edges, and without the name and the button below.
-        rows = range(y0 + (y1 - y0) // 10, y0 + (y1 - y0) // 2, 12)
-        now = [raw[16 + (y * w + x0 + 60) * 4:16 + (y * w + x1 - 60) * 4:16] for y in rows]
+        now = [raw[16 + (y * w + x0 + side // 3) * 4:16 + (y * w + x0 + side * 5 // 2) * 4:16] for y in range(y0 + side // 3, y0 + side * 9 // 4, 12)]
         if last and now != last:
             moved.append(at)
         last = now

@@ -88,6 +88,8 @@ class Phone:
     def stored(self, change=None):
         """The save on the phone, as the app wrote it. `change` puts another one in its place while the app is off."""
         if change:
+            # iCloud would join it with what was played here before.
+            change = {**change, 'settings': {**change.get('settings', {}), 'cloud': False}}
             simctl('terminate', self.id, PKG)
         time.sleep(1.5)
         at = os.path.join(simctl('get_app_container', self.id, PKG, 'data').stdout.strip(), 'Library/Application Support', PKG, 'RCTAsyncLocalStorage_V1')
