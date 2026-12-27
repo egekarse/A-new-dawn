@@ -4,8 +4,8 @@
 const SAME: Record<'flawless' | 'cleared', Record<number, number[]>> = {
   // Perfect match! / flawless, perfect. Muhteşem! / Mükemmel çözüm!
   flawless: { 0: [1, 2, 3, 5], 4: [2] },
-  // Perfect match! / All matched! And no praise under praise: Nicely done! / Beautifully done!, Harikasın! / Harika iş!
-  cleared: { 0: [2], 1: [4], 2: [4], 3: [4], 4: [4] },
+  // Perfect match! / All matched! Harikasın!, Muhteşem! / Harika!
+  cleared: { 0: [2], 3: [4], 4: [4] },
 };
 /** Not under "Matched shapes: Complete!" or another finished chapter: Level complete!, All matched! */
 const AFTER_CHAPTER = [1, 2];

@@ -208,7 +208,7 @@ const en = {
   /** Under the cheer when a level earns its star, one of them by chance. */
   flawless: ['Solved without hints!', 'A flawless solve!', 'Perfect solve!', 'A perfect finish!', 'Star earned!', 'Flawless!'],
   /** The same without a star. Which line goes with which heading: data/praise.ts. */
-  cleared: ['Puzzle solved!', 'Level complete!', 'All matched!', 'Success!', 'Beautifully done!', 'Keep it up!'],
+  cleared: ['Puzzle solved!', 'Level complete!', 'All matched!', 'Success!', 'Wonderful!', 'Keep it up!'],
   wonLast: 'All levels complete!',
   wonLastBody: 'Ready for bigger shapes? Try Endless!',
   lost: 'No room left',
@@ -527,7 +527,7 @@ const tr: typeof en = {
   won: ['Tıpatıp aynı!', 'Çok iyi!', 'İyi oynadın!', 'Harikasın!', 'Muhteşem!'],
   chapterDone: '{name} tamamlandı!',
   flawless: ['İpucu kullanmadan çözdün!', 'Kusursuz çözüm!', 'Mükemmel çözüm!', 'Kusursuz bitiriş!', 'Yıldız kazandın!', 'Kusursuz!'],
-  cleared: ['Bulmaca çözüldü!', 'Bölüm tamamlandı!', 'Tüm şekiller eşleşti!', 'Başardın!', 'Harika iş!', 'Böyle devam!'],
+  cleared: ['Bulmaca çözüldü!', 'Bölüm tamamlandı!', 'Tüm şekiller eşleşti!', 'Başardın!', 'Harika!', 'Böyle devam!'],
   wonLast: 'Tüm bölümler tamam!',
   wonLastBody: 'Daha büyük şekillere hazır mısın? Sonsuz’u dene!',
   lost: 'Yer kalmadı',

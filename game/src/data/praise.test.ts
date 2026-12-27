@@ -12,7 +12,7 @@ test('a line never repeats its heading', () => {
   expect(all(true, 0)).toEqual([0, 4]);
   expect(all(true, 4)).not.toContain(2);
   expect(all(false, 0)).toEqual([0, 1, 3, 4, 5]);
-  // Nicely done! / not Beautifully done!
-  expect(all(false, 1)).toEqual([0, 1, 2, 3, 5]);
+  // Harikasın! / not Harika!
+  expect(all(false, 3)).toEqual([0, 1, 2, 3, 5]);
   expect(all(false, null)).toEqual([0, 3, 4, 5]);
 });
