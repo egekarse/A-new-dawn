@@ -459,13 +459,14 @@ def play(kind, port):
     return errors
 
 
-bad = []
-for k, kind in enumerate(KINDS):
-    bad += play(kind, 8100 + k)
-name = os.path.splitext(os.path.basename(APP.rstrip('/')))[0]
-crashes = [f for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*')) if os.path.basename(f).startswith(name)]
-print('crashes:', len(crashes))
-for f in crashes[:2]:
-    print(open(f).read()[:3000])
-print('failed:', failed)
-sys.exit(bool(failed or bad or crashes))
+if __name__ == '__main__':
+    bad = []
+    for k, kind in enumerate(KINDS):
+        bad += play(kind, 8100 + k)
+    name = os.path.splitext(os.path.basename(APP.rstrip('/')))[0]
+    crashes = [f for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*')) if os.path.basename(f).startswith(name)]
+    print('crashes:', len(crashes))
+    for f in crashes[:2]:
+        print(open(f).read()[:3000])
+    print('failed:', failed)
+    sys.exit(bool(failed or bad or crashes))

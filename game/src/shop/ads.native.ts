@@ -1,4 +1,5 @@
 /** AdMob. Asks for ads that do not follow people around, so iPhones need no tracking question; the consent form appears only where the law wants it. */
+import { type NativeModule, requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import mobileAds, { AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, InterstitialAd, MaxAdContentRating, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
@@ -23,6 +24,9 @@ const fresh = (s?: Slot) => !!s && Date.now() - s.at < 55 * 60_000;
 /** Both kinds of ad take the same listener, but TypeScript cannot see that through the union. */
 const on = (ad: RewardedAd | InterstitialAd, type: AdEventType, f: () => void) => (ad as InterstitialAd).addAdEventListener(type, f);
 
+/** Our own module: AdMob makes up an id for each player of our apps unless it is told not to, and Apple may count that as tracking. */
+const ownId = requireOptionalNativeModule<NativeModule & { off(): Promise<void> }>('AdId');
+
 let started: Promise<boolean> | null = null;
 function start(): Promise<boolean> {
   started ??= (async () => {
@@ -30,7 +34,10 @@ function start(): Promise<boolean> {
     const info = await AdsConsent.gatherConsent().catch(() => AdsConsent.getConsentInfo());
     if (!info.canRequestAds) return false;
     await mobileAds().setRequestConfiguration({ maxAdContentRating: MaxAdContentRating.PG });
+    // An iPhone takes this at any time, and the start already talks to Google. Android refuses it before the start.
+    if (Platform.OS === 'ios') await ownId?.off();
     await mobileAds().initialize();
+    if (Platform.OS === 'android') await ownId?.off().catch(() => {});
     return true;
   })()
     .catch(() => false)
