@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GIFT_MS, gifted, lifeAd, giftOf, giftsHad, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, regain, spendLife, startOffer, watched } from './rules';
-
+import { GIFT_MS, gifted, lifeAd, CHEST_MINUTES, giftDue, GIFTS, giftsHealed, takeGift, adDue, addLives, adShown, canSpend, canWatch, finished, grant, grown, LIFE_MS, MAX_LIVES, NEW_WALLET, nextLife, offerDue, offerLeft, onOffer, productOf, regain, spendLife, startOffer, watched } from './rules';
+import { shift } from '../days';
 const T0 = 1_800_000_000_000;
 const D = '2027-01-15';
 
@@ -90,10 +90,48 @@ it('offers Ultimate on a schedule of its own and really takes it away again', ()
   expect([offerLeft(paid, at), offerDue(paid, 99, at + 9999 * H)]).toEqual([0, false]);
 });
 
-it('gives something for every day in a row, and starts over after seven', () => {
-  for (let n = 1; n <= 14; n++) expect(giftOf(n).lives + giftOf(n).hints).toBeGreaterThan(0);
-  expect(giftOf(8)).toEqual(giftOf(1));
-  expect([giftsHad(0, false), giftsHad(1, true), giftsHad(7, true), giftsHad(7, false), giftsHad(8, true)]).toEqual([0, 1, 7, 0, 1]);
+describe('the gift for opening the game', () => {
+  /** Opens the game on these days, one after the other, and counts what came. */
+  const visit = (days: string[], w = NEW_WALLET) => {
+    const got: number[] = [];
+    for (const d of days) {
+      w = giftsHealed(w, d);
+      if (!giftDue(w, 9, d)) continue;
+      w = takeGift(w, d, T0, 0).wallet;
+      got.push(w.giftRow);
+    }
+    return { w, got };
+  };
+  const D = '2027-01-01';
+  const row = (n: number, from = D) => Array.from({ length: n }, (_, i) => shift(from, i));
+  it('goes through the seven and starts over, once a day', () => {
+    expect(visit(row(9)).got).toEqual([1, 2, 3, 4, 5, 6, 7, 1, 2]);
+    expect(visit([D, D, D]).got).toEqual([1]);
+    for (const g of GIFTS) expect(g.lives + g.hints).toBeGreaterThan(0);
+  });
+  it('starts over after a missed day', () => expect(visit([D, shift(D, 1), shift(D, 3), shift(D, 4)]).got).toEqual([1, 2, 1, 2]));
+  it('lets a beginner play first', () => expect([giftDue(NEW_WALLET, 2, D), giftDue(NEW_WALLET, 3, D)]).toEqual([false, true]));
+  it('has a chest on the seventh day, with a little time that adds to what is left', () => {
+    const { w } = visit(row(6));
+    const day = shift(D, 6);
+    const a = takeGift(w, day, T0, 0);
+    const b = takeGift({ ...w, freeUntil: T0 + 60_000 }, day, T0, 0.999);
+    expect(a.gift).toEqual({ lives: 2, hints: 2, minutes: 15 });
+    expect(a.wallet.freeUntil).toBe(T0 + 15 * 60_000);
+    expect(b.wallet.freeUntil).toBe(T0 + 31 * 60_000);
+    expect(takeGift(w, day, T0, 1).gift.minutes).toBe(30);
+    expect(Math.max(...CHEST_MINUTES) * 4).toBeLessThanOrEqual(productOf('ultimate')!.hours! * 60);
+  });
+  it('gives no more than the days that have passed, whatever is done to the clock', () => {
+    const back: string[] = [];
+    for (let i = 0; i < 40; i++) back.push(shift(D, i + 1), D);
+    const cheat = visit([D, ...back]);
+    // Back at the true day the ones that came early have to be lived through first.
+    expect(visit(row(cheat.got.length - 1), cheat.w).got).toEqual([]);
+    expect(visit(['2020-01-01', '1970-01-01']).got).toEqual([]);
+  });
+  it('goes on the next day when a wrong clock has been put right', () => expect(visit(['2031-05-05', D, shift(D, 1), shift(D, 2)]).got).toEqual([1, 1, 2]));
+  it('gives nothing twice on a flight to the west, and keeps the row', () => expect(visit([D, shift(D, 1), shift(D, 2), shift(D, 1), shift(D, 2), shift(D, 3)]).got).toEqual([1, 2, 3, 4]));
 });
 it('gives a life for two ads, also above the five that grow back, and keeps the first ad', () => {
   const one = lifeAd(NEW_WALLET, T0);

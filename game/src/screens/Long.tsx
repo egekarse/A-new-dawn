@@ -10,17 +10,14 @@ import { getData, update, useStore } from '../store';
 import { feel } from '../feel';
 import { play } from '../sound';
 import { ads } from '../shop/ads';
-import { giftOf, GIFTS, GOAL_HINTS, LONG_GAME } from '../shop/rules';
+import { GOAL_HINTS, LONG_GAME } from '../shop/rules';
 import { wallet } from '../shop/wallet';
-import { Chest, CHEST_MS } from '../ui/Chest';
 import { Btn, HelpBtn, IconBtn, Sheet } from '../ui/controls';
 import { LessonCard } from '../ui/Lesson';
 import { Rules } from '../ui/Rules';
 import { Glyph } from '../ui/Glyph';
 import { ShapeStrip } from '../ui/ShapeStrip';
 import { BAR_H, GoalBar } from '../ui/GoalBar';
-import { useGiftText } from '../ui/Gifts';
-import { GiftTime } from '../ui/GiftTime';
 import { Strip } from '../ui/Strip';
 import { MEET_MS } from '../ui/Board';
 import { Art } from '../ui/Icon';
@@ -152,7 +149,6 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     record.counted = true;
     if (!daily || joins) {
       if (daily && g.score >= (goal ?? Infinity)) wallet.addHints(GOAL_HINTS);
-      if (daily && !past && !getData().results.some((r) => r.day === day)) wallet.gift(giftOf(streakOf([...getData().results, { day, score: 0, log: [] }], day)));
       wallet.finished(LONG_GAME);
     }
     update((d) => {
@@ -182,8 +178,6 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
     c.restart(from ? fromStage(from, newSeed()) : fresh());
     setSheet(null);
   };
-  const giftText = useGiftText();
-  const streak = streakOf(results, day);
   const left = (g.deck ?? 0) + g.tray.filter(Boolean).length;
   const newBest = !daily && over && great(g);
   /** How far away the best score or the goal still was. */
@@ -195,8 +189,6 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** The last seven days, today at the end. */
   const week = Array.from({ length: 7 }, (_, i) => shift(day, i - 6));
   const played = onTime(results);
-  /** The seventh gift comes out of a chest, once the score has been counted. */
-  const chest = daily && !past && joins && played.has(day) && streak % GIFTS.length === 0;
   const met = goal !== null && g.score >= goal;
   const dayAt = met ? JOINS + 400 : JOINS;
   /** What the bar under the score fills up to. */
@@ -345,16 +337,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               {goal ? <Stat label={s.goalLabel} value={num(goal, lang)} /> : <Stat label={s.biggest} value={String(top)} />}
               {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
             </View>
-            {chest && <Chest size={height < 700 ? 76 : Math.min(150, Math.max(96, layout.board.h * 0.36))} at={JOINS} />}
-            {daily && !past && !chest && <Strip rings wait={dayAt} done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
-            {daily && !past && joins && played.has(day) && (
-              <Pop at={chest ? JOINS + CHEST_MS - 400 : dayAt + 200} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                <Txt kind="button" center>
-                  {`${fill(s.giftDay, { n: streak })}: ${giftText(giftOf(streak))}`}
-                </Txt>
-                {giftOf(streak).lives > 0 && <GiftTime size={24} />}
-              </Pop>
-            )}
+            {daily && !past && <Strip rings wait={dayAt} done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
             {daily ? <Btn label={s.calendar} icon="calendar" color={t.card[5]} onPress={() => go({ name: 'days', day })} /> : (
               <>
                 {stage && <Btn label={s.fromStage} color={t.card[1]} onPress={() => again(stage)} />}

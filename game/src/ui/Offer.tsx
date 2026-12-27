@@ -5,7 +5,7 @@ import { fill, useStrings } from '../i18n';
 import { remind } from '../remind/remind';
 import { offer, useOpened } from '../shop/offer';
 import { offerLeft, productOf } from '../shop/rules';
-import { useWallet } from '../shop/wallet';
+import { useWallet, wallet } from '../shop/wallet';
 import { setSetting, useStore } from '../store';
 import { Btn, Sheet } from './controls';
 import { clock } from './clock';
@@ -96,7 +96,8 @@ export function Offer() {
     let here = true;
     // The home screen is seen first; the offer follows.
     const id = setTimeout(async () => {
-      if (!here || !(await offer.due()) || !here) return;
+      // Today's gift goes first, and calls the offer when it is done.
+      if (!here || wallet.giftWaits() || !(await offer.due()) || !here) return;
       offer.start();
       setShow(true);
     }, 900);

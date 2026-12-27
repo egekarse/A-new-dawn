@@ -247,6 +247,10 @@ def play(kind, port):
 
     def restart():
         p.open()
+        # Three levels are solved, so the day has its gift now.
+        p.find('^Day 1, ')
+        p.shot('gift')
+        p.press('^Collect$', 1.5)
         p.find(rf'^Levels\. {many} of')
         p.press(r'^Levels\.')
         p.shot('levels')

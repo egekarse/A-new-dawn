@@ -4,12 +4,9 @@ import Svg, { Path } from 'react-native-svg';
 import { pressed as answer } from '../feel';
 import { FIRST_DAY, goalOf, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
 import { fill, num, useLang, useStrings } from '../i18n';
-import { GIFTS, giftsHad } from '../shop/rules';
 import { useStore } from '../store';
 import { Btn, IconBtn, Slab } from '../ui/controls';
-import { Gifts } from '../ui/Gifts';
 import { Glyph } from '../ui/Glyph';
-import { Art } from '../ui/Icon';
 import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
 import { edgeOf, useTheme } from '../ui/theme';
@@ -45,38 +42,17 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const goal = goalOf(open);
   const shown = of(open);
   const streak = streakOf(results, today);
-  const had = giftsHad(streak, time.has(today));
-  /** Days until the seventh gift. */
-  const chest = GIFTS.length - (had === GIFTS.length ? 0 : had) - (time.has(today) ? 0 : 1);
   return (
     <Page title={s.daily} go={go} max={7 * u}>
-      <Slab face={color} style={{ padding: 14, gap: 12 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-          <Txt kind="title" color={t.onPaper} numberOfLines={1} style={{ flex: 1, fontSize: 20, lineHeight: 27 }}>
-            {streak > 1 ? fill(s.streak, { n: streak }) : s.daily}
-          </Txt>
-          <Txt kind="small" color={t.onPaper}>
-            {chest === 0 ? s.toGiftNow : chest === 1 ? s.toGiftOne : fill(s.toGift, { n: chest })}
-          </Txt>
-        </View>
-        <Gifts done={had} next={of(today) ? null : had} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-          <Txt kind="small" color={t.onPaper}>
-            {fill(s.giftDay, { n: GIFTS.length })}
-          </Txt>
-          <Art name="heart" size={20} />
-          <Txt kind="small" color={t.onPaper} style={{ marginLeft: -6 }}>
-            {fill(s.plusLives, { n: GIFTS.at(-1)!.lives })}
-          </Txt>
-          <Art name="hint" size={20} />
-          <Txt kind="small" color={t.onPaper} style={{ marginLeft: -6 }}>
-            {fill(s.plusHints, { n: GIFTS.at(-1)!.hints })}
-          </Txt>
-        </View>
+      <Slab face={color} style={{ paddingHorizontal: 16, paddingVertical: 14, gap: 4 }}>
+        <Txt kind="title" color={t.onPaper} numberOfLines={1} style={{ fontSize: 20, lineHeight: 27 }}>
+          {streak > 1 ? fill(s.streak, { n: streak }) : s.daily}
+        </Txt>
+        <Txt kind="small" color={t.onPaper}>
+          {s.daysBody}
+        </Txt>
       </Slab>
-      <Txt kind="small" style={{ marginTop: 10, marginBottom: 14 }}>
-        {s.giftBody}
-      </Txt>
+      <View style={{ height: 14 }} />
       {!of(today) && <Btn label={begun === today ? s.goOn : s.playToday} icon="play" onPress={() => go({ name: 'daily' })} style={{ marginBottom: 18 }} />}
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
         <Txt kind="title" style={{ flex: 1, fontSize: 22, lineHeight: 30 }}>
@@ -151,9 +127,6 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
           )}
         </View>
       )}
-      <Txt kind="small" style={{ marginTop: 16 }}>
-        {s.daysBody}
-      </Txt>
     </Page>
   );
 }

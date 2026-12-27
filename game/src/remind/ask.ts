@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { offer } from '../shop/offer';
+import { wallet } from '../shop/wallet';
 import { getData, setSetting, update } from '../store';
 import { mayAsk } from './plan';
 import { remind } from './remind';
@@ -14,7 +15,7 @@ export function useAskToRemind() {
     if (!remind.can || Date.now() - started < 60_000) return;
     const id = setTimeout(async () => {
       const d = getData();
-      if (d.settings.remind || d.settings.offers || offer.coming() || !mayAsk(d, d.solved.length, Date.now())) return;
+      if (d.settings.remind || d.settings.offers || offer.coming() || wallet.giftWaits() || !mayAsk(d, d.solved.length, Date.now())) return;
       update({ asks: d.asks + 1, askedAt: Date.now() });
       if (!(await remind.ask())) return;
       setSetting('remind', true);

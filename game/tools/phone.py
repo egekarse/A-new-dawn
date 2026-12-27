@@ -310,6 +310,15 @@ check('another piece than the hinted one', beside_hint)
 def back_home():
     """After eight solved levels the menu brings up the phone's own question, with nothing of ours before it."""
     sh('input keyevent BACK')
+    time.sleep(1.5)
+    # The gift of the day goes first. The question waits until the menu comes back once more.
+    find('^Day 1, ')
+    shot('gift')
+    tap(find('^Collect$'))
+    time.sleep(1.5)
+    tap(find(r'^Levels\.'))
+    time.sleep(1)
+    sh('input keyevent BACK')
     time.sleep(2)
     shot('question')
     tap(find("^Don.t allow$"))
@@ -394,7 +403,7 @@ def shop():
     tap(find('^Shop$'))
     time.sleep(2)
     shot('shop')
-    # Lives may already be above five by now: the daily game brings a gift.
+    # Lives may already be above five by now: opening the game brings a gift.
     had = lives()
     if had > 5:
         tap(find(r'^Remember to use your bonus lives'))

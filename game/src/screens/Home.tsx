@@ -20,6 +20,7 @@ import { AT, useLanding } from '../ui/intro';
 import { Logo, LOGO_H, useWord } from '../ui/Logo';
 import { Offer } from '../ui/Offer';
 import { outline } from '../ui/outline';
+import { Reward } from '../ui/Reward';
 import { Drift, Scene, Shaking } from '../ui/Scene';
 import { Txt } from '../ui/text';
 import { edgeOf, mix, useTheme } from '../ui/theme';
@@ -332,6 +333,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
           </Tile>
         </View>
       </View>
+      <Reward wait={wait + 500} />
       <Offer />
     </View>
   );

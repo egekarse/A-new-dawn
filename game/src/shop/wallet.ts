@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { dayKey } from '../days';
 import { demoOn } from '../demo';
 import { getData, saveNow, update, useStore } from '../store';
-import { adDue, adShown, canSpend, finished, gifted, grant, grown, lifeAd, MAX_LIVES, GIFT_MS, regain, spendLife, watched, type Gift, type Wallet } from './rules';
+import { adDue, adShown, canSpend, finished, giftDue, giftsHealed, grant, grown, lifeAd, MAX_LIVES, GIFT_MS, regain, spendLife, takeGift, watched, type Gift, type Wallet } from './rules';
 
 const change = (f: (w: Wallet) => Wallet) => update((d) => ({ wallet: f(d.wallet) }));
 
@@ -16,7 +16,17 @@ export const wallet = {
   },
   addHints: (n: number) => change((w) => ({ ...w, hints: Math.max(0, w.hints + n) })),
   lifeAd: () => change((w) => lifeAd(w, Date.now())),
-  gift: (g: Gift) => change((w) => gifted(w, g, Date.now())),
+  /** Whether opening the game still brings today's gift. */
+  giftWaits: () => giftDue(getData().wallet, getData().solved.length, dayKey()),
+  healGifts: () => giftsHealed(getData().wallet, dayKey()) !== getData().wallet && change((w) => giftsHealed(w, dayKey())),
+  /** Hands out today's gift and says what it was. null when it was had already. */
+  takeGift(): Gift | null {
+    if (!wallet.giftWaits()) return null;
+    const got = takeGift(getData().wallet, dayKey(), Date.now(), Math.random());
+    change(() => got.wallet);
+    saveNow().catch(() => {});
+    return got.gift;
+  },
   watched: () => change((w) => watched(w, dayKey(), Date.now())),
   finished: (levels?: number) => change((w) => finished(w, levels)),
   adDue: () => !demoOn() && adDue(getData().wallet, Date.now()),
