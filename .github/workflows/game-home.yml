@@ -1,5 +1,7 @@
 name: The board of the home screen
 
+# Also compiles the new Kotlin of the settings.
+
 on:
   push:
     paths: ['.github/workflows/game-home.yml']
