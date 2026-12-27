@@ -1,0 +1,26 @@
+name: Read the traces of a slowed phone again
+
+on:
+  push:
+    paths: ['game/tools/weak-read.py', '.github/workflows/game-weak-read.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { RUN: '52104970904', GH_TOKEN: '${{ github.token }}' }
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ['c0e2195-6400 blind', 'c0e2195-3200 blind', 'd7de1e6-6400 blind', 'd7de1e6-3200 blind', 'c0e2195-6400']
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q perfetto
+          gh run download $RUN -n 'weak-${{ matrix.what }}' -D weak
+          touch -d '1 hour ago' weak/start-1.pftrace
+          python3 game/tools/weak-read.py weak

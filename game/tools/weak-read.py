@@ -16,7 +16,7 @@ def read(f):
     me = f"(select upid from process where name='{PKG}' or cmdline='{PKG}' union select upid from thread where is_main_thread and name='{PKG[-15:]}')"
     print('\n###', os.path.basename(f)[:-8])
     # What the main thread and the drawing thread need for one picture.
-    main = q(f"select s.id id, s.ts ts, s.dur dur, not exists (select 1 from ancestor_slice(s.id) x where x.name glob 'Choreographer#doFrame*') outer from slice s join thread_track k on s.track_id=k.id join thread t using(utid) where t.upid in {me} and t.is_main_thread and s.name glob 'Choreographer#doFrame*' and s.dur>0 order by ts")
+    main = q(f"select s.id id, s.ts ts, s.dur dur, not exists (select 1 from ancestor_slice(s.id) x where x.name glob 'Choreographer#doFrame*') outmost from slice s join thread_track k on s.track_id=k.id join thread t using(utid) where t.upid in {me} and t.is_main_thread and s.name glob 'Choreographer#doFrame*' and s.dur>0 order by ts")
     draw = q(f"select s.id id, s.ts ts, s.dur dur from slice s join thread_track k on s.track_id=k.id join thread t using(utid) where t.upid in {me} and t.name='RenderThread' and s.name glob 'DrawFrame*' and s.depth=0 and s.dur>0 order by ts")
     wait = {}
     for r in q(f"select a.id id, sum(d.dur) w from slice a join thread_track k on a.track_id=k.id join thread t using(utid) join descendant_slice(a.id) d where t.upid in {me} and t.name='RenderThread' and a.name glob 'DrawFrame*' and a.depth=0 and (d.name glob '*encode' or d.name glob 'dequeueBuffer*' or d.name glob 'waiting for*' or d.name glob 'waitForever*' or d.name glob 'eglSwapBuffers*') and not exists (select 1 from ancestor_slice(d.id) x where x.name glob '*encode' or x.name glob 'dequeueBuffer*' or x.name glob 'eglSwapBuffers*' or x.name glob 'waiting for*' or x.name glob 'waitForever*') group by a.id"):
@@ -26,7 +26,7 @@ def read(f):
     for r in q(f"select a.id id, sum(d.dur) w from slice a join thread_track k on a.track_id=k.id join thread t using(utid) join descendant_slice(a.id) d where t.upid in {me} and t.is_main_thread and a.name glob 'Choreographer#doFrame*' and d.name='postAndWait' group by a.id"):
         held[r.id] = r.w
     # One picture is in the trace twice, one inside of the other. Only the outer one counts. A turn that changes nothing on screen has no traversal.
-    main = [r for r in main if r.outer and r.id in held]
+    main = [r for r in main if r.outmost and r.id in held]
     m = [(r.dur - held[r.id]) / 1e6 for r in main]
     d = [(r.dur - wait.get(r.id, 0)) / 1e6 for r in draw]
     print(f'main thread per picture ms: n={len(m)} p50={pct(m, .5):.1f} p90={pct(m, .9):.1f} p99={pct(m, .99):.1f} max={max(m, default=0):.0f}  over 16.7 ms: {sum(x > 16.7 for x in m) / max(1, len(m)):.0%}')

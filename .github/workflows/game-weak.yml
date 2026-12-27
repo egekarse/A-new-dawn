@@ -3,7 +3,7 @@ name: Game on a slowed phone
 # Only on the branch that measures. APKs come from other builds of this repository, by commit.
 on:
   push:
-    paths: ['game/tools/weak*.py', '.github/workflows/game-weak.yml']
+    paths: ['game/tools/weak.py', '.github/workflows/game-weak.yml']
 
 permissions:
   contents: read
