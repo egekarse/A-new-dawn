@@ -206,7 +206,8 @@ export const TrayPiece = memo(function TrayPiece({
   });
   const tap = useTapGesture({
     maxDistance: 6,
-    maxDuration: 400,
+    // A slow finger counts too: nothing else happens while a piece is held still.
+    maxDuration: 1200,
     onDeactivate: (e) => {
       'worklet';
       if (!e.canceled) scheduleOnRN(turn);

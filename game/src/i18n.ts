@@ -203,9 +203,12 @@ const en = {
   stageBody: 'Pick up where you left off with {p} points.',
   home: 'Home',
   menu: 'All levels',
-  won: ['Perfect match!', 'Nicely done!', 'Well played!', 'Great job!', 'Brilliant!'],
+  won: ['Nicely done!', 'Brilliant!', 'Fantastic!', 'Wonderful!', 'Nailed it!', 'Bravo!'],
   chapterDone: '{name}: Complete!',
-  inOneGo: 'You did it on your own!',
+  /** Under the cheer when a level earns its star, one of them by chance. */
+  flawless: ['Solved without hints!', 'A flawless solve!', 'Perfect solve!', 'A perfect finish!', 'Star earned!', 'Flawless!'],
+  /** The same without a star. */
+  cleared: ['Puzzle solved!', 'Level complete!', 'All matched!', 'Success!', 'Keep it up!'],
   wonLast: 'All levels complete!',
   wonLastBody: 'Ready for bigger shapes? Try Endless!',
   lost: 'No room left',
@@ -222,6 +225,7 @@ const en = {
   newTrophy: 'New trophy',
   newTrophies: '{n} new trophies',
   /** Under a level that was solved with help. */
+  /** Said once, under the first star. */
   forStar: 'Solve without hints, undos or restarts to earn a star.',
   starred: 'solved without help',
   /** A long game that is still going, on the home screen. */
@@ -520,9 +524,10 @@ const tr: typeof en = {
   stageBody: '{p} puanla kaldığın yerden devam et.',
   home: 'Ana ekran',
   menu: 'Tüm bölümler',
-  won: ['Tıpatıp aynı!', 'Çok iyi!', 'İyi oynadın!', 'Harikasın!', 'Muhteşem!'],
+  won: ['Çok iyi!', 'Muhteşem!', 'Şahane!', 'Müthiş!', 'İşte bu!', 'Bravo!'],
   chapterDone: '{name} tamamlandı!',
-  inOneGo: 'Tek başına başardın!',
+  flawless: ['İpucu kullanmadan çözdün!', 'Kusursuz çözüm!', 'Mükemmel çözüm!', 'Kusursuz bitiriş!', 'Yıldız kazandın!', 'Kusursuz!'],
+  cleared: ['Bulmaca çözüldü!', 'Bölüm tamamlandı!', 'Tüm şekiller eşleşti!', 'Başardın!', 'Böyle devam!'],
   wonLast: 'Tüm bölümler tamam!',
   wonLastBody: 'Daha büyük şekillere hazır mısın? Sonsuz’u dene!',
   lost: 'Yer kalmadı',

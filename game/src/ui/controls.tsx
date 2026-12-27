@@ -7,7 +7,7 @@ import { useStrings } from '../i18n';
 import { play } from '../sound';
 import { PICTURES } from './pictures';
 import { DayIcon, Icon, type IconName } from './Icon';
-import { Nudge } from './juice';
+import { Nudge, Snipping } from './juice';
 import { COME, GO, useCalm, useLeaving } from './motion';
 import { Txt } from './text';
 import { edgeOf, mix, ThemeContext, useTheme, WINDOW } from './theme';
@@ -131,9 +131,13 @@ export function IconBtn({
       style={({ pressed }) => ({ borderRadius: 14, backgroundColor: active ? edgeOf(t.card[0]!) : tool ? t.help.hint[1] : t.under, opacity: disabled ? 0.45 : 1, paddingTop: pressed ? 2 : 0, paddingBottom: pressed ? 0 : 2 })}
     >
       <View style={[styles.icon, badge !== undefined && styles.wide, { backgroundColor: active ? t.card[0] : tool ? t.help.hint[0] : t.surface }]}>
-        <Nudge on={!!nudge && !disabled}>
-          {day ? <DayIcon day={day} size={30} /> : <Icon name={name} size={name in PICTURES ? 28 : 23} />}
-        </Nudge>
+        {name === 'scissors' ? (
+          <Snipping on={!!nudge && !disabled} size={28} />
+        ) : (
+          <Nudge on={!!nudge && !disabled}>
+            {day ? <DayIcon day={day} size={30} /> : <Icon name={name} size={name in PICTURES ? 28 : 23} />}
+          </Nudge>
+        )}
         {badge !== undefined && (
           <Txt kind="button" color={active ? t.print : t.ink}>
             {badge}
@@ -167,9 +171,13 @@ export function HelpBtn({ kind, label, word = label, left, disabled, nudge, acti
         <>
           <View style={{ width: d, height: d + 3, borderRadius: d, backgroundColor: edge, paddingTop: pressed ? 2 : 0 }}>
             <View style={{ width: d, height: d, borderRadius: d, backgroundColor: face, borderWidth: active ? 4 : 0, borderColor: t.ink, alignItems: 'center', justifyContent: 'center' }}>
-              <Nudge on={!!nudge && !disabled}>
-                {kind === 'restart' ? <Icon name="restart" size={d * 0.48} color={t.accent} /> : <Icon name={kind} size={d * 0.6} />}
-              </Nudge>
+              {kind === 'scissors' ? (
+                <Snipping on={!!nudge && !disabled} size={d * 0.6} />
+              ) : (
+                <Nudge on={!!nudge && !disabled}>
+                  {kind === 'restart' ? <Icon name="restart" size={d * 0.48} color={t.accent} /> : <Icon name={kind} size={d * 0.6} />}
+                </Nudge>
+              )}
             </View>
             {left !== undefined && (
               <View style={{ position: 'absolute', right: -7, top: -5, minWidth: 25, height: 25, borderRadius: 13, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: edge }}>

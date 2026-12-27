@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { chapterOf, LEVELS, PER_CHAPTER } from '../data/levels';
+import { praise } from '../data/praise';
 import { coached, debutOf, lessonFor } from '../data/lessons';
 import { useDemo } from '../demo';
 import { levelGame, type Pair } from '../engine/game';
@@ -31,7 +32,7 @@ import { Txt } from '../ui/text';
 import { CHAPTER_PAPER, T, useTheme } from '../ui/theme';
 import { useFact, useGame } from '../useGame';
 import type { Go } from './nav';
-import { Scissors, Table, useFrame } from './Table';
+import { Scissors, Table, useFrame, useIdle } from './Table';
 
 /** Three dots under the words of the first level. */
 function Steps({ at }: { at: number }) {
@@ -47,8 +48,6 @@ function Steps({ at }: { at: number }) {
 
 /** The last square of a chapter waits for the seal. */
 const WHOLE_MS = 1250;
-/** Someone who has not moved for this long may want to know that there are hints. */
-const IDLE_MS = 25_000;
 
 /** Takes the place of the empty tray: how far the chapter is, and the way on. The board above stays in view. */
 function Won({ index, rect, isNew, gift, trophies, go }: { index: number; rect: Rect; isNew: boolean; gift: boolean; /** Shapes that were paired for the first time ever. */ trophies: number; go: Go }) {
@@ -245,15 +244,20 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const end = useFact('end', () => ({ helped, counted: false, gift: false }));
   if (!won) end.helped = helped;
   const star = !end.helped;
+  /** What stands under the cheer: another line with every win, the same as long as it is on screen. The first star after the guided level says once how it is earned. */
+  const under = useMemo(() => ({ luck: [won ? Math.random() : 0, won ? Math.random() : 0] as const, tell: won && star && (index > 0 || before) && !getData().seen.includes('star') }), [won, star, index, before]);
   const pairs = useMemo(() => (won ? { pairs: c.game.used.slice(level.u?.length ?? 0), star } : undefined), [won, star, c.game.used, level]);
-  const cheer = last ? s.wonLast : whole ? fill(s.chapterDone, { name: s.chapters[ch]! }) : s.won[index % s.won.length]!;
+  const lines = star ? s.flawless : s.cleared;
+  const said = praise({ star, chapter: whole, headings: s.won.length, lines: lines.length, luck: under.luck });
+  const cheer = last ? s.wonLast : whole ? fill(s.chapterDone, { name: s.chapters[ch]! }) : s.won[said.heading]!;
 
   useEffect(() => {
     if (!won) return;
     update((d) => ({ ...(!d.solved.includes(index) && { solved: [...d.solved, index] }), ...(star && !d.stars.includes(index) && { stars: [...d.stars, index] }) }));
     if (index >= FREE_LEVELS && !end.counted) wallet.finished();
     end.counted = true;
-  }, [won, index, star, end]);
+    if (under.tell) update((d) => (d.seen.includes('star') ? {} : { seen: [...d.seen, 'star'] }));
+  }, [won, index, star, end, under]);
   useEffect(() => {
     if (whole && !end.gift) wallet.addHints(CHAPTER_HINTS);
     end.gift ||= whole;
@@ -301,15 +305,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
 
   const boardKey = c.game.cells.join();
   useEffect(() => setHint(null), [boardKey]);
-  const [idle, setIdle] = useState(false);
-  useEffect(() => {
-    setIdle(false);
-    if (won || failed) return;
-    const id = setTimeout(() => setIdle(true), IDLE_MS);
-    return () => clearTimeout(id);
-  }, [boardKey, hint, c.hover, won, failed]);
-  /** The star of this level is still to be earned. */
-  const starless = useStore((d) => !d.stars.includes(index));
+  const idle = useIdle(c, hint);
 
   const askHint = () => {
     const h = hintFor(level, c.game, c.past);
@@ -388,15 +384,15 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
           {won && c.settled && !whole && !last && <LevelMark n={index + 1} small />}
           {!(won && c.settled) && (beside || (limited && !layout.help)) && (
             <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 8 }}>
-              {beside && <Scissors c={c} now={coach?.do === 'scissors'} />}
+              {beside && <Scissors c={c} now={coach?.do === 'scissors'} quiet={!!taught} />}
               {limited && !layout.help && <Lives onPress={toShop} />}
             </View>
           )}
         </View>
         {won ? (
-          c.settled && (last || star || guided || starless) ? (
+          c.settled ? (
             <Swap id="note">
-              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : star ? s.inOneGo : s.forStar}</Txt>
+              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : under.tell ? s.forStar : lines[said.line]}</Txt>
             </Swap>
           ) : null
         ) : level.u?.length && !c.hover?.tooLate ? (
@@ -431,7 +427,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       </View>
       {layout.tool && !(won && c.settled) && (
         <View style={{ position: 'absolute', left: layout.tool.x, top: layout.tool.y, width: layout.tool.w, height: layout.tool.h, alignItems: 'center', justifyContent: 'center' }}>
-          <Scissors c={c} now={coach?.do === 'scissors'} />
+          <Scissors c={c} now={coach?.do === 'scissors'} quiet={!!taught} />
         </View>
       )}
       <Table c={c} layout={layout} hint={look ? { kind: 'x', cells: start.cells.flatMap((q, i) => (q > 0 ? [i] : [])) } : hint} demo={demo} coach={coach} teach={guided || !!taught} finished={pairs} />

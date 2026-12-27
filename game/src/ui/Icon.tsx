@@ -60,6 +60,17 @@ export const Icon = memo(function Icon({ name, size = 24, color }: { name: IconN
   );
 });
 
+/** The picture of the scissors in its three layers: one blade, the other (the first is its mirror image), and the pin that holds them. */
+const BLADES = (() => {
+  const from = ART.scissors.indexOf('</defs>') + 7;
+  const [head, body] = [ART.scissors.slice(0, from), ART.scissors.slice(from, -'</svg>'.length)];
+  const pin = body.indexOf('<circle');
+  const mirrored = '<g transform="translate(64 0) scale(-1 1)">'.length;
+  const cut = mirrored + (pin - mirrored - '</g>'.length) / 2 + '</g>'.length;
+  return [body.slice(0, cut), body.slice(cut, pin), body.slice(pin)].map((part) => `${head}${part}</svg>`);
+})();
+export const Blade = ({ part, size }: { part: 0 | 1 | 2; size: number }) => <SvgXml xml={BLADES[part]!} width={size} height={size} />;
+
 /** The calendar with the number of a day on it. */
 export function DayIcon({ day, size }: { /** YYYY-MM-DD */ day: string; size: number }) {
   return (
