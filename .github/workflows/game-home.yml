@@ -9,14 +9,36 @@ permissions:
   actions: read
 
 jobs:
-  home:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { n: [1, 2] } }
+    timeout-minutes: 45
+    env: { EXPO_PUBLIC_TEST_SHOP: '1' }
+    defaults: { run: { working-directory: game } }
     steps:
       - uses: actions/checkout@v4
-      - env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17978608301/zip" > apk.zip && unzip apk.zip
+      - run: python3 ../.github/home.py && git diff
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle, cache-dependency-path: game/package-lock.json }
+      - run: npm ci
+      - run: npx expo prebuild -p android --no-install
+      - run: for i in 1 2 3 4; do ./gradlew help --no-daemon -q && break; sleep 45; done
+        working-directory: game/android
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+        working-directory: game/android
+      - run: mv android/app/build/outputs/apk/release/app-release.apk tipatip.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: home-apk, path: game/tipatip.apk, retention-days: 3 }
+
+  home:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: home-apk }
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm

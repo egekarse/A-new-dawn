@@ -21,36 +21,49 @@ save['wallet']['giftDay'] = day
 
 
 def look(name, secs=150):
-    find(r'^Classic\.')
     x0, y0, x1, y1 = find(r'^Classic\.')
     e = find(r'^Endless\.')
-    print(name, 'classic', (x0, y0, x1, y1), 'endless', e, flush=True)
-    sh(f'dumpsys gfxinfo {PKG} reset')
     pid = sh(f'pidof {PKG}').strip()
     adb('logcat', '-c')
-    begin, last, line, n = time.time(), {}, [], 0
-    cpu = lambda: {l.split()[-1]: 0 for l in []}
+    skew = float(sh('date +%s.%N').strip()) - time.time()
+    begin, last, line = time.time(), {}, []
+
+    def threads():
+        out = {}
+        for l in sh(f'cat /proc/{pid}/task/*/stat 2>/dev/null').splitlines():
+            m = re.match(r'(\d+) \((.*?)\) \S+ (.*)', l)
+            if m:
+                f = m[3].split()
+                out[m[1] + ' ' + m[2]] = int(f[10]) + int(f[11])
+        return out
+
+    was, at = threads(), time.time()
+    n = 0
+    cut_ = lambda raw, w, r: [raw[16 + (y * w + r[0] + 60) * 4:16 + (y * w + r[2] - 60) * 4:16] for y in range(r[1] + (r[3] - r[1]) // 10, r[1] + (r[3] - r[1]) // 2, 12)]
     while time.time() - begin < secs:
         a = time.time() - begin
         raw = adb('exec-out', 'screencap', raw=True)
-        b = time.time() - begin
         w = int.from_bytes(raw[:4], 'little')
-        cut_ = lambda r: [raw[16 + (y * w + r[0] + 60) * 4:16 + (y * w + r[2] - 60) * 4:16] for y in range(r[1] + (r[3] - r[1]) // 10, r[1] + (r[3] - r[1]) // 2, 12)]
-        now = {'B': cut_((x0, y0, x1, y1)), 'E': cut_(e)}
-        line.append(f'{a:.1f}-{b:.1f}' + ''.join(k for k in now if last and now[k] != last[k]))
+        now = {'B': cut_(raw, w, (x0, y0, x1, y1)), 'E': cut_(raw, w, e)}
+        line.append((a, 'seen ' + ''.join(k for k in now if last and now[k] != last[k])))
         last = now
         n += 1
         if n % 8 == 0:
-            frames = re.search(r'Total frames rendered: (\d+)', sh(f'dumpsys gfxinfo {PKG}'))
-            top = [' '.join(l.split()[-3:]) for l in sh(f'top -H -b -n 1 -m 9 -o PID,%CPU,TIME+,CMDLINE').splitlines()[-9:]]
-            line.append(f'[{time.time() - begin:.0f}s frames {frames and frames[1]} load {sh("cat /proc/loadavg").split()[0]} {top}]')
-    print('\n   '.join(line), flush=True)
-    log = adb('logcat', '-d')
-    print('GC', len(re.findall(r'GC freed', log)), 'skipped', re.findall(r'Skipped (\d+) frames', log)[:40], flush=True)
-    shot(name)
+            new, t = threads(), time.time()
+            use = sorted(((new[k] - was.get(k, 0)) / (t - at), k) for k in new)[::-1][:7]
+            line.append((t - begin, 'cpu% ' + ', '.join(f'{u:.0f} {k}' for u, k in use) + ' load ' + sh('cat /proc/loadavg').split()[0]))
+            was, at = new, t
+    for l in adb('logcat', '-d', '-v', 'epoch').splitlines():
+        m = re.search(r'^\s*(\d+\.\d+).*?HOME (.*)', l)
+        if m:
+            line.append((float(m[1]) - skew - begin, '      JS ' + m[2]))
+    print('=====', name)
+    for t, l in sorted(line):
+        print(f'{t:6.1f} {l}')
+    sys.stdout.flush()
 
 
-for i in range(2):
-    stored({**save, 'settings': {'lang': 'en'}})
+for i, (name, numbers) in enumerate([('drift', False), ('still', True), ('drift', False), ('still', True)]):
+    stored({**save, 'settings': {'lang': 'en', 'numbers': numbers}})
     start(6)
-    look(f'plain-{i}')
+    look(f'{name}-{i}', 130)
