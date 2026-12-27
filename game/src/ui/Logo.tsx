@@ -7,7 +7,7 @@ import { Blob, PAD } from './Blob';
 import { outline } from './outline';
 import { AT, clock, nameIsAt, stage, TT, TW } from './intro';
 import { useCalm } from './motion';
-import { edgeOf, useTheme } from './theme';
+import { edgeOf, inkOf, useTheme } from './theme';
 
 type Cell = readonly [number, number];
 type Halves = readonly [string, string];
@@ -97,21 +97,26 @@ function Letter({ p, u }: { p: Part; u: number }) {
   );
 }
 
-/** How far the white rim goes around the letters, in squares. */
-const RIM = 0.17;
+/** How far the outline goes around the letters, in squares. */
+const RIM = 0.075;
 
-/** One white rim around the whole name. It comes when the letters are in their places. */
+/** A thin outline around every letter, in a darker shade of its own colour. It comes when the letters are in their places. */
 function Rim({ word, u, intro }: { word: Word; u: number; intro: boolean }) {
+  const t = useTheme();
   const still = useCalm() || !intro;
   const come = useAnimatedStyle(() => ({ opacity: still ? 1 : stage(clock.value, AT.end - 520, 220) }));
-  const d = word.parts.map((p): [string, number, number] => [typeof p.look === 'string' ? p.look : typeof p.look[0] === 'string' ? p.look.join('') : outline(p.look as Cell[], 1, 0.045, 0.27, 0.13), p.x, p.y ?? 0]);
+  const lines = word.parts.flatMap(({ look, x, y = 0, paper }) => {
+    const paths = typeof look === 'string' ? [look] : typeof look[0] === 'string' ? (look as Halves) : [outline(look as Cell[], 1, 0.045, 0.27, 0.13)];
+    return paths.map((d, i) => ({ d, x, y, color: inkOf(t.paper[typeof paper === 'number' ? paper : paper[i as 0 | 1]]!) }));
+  });
   const pad = RIM + 0.05;
+  const w = word.wide + 2 * pad;
+  const h = LOGO_H + 2 * pad + 0.1;
   return (
     <Animated.View style={[{ position: 'absolute', left: -pad * u, top: -pad * u }, come]} pointerEvents="none">
-      <Svg width={(word.wide + 2 * pad) * u} height={(LOGO_H + 2 * pad + 0.1) * u} viewBox={`${-pad} ${-pad} ${word.wide + 2 * pad} ${LOGO_H + 2 * pad + 0.1}`}>
-        {[0.09, 0].map((down) =>
-          d.map(([path, x, y]) => <Path key={`${down} ${x}`} d={path} transform={`translate(${x} ${y + down})`} fill="#FFFFFF" stroke="#FFFFFF" strokeWidth={RIM * 2} strokeLinejoin="round" />),
-        )}
+      <Svg width={w * u} height={h * u} viewBox={`${-pad} ${-pad} ${w} ${h}`}>
+        {/* Also around the cut edge below each letter. */}
+        {[0.075, 0].map((down) => lines.map(({ d, x, y, color }, i) => <Path key={`${down} ${i}`} d={d} transform={`translate(${x} ${y + down})`} fill={color} stroke={color} strokeWidth={RIM * 2} strokeLinejoin="round" />))}
       </Svg>
     </Animated.View>
   );
