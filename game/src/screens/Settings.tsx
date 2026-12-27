@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, View } from 'react-native';
+import { AppState, Linking, Platform, Pressable, View } from 'react-native';
 import { DEMO } from '../demo';
 import { feel, pressed as answer } from '../feel';
 import { fill, useStrings, turkishHere } from '../i18n';
@@ -94,9 +94,20 @@ function Row({ label, value, onPress }: { label: string; value?: string; onPress
 function CloudChoice() {
   const s = useStrings();
   const on = useStore((d) => d.settings.cloud);
-  const [state, setState] = useState<'on' | 'out' | 'none'>('none');
+  const [state, setState] = useState(cloud.now);
   const [cleared, setCleared] = useState(false);
-  useEffect(() => void cloud.state().then(setState), []);
+  // The sign-in at the start may still be on its way, and the player can also sign in or out in Google's own app.
+  useEffect(() => {
+    const off = cloud.watch((q) => {
+      setState(q);
+      if (q === 'on') cloud.sync();
+    });
+    const ask = () => void cloud.state().then(setState);
+    ask();
+    const id = setInterval(() => cloud.now() === 'out' && ask(), 3000);
+    const app = AppState.addEventListener('change', (q) => q === 'active' && ask());
+    return () => (off(), clearInterval(id), app.remove());
+  }, []);
   if (state === 'none') return null;
   const apple = Platform.OS === 'ios';
   const signIn = async () => {
