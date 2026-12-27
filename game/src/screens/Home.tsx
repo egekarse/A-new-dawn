@@ -125,26 +125,16 @@ function Words({ title, note, u, big }: { title: string; note?: string; u: numbe
   );
 }
 
-/** The pale button on every game. It only shows where to press: the whole piece is the button. */
-function Knob({ icon, u, label, on, small }: { icon: IconName; u: number; label: string; /** The colour it lies on. */ on: string; small?: boolean }) {
+/** The pale button on the levels. It only shows where to press: the whole piece is the button. */
+function Knob({ icon, u, label }: { icon: IconName; u: number; label: string }) {
   const t = useTheme();
-  const h = knobH(u) * (small ? 0.86 : 1);
+  const h = knobH(u);
   return (
-    <Slab face={t.onPaper} edge={edgeOf(on)} r={h * 0.29} style={{ height: h, flexDirection: 'row', gap: h * 0.3, alignItems: 'center', justifyContent: 'center' }}>
+    <Slab face={t.onPaper} edge="#2539A1" r={h * 0.29} style={{ height: h, flexDirection: 'row', gap: h * 0.3, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={icon} size={h * 0.36} color={t.print} />
       <Txt kind="button" color={t.print} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: Math.min(24, h * 0.41), lineHeight: Math.min(32, h * 0.56) }}>
         {label}
       </Txt>
-    </Slab>
-  );
-}
-/** The same where there is no room for a word. */
-function Key({ icon = 'play', u, on }: { icon?: IconName; u: number; on: string }) {
-  const t = useTheme();
-  const h = Math.min(44, u * 0.5);
-  return (
-    <Slab face={t.onPaper} edge={edgeOf(on)} r={h * 0.29} style={{ width: h, height: h, alignItems: 'center', justifyContent: 'center' }}>
-      <Icon name={icon} size={h * 0.42} color={t.print} />
     </Slab>
   );
 }
@@ -199,8 +189,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
       : streak > 1
         ? row
         : fill(s.dailyNew, { n: DAILY_PIECES });
-  // Whether a game waits is on the button.
-  const endless = best ? fill(s.best, { n: num(best, lang) }) : s.bestNone;
+  const endless = run ? fill(s.goOnAt, { n: num(run, lang) }) : best ? fill(s.best, { n: num(best, lang) }) : s.bestNone;
   const played = onTime(results);
   const monday = shift(day, -((dateOf(day).getDay() + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => shift(monday, i));
@@ -220,8 +209,6 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const wu = Math.min(((plan.d.w - 0.4) * u) / 7, 40);
   const strip = plan.d.h > 1;
   const arm = Math.round(plan.arm.h / 0.72);
-
-  const endlessKnob = <Knob small on={coral} icon="play" u={u} label={run ? s.goOnNow : s.play} />;
 
   const name = <Logo u={lu} intro={intro} />;
   return (
@@ -261,7 +248,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
                 </Pressable>
               </View>
               <View style={{ marginTop: u * 0.08 }} pointerEvents="none">
-                <Knob on={blue} icon={all ? 'grid' : 'play'} u={u} label={all ? s.levels : fill(s.level, { n: index + 1 })} />
+                <Knob icon={all ? 'grid' : 'play'} u={u} label={all ? s.levels : fill(s.level, { n: index + 1 })} />
               </View>
             </View>
           </Tile>
@@ -273,7 +260,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
                 </View>
               ))}
             </View>
-            <View style={[spot(plan.e, u), { justifyContent: plan.e.h > 1 ? 'space-between' : 'center' }]} pointerEvents="none">
+            <View style={[spot(plan.e, u), { justifyContent: wide ? 'space-between' : plan.e.h > 1 ? 'flex-end' : 'center' }]} pointerEvents="none">
               {wide && (
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   {FALL.map((k, i) => (
@@ -283,17 +270,15 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
                   ))}
                 </View>
               )}
+              {!wide && plan.e.h > 1 && (
+                <View style={{ alignItems: 'center', marginBottom: u * 0.08 }}>
+                  <Art name="endless" size={Math.min(64, u * 0.6)} />
+                </View>
+              )}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Words title={s.endless} note={endless} u={u} />
-                {wide ? (
-                  <View style={{ width: u * 1.75 }}>{endlessKnob}</View>
-                ) : plan.e.h > 1 ? (
-                  <Art name="endless" size={Math.min(54, u * 0.46)} />
-                ) : (
-                  <Key u={u} on={coral} />
-                )}
+                <Icon name="next" size={Math.min(26, u * 0.26)} color={t.onPaper} />
               </View>
-              {!wide && plan.e.h > 1 && endlessKnob}
             </View>
           </Tile>
           <Tile intro={intro} from={{ i: 2, y: 0.6 }} cells={plan.cells.D} u={u} color={purple} label={`${s.daily}. ${daily}`} onPress={() => go({ name: today ? 'days' : 'daily' })}>
@@ -306,10 +291,9 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
                   <Path d={outline(week.flatMap((d, i): Cell[] => (played.has(d) ? [[i, 0]] : [])), wu, wu * 0.08, wu * 0.24, wu * 0.1) || 'M0 0'} fill={t.onPaper} />
                 </Svg>
               )}
-              {strip && <Knob small on={purple} icon={today ? 'grid' : 'play'} u={u} label={today ? s.calendar : begun ? s.goOnNow : s.play} />}
             </View>
             <View style={[spot(plan.foot, u, 0), { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
-              {strip ? <DayIcon day={day} size={Math.min(60, u * 0.56)} /> : <Key icon={today ? 'grid' : 'play'} u={u} on={purple} />}
+              <DayIcon day={day} size={Math.min(60, u * 0.56)} />
             </View>
           </Tile>
           <Tile intro={intro} from={{ i: 3, y: 0.6 }} cells={plan.cells.T} u={u} color={green} label={`${s.shapes}. ${fill(s.found, { n: got.length, total: ALBUM_TOTAL })}`} onPress={() => go({ name: 'album' })}>

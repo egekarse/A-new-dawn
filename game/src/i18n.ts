@@ -225,7 +225,7 @@ const en = {
   forStar: 'Solve it in one go to earn its star.',
   starred: 'solved in one go',
   /** A long game that is still going, on the home screen. */
-  goOnNow: 'Continue',
+  goOnAt: 'Go on: {n}',
   pairs: 'Pairs',
   biggest: 'Largest pair',
   newShapes: 'New trophies',
@@ -539,7 +539,7 @@ const tr: typeof en = {
   newTrophies: '{n} yeni kupa',
   forStar: 'Tek seferde çözersen yıldızını alırsın.',
   starred: 'tek seferde çözüldü',
-  goOnNow: 'Devam et',
+  goOnAt: 'Devam: {n}',
   pairs: 'Eşleşme',
   biggest: 'En büyük çift',
   newShapes: 'Yeni kupa',
