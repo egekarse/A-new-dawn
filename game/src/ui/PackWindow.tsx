@@ -22,7 +22,7 @@ import { Art } from './Icon';
 import { Pop } from './juice';
 import { useCalm } from './motion';
 import { CHEST, JOY, SINGLE } from './PackIcon';
-import { GEM_MS, middleOf as middleOfShow, placeOf, Show, SOAR, timesOf, type Box, type Gem } from './Show';
+import { GEM_MS, middleOf as middleOfShow, placeOf, Show, SOAR, timesOf, Warm, type Box, type Gem } from './Show';
 import { Txt } from './text';
 import { till } from './till';
 import { THEME, ThemeContext, useTheme } from './theme';
@@ -126,12 +126,9 @@ const Fly = memo(function Fly({ f, aim }: { f: Flyer; aim: SharedValue<Spot> }) 
   );
 });
 
-/** Jumps a little each time `n` grows. */
-function Jump({ n, children }: { n: number; children: ReactNode }) {
-  const v = useSharedValue(1);
-  useEffect(() => {
-    if (n) v.value = withSequence(withTiming(1.12, { duration: 70 }), withSpring(1, { duration: 320, dampingRatio: 0.55 }));
-  }, [n, v]);
+/** A counter that jumps a little when something lands in it. */
+const jumped = () => withSequence(withTiming(1.12, { duration: 70 }), withSpring(1, { duration: 320, dampingRatio: 0.55 }));
+function Jump({ v, children }: { v: SharedValue<number>; children: ReactNode }) {
   const jump = useAnimatedStyle(() => ({ transform: [{ scale: v.value }] }));
   return <Animated.View style={jump}>{children}</Animated.View>;
 }
@@ -166,9 +163,11 @@ function Stage({ id, size, open, now, away, empty, line }: { id: ProductId; size
   const from = kind ? timesOf(joy).light : WAIT_MS;
   useEffect(() => {
     if (!open || calm) return;
+    // The show was in front of it.
+    if (now) return void (turn.value = 1);
     turn.value = withDelay(from, withTiming(1, { duration: 1900, easing: Easing.out(Easing.cubic) }));
     if (!kind) pop.value = withDelay(WAIT_MS, withSequence(withTiming(0.92, { duration: 90 }), withSpring(1, { duration: 480, dampingRatio: 0.45 })));
-  }, [open, calm, kind, turn, pop, from]);
+  }, [open, now, calm, kind, turn, pop, from]);
   const rays = useAnimatedStyle(() => ({ opacity: 0.55 + 0.45 * turn.value, transform: [{ rotate: `${turn.value * TURN[joy]}deg` }] }));
   const popped = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   const middle = 62 + size / 2;
@@ -254,7 +253,8 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
   /** ask: for sale. open: it is being handed over. had: all of it has landed. back: it was bought long ago, and only what lasts came back. */
   const [step, setStep] = useState<'ask' | 'open' | 'had' | 'back'>('ask');
   const [flyers, setFlyers] = useState<Flyer[]>([]);
-  const [landed, setLanded] = useState({ lives: 0, hints: 0 });
+  const heartIn = useSharedValue(1);
+  const hintIn = useSharedValue(1);
   const here = useRef(true);
   /** Where the two counters are now. They grow with what lands in them and push each other aside, and whatever is in the air follows. */
   const heartAt = useSharedValue<Spot>({ x: 0, y: 0 });
@@ -306,8 +306,12 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     const [o, l, h] = await Promise.all([middleOf(layer.current), middleOf(lives.current), middleOf(hints.current)]);
     if (!o || !l || !h) return false;
     const at = (q: typeof l) => ({ x: q.x + 21 - o.x, y: q.y + q.h / 2 - o.y });
-    heartAt.value = first ? at(l) : withTiming(at(l), { duration: 120 });
-    hintAt.value = first ? at(h) : withTiming(at(h), { duration: 120 });
+    // Everything in the air reads these, so they change only when a counter has moved.
+    const set = (v: SharedValue<Spot>, q: Spot) => {
+      if (first || Math.abs(v.value.x - q.x) + Math.abs(v.value.y - q.y) > 1) v.value = q;
+    };
+    set(heartAt, at(l));
+    set(hintAt, at(h));
     return true;
   };
   /** Opens the chest and sends the hearts, the bulbs and the hours to the counters, each with its share. All of it is planned at once. */
@@ -358,25 +362,35 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
       list.push({ art: 'time', from: high, to: 'heart', size: size * 0.38, wait, bend: -26 });
       lands.push({ at: wait + FLY_MS, what: 'heart', wallet: { freeUntil: getData().wallet.freeUntil } });
     }
-    let felt = 0;
-    for (const q of lands) {
-      // Not more often than a finger can tell apart.
-      const tick = q.at - felt >= 80;
-      if (tick) felt = q.at;
+    // The numbers change at most every 80 ms: more often costs a slow phone its smoothness, and no finger feels it.
+    let said = 0;
+    let news: Partial<Wallet> = {};
+    lands.forEach((q, i) => {
+      news = { ...news, ...q.wallet };
+      if (q.at - said < 80 && i < lands.length - 1 && lands[i + 1]!.at - q.at < 80) return;
+      const all = news;
+      said = q.at;
+      news = {};
       later(() => {
         const was = till.now();
-        if (was) till.put({ ...was, ...q.wallet });
-        if (!tick) return;
-        setLanded((v) => (q.what === 'heart' ? { ...v, lives: v.lives + 1 } : { ...v, hints: v.hints + 1 }));
+        if (was) till.put({ ...was, ...all });
+        if (all.hints === undefined) heartIn.value = jumped();
+        else if (all.lives === undefined) hintIn.value = jumped();
+        else [heartIn.value, hintIn.value] = [jumped(), jumped()];
         feel.tick();
       }, q.at);
-    }
-    setFlyers(list);
+    });
+    // Many of them are built behind the white of the flash, where nobody sees a picture that comes late.
+    const built = joy === 3 ? time.light + 60 : 0;
+    if (built) {
+      for (const f of list) f.wait -= built;
+      later(() => setFlyers(list), built);
+    } else setFlyers(list);
     const end = Math.max(...lands.map((q) => q.at), joy === 3 ? time.leave : 0) + (kind ? 340 : 120);
     if (kind) setShow({ box, ms: end, gone });
     setFlown(!!kind);
     // The fullest chest has its sounds with what it shows.
-    if (joy < 3) later(() => play(SOAR[joy]), Math.min(...list.map((f) => f.wait)));
+    if (joy < 3) later(() => play(SOAR[joy]), list.reduce((m, f) => Math.min(m, f.wait), Infinity));
     later(finish, end + 20);
   };
 
@@ -424,7 +438,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
       {/* A touch beside the window first brings what is still on its way. */}
       <Sheet title={s.packs[id]} tone={t.card[PLATE[id]]} onClose={step === 'open' ? finish : onClose}>
         <Pressable ref={stage} disabled={step !== 'open'} onPress={finish} accessible={false} style={{ marginHorizontal: -22, marginTop: -44 }}>
-          <Stage id={id} size={size} open={sold} now={step === 'had'} away={!!show} empty={flown} line={line} />
+          <Stage id={id} size={size} open={sold && (joy < 2 || step === 'had')} now={step === 'had'} away={!!show} empty={flown} line={line} />
         </Pressable>
         {(p.lives || p.hints) && (
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
@@ -468,6 +482,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
           </>
         )}
       </Sheet>
+      {kind && step === 'ask' && !calm && <Warm joy={joy} />}
       {step === 'open' && (
         <View ref={layer} collapsable={false} pointerEvents={joy === 3 ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 55 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {show && kind && <Show kind={kind} joy={joy} box={show.box} gems={gems} ms={show.ms} gone={show.gone} />}
@@ -476,12 +491,12 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
             <View style={{ position: 'absolute', top: inset.top + 10, left: inset.left, right: inset.right, alignItems: 'center' }}>
               <View style={{ width: '100%', maxWidth: 512, height: 48, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
                 <View ref={lives} collapsable={false} onLayout={() => void (flyers.length && look())}>
-                  <Jump n={landed.lives}>
+                  <Jump v={heartIn}>
                     <Lives />
                   </Jump>
                 </View>
                 <View ref={hints} collapsable={false} onLayout={() => void (flyers.length && look())}>
-                  <Jump n={landed.hints}>
+                  <Jump v={hintIn}>
                     <Hints />
                   </Jump>
                 </View>
