@@ -279,7 +279,7 @@ const en = {
   privacyBody: [
     ['Your game data', 'You do not need to create an account to play Twinzle. Your progress is saved on your device. If cloud saving is on, it is also backed up to your iCloud or Google Play Games account.'],
     ['Notifications', 'Reminders are scheduled on your device. You can change your notification preferences in the settings.'],
-    ['Ads', 'Ads are provided by Google AdMob. AdMob may process data such as your device ID and approximate location to show ads and measure their performance. We request non-personalized ads.'],
+    ['Ads', 'Ads are provided by Google AdMob. AdMob processes data such as your device ID and approximate location to show ads and measure their performance. We request non-personalised ads.'],
     ['Purchases', 'Payments are processed securely by your app store. We do not have access to your payment details.'],
   ],
   privacyAll: 'Full privacy policy',
@@ -609,7 +609,7 @@ const tr: typeof en = {
   privacyBody: [
     ['Oyun verilerin', 'Tıpatıp oynamak için hesap oluşturman gerekmez. İlerlemen cihazında saklanır. Bulut kaydı açıksa iCloud veya Google Play Games hesabında da yedeklenir.'],
     ['Bildirimler', 'Hatırlatmalar cihazında planlanır. Bildirim tercihlerini ayarlardan değiştirebilirsin.'],
-    ['Reklamlar', 'Reklamlar Google AdMob tarafından sunulur. AdMob, reklam gösterimi ve performans ölçümü için cihaz kimliği ve yaklaşık konum gibi verileri işleyebilir. Kişiselleştirilmemiş reklamlar talep ederiz.'],
+    ['Reklamlar', 'Reklamlar Google AdMob tarafından sunulur. AdMob, reklam gösterimi ve performans ölçümü için cihaz kimliği ve yaklaşık konum gibi verileri işler. Kişiselleştirilmemiş reklamlar talep ederiz.'],
     ['Satın almalar', 'Ödemeler uygulama mağazan üzerinden güvenli bir şekilde gerçekleştirilir. Ödeme bilgilerine erişmeyiz.'],
   ],
   privacyAll: 'Gizlilik politikasının tamamı',
