@@ -53,14 +53,28 @@ function Pack(props: CardProps & { troupe: Troupe }) {
   const ink = best ? '#FFFFFF' : t.print;
   // On a small phone, or with large type, the chest leaves more room for the words.
   const { width, fontScale } = useWindowDimensions();
-  const tight = width / Math.min(1.25, fontScale) < 375;
+  const room = width / Math.min(1.25, fontScale);
+  const tight = room < 375;
+  // Narrower still, the price moves under the words: a name on a thing for sale is never cut off.
+  const narrow = room < 355;
+  const cost = (
+    <Slab face={best ? t.card[0]! : '#FFFEFA'} edge={best ? '#C9A83F' : 'rgba(37,28,58,0.22)'} r={14} style={{ minHeight: 46, minWidth: tight ? 84 : 100, alignSelf: narrow ? 'stretch' : 'auto', paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }}>
+      {owned ? (
+        <Icon name="check" size={20} color={t.print} />
+      ) : (
+        <Txt kind="button" color={t.print} numberOfLines={1} style={{ fontSize: 16, lineHeight: 22 }}>
+          {price ?? '–'}
+        </Txt>
+      )}
+    </Slab>
+  );
   return (
     <Pressable {...press}>
       <Slab face={face} edge={edge} style={{ padding: 12, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <PackIcon id={p.id} size={tight ? 72 : 90} troupe={troupe} />
           <View style={{ flex: 1, gap: 7, alignItems: 'flex-start' }}>
-            <Txt kind="button" color={ink} numberOfLines={1}>
+            <Txt kind="button" color={ink} numberOfLines={narrow ? 2 : 1}>
               {s.packs[p.id]}
             </Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 6 : 9, backgroundColor: '#FFFDF6', borderRadius: 11, height: 34, paddingHorizontal: tight ? 7 : 9 }}>
@@ -68,16 +82,9 @@ function Pack(props: CardProps & { troupe: Troupe }) {
               <View style={{ width: 1.2, height: 16, backgroundColor: '#E1DBD4' }} />
               <Count icon="hint" n={p.hints!} color={t.print} size={tight ? 19 : 22} />
             </View>
+            {narrow && cost}
           </View>
-          <Slab face={best ? t.card[0]! : '#FFFEFA'} edge={best ? '#C9A83F' : 'rgba(37,28,58,0.22)'} r={14} style={{ minHeight: 46, minWidth: tight ? 84 : 100, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' }}>
-            {owned ? (
-              <Icon name="check" size={20} color={t.print} />
-            ) : (
-              <Txt kind="button" color={t.print} numberOfLines={1} style={{ fontSize: 16, lineHeight: 22 }}>
-                {price ?? '–'}
-              </Txt>
-            )}
-          </Slab>
+          {!narrow && cost}
         </View>
         {best ? (
           <View style={{ backgroundColor: '#3244C4', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, gap: 6 }}>
@@ -118,6 +125,11 @@ function Single({ long, ...props }: CardProps & { long?: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const press = useCard(props);
+  const { width, fontScale } = useWindowDimensions();
+  const room = width / Math.min(1.25, fontScale);
+  const small = room < 300;
+  // On a narrow screen the note gets the whole width, and the price stands under it.
+  const under = !long || room < 355;
   const cost = owned ? (
     <Icon name="check" size={20} color={t.ink} />
   ) : (
@@ -128,15 +140,16 @@ function Single({ long, ...props }: CardProps & { long?: boolean }) {
   return (
     <View style={long ? undefined : { flex: 1 }}>
       <Pressable {...press}>
-        <Slab face={t.surface} edge={t.under} r={15} deep={2} style={{ minHeight: 66, paddingHorizontal: 11, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <PackIcon id={p.id} size={38} />
+        <Slab face={t.surface} edge={t.under} r={15} deep={2} style={{ minHeight: 66, paddingHorizontal: small ? 8 : 11, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: small ? 7 : 10 }}>
+          <PackIcon id={p.id} size={small ? 30 : 38} />
           <View style={{ flex: 1 }}>
             <Txt kind="button" numberOfLines={1} style={{ fontSize: 15.5, lineHeight: 21 }}>
               {s.packs[p.id]}
             </Txt>
-            {long ? <Txt kind="small">{s.packNotes[p.id]}</Txt> : cost}
+            {long && <Txt kind="small">{s.packNotes[p.id]}</Txt>}
+            {under && cost}
           </View>
-          {long && cost}
+          {!under && cost}
         </Slab>
       </Pressable>
     </View>

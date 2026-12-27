@@ -32,7 +32,8 @@ let abroad = false;
 
 let started: Promise<boolean> | null = null;
 function start(): Promise<boolean> {
-  started ??= (async () => {
+  if (started) return started;
+  const mine: Promise<boolean> = (async () => {
     // Without a network this fails; the choice from last time still counts.
     const info = await AdsConsent.gatherConsent(abroad ? { debugGeography: AdsConsentDebugGeography.EEA, forceTesting: true } : undefined).catch(() => AdsConsent.getConsentInfo());
     if (!info.canRequestAds) return false;
@@ -45,10 +46,34 @@ function start(): Promise<boolean> {
   })()
     .catch(() => false)
     .then((ok) => {
-      if (!ok) started = null;
+      if (!ok && started === mine) started = null;
       return ok;
     });
-  return started;
+  return (started = mine);
+}
+
+/** The privacy form while it is up. No ad comes over it and none is asked for. */
+let form: Promise<void> | null = null;
+/** Goes up with every answer that may have changed. Whatever began under an older one counts for nothing. */
+let answer = 0;
+
+/** Throws away every ad that was asked for under the old answer, also one that is still on its way, and asks Google anew before the next. */
+function forget() {
+  answer++;
+  started = null;
+  spare = null;
+  delete slots.rewarded;
+  delete slots.interstitial;
+}
+
+/** Whether ads may be asked for under the answer that counts now. */
+async function allowed(): Promise<boolean> {
+  for (;;) {
+    if (form) await form;
+    const mine = answer;
+    const ok = await start();
+    if (!form && mine === answer) return ok;
+  }
 }
 
 function load(kind: AdKind): Slot {
@@ -73,17 +98,19 @@ function request(kind: AdKind): Slot {
 
 async function loadedIn(slot: Slot, ms: number, kind: AdKind) {
   for (const end = Date.now() + ms; !slot.loaded && slots[kind] === slot && Date.now() < end; ) await new Promise((r) => setTimeout(r, 150));
-  return slot.loaded;
+  return slot.loaded && slots[kind] === slot;
 }
 
 export const ads: Ads = {
-  prepare: () => void start().then((ok) => ok && (load('rewarded'), load('interstitial'))),
+  prepare: () => void allowed().then((ok) => ok && (load('rewarded'), load('interstitial'))),
   show: async (kind, wanted = () => true, more = false) => {
     // An ad between levels never makes anyone wait: it shows when it is ready or not at all. One that went stale is not ready.
+    if (form) return music.ad(false), false;
     if (kind === 'interstitial' && !(slots.interstitial?.loaded && fresh(slots.interstitial))) return ads.prepare(), false;
-    const slot = (await start()) && load(kind);
+    const slot = (await allowed()) && load(kind);
     // The ad before this one may have left the music off.
     if (!slot || !(await loadedIn(slot, PATIENCE, kind)) || !wanted()) return music.ad(false), false;
+    const mine = answer;
     return new Promise<boolean>((resolve) => {
       let earned = kind === 'interstitial';
       const end = (ok: boolean) => {
@@ -91,7 +118,7 @@ export const ads: Ads = {
         if (slots[kind] === slot) delete slots[kind];
         if (more && spare) slots[kind] = spare;
         spare = null;
-        load(kind);
+        if (mine === answer) load(kind);
         // The phone needs a moment to put one ad away before it can bring up the next.
         if (more && ok) setTimeout(() => resolve(ok), 400);
         else resolve(ok);
@@ -106,13 +133,23 @@ export const ads: Ads = {
   choices: async () => {
     const info = await AdsConsent.getConsentInfo().catch(() => null);
     if (info?.privacyOptionsRequirementStatus !== AdsConsentPrivacyOptionsRequirementStatus.REQUIRED) return null;
-    return () => void AdsConsent.showPrivacyOptionsForm().catch(() => {});
+    return () => {
+      if (form) return;
+      // Before the form, so that nothing old can come up beside it, and after it, because the answer may be a new one.
+      forget();
+      form = AdsConsent.showPrivacyOptionsForm()
+        .catch(() => {})
+        .then(() => {
+          form = null;
+          forget();
+        });
+    };
   },
   europe: async () => {
     abroad = true;
     // Forgets an earlier answer, so that the form comes up again.
     await AdsConsent.reset();
-    started = null;
-    await start();
+    forget();
+    await allowed();
   },
 };

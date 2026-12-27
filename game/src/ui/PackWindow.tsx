@@ -447,10 +447,10 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
           </View>
         )}
         {p.hours && <Row art="time" text={fill(s.hours, { n: p.hours })} />}
-        {id === 'ultimate' && <Row art="adfree" text={s.adFree} line />}
+        {id === 'ultimate' && <Row art="adfree" text={s.packNotes.ultimate} line />}
         {id === 'no_ads' && (
           <Txt center style={{ marginTop: 2 }}>
-            {s.adFree}
+            {s.packNotes.no_ads}
           </Txt>
         )}
         {step !== 'ask' ? (
