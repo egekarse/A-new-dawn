@@ -265,7 +265,7 @@ def play(kind, port):
             else:
                 p.move(screen, 7, slot, kind_, dealt, cells)
             now = p.nodes()
-            if any(n[0] == 'Got it' for n in now):
+            if any(n[0] == 'One match per shape' for n in now):
                 # Whoever has not got as far as level 8 meets its rule here.
                 lesson()
                 now = p.nodes()
