@@ -213,6 +213,50 @@ HOME = r'^(Classic|Play)\.'
 if BLIND:
     sh('setprop debug.hwui.drawing_enabled false')
 
+
+
+def seek(p):
+    for _ in range(8):
+        try:
+            return find(p, wait=1)
+        except RuntimeError:
+            sh('input swipe 360 1000 360 500 300')
+            time.sleep(1)
+    raise RuntimeError(f'not on the page: {p}')
+
+
+def chest(name, pack, secs):
+    """Buys a pack on a fresh phone and measures from the touch on 'Pay' until everything has landed."""
+    sh(f'pm clear {PKG}')
+    sh(f'am start -W -n {PKG}/.MainActivity')
+    time.sleep(12)
+    tap(find('^Shop$'))
+    time.sleep(2)
+    if pack == 'The Full Set':
+        tap(seek('^Show The .* offer'))
+        time.sleep(5)
+        find('^Get it · ')
+        sh('input keyevent BACK')
+        time.sleep(2)
+        tap(find('^Shop$'))
+        time.sleep(2)
+    tap(seek(rf'^{pack}\. '))
+    time.sleep(1.5)
+    tap(find('^Get it · '))
+    time.sleep(1.5)
+    measure(name, f'input tap {mid(find("^Pay .test.$"))}', secs)
+    if pack != 'The Full Set':
+        find('^Continue$')
+        print('bought', name, flush=True)
+
+
+if 'chest' in sys.argv:
+    for i in (1, 2, 3):
+        part(f'full-set-{i}', lambda: chest(f'full-set-{i}', 'The Full Set', 10))
+    for i in (1, 2):
+        part(f'big-haul-{i}', lambda: chest(f'big-haul-{i}', 'Big Haul', 7))
+    sys.exit()
+
 sh(f'am start -W -n {PKG}/.MainActivity')
 time.sleep(12)
 sh(f'am force-stop {PKG}')

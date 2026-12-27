@@ -1,0 +1,88 @@
+name: Chests on a slowed phone
+
+# Only on the branch that measures. APKs come from other builds of this repository, by commit.
+on:
+  push:
+    paths: ['.github/workflows/game-weak-chest.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  # The code of this branch, once as it is and once with animations that go straight to the view.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { matrix: { app: [code] } }
+    env: { EXPO_PUBLIC_TEST_SHOP: '1' }
+    defaults: { run: { working-directory: game } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: 107562f8faf8d72ab6d7d6ed2b41a48185f04b2f }
+      # A screen that changes each second cannot be read. Until something is bought the clocks tick every fifth second.
+      - run: |
+          sed -i 's/^    const id = setInterval(() => {$/&\n      if (getData().wallet.freeUntil < Date.now() \&\& Math.floor(Date.now() \/ 1000) % 5) return;/' src/shop/wallet.ts
+          git diff --exit-code && exit 1 || git diff
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle, cache-dependency-path: game/package-lock.json }
+      - run: npm ci
+      - run: npx expo prebuild -p android --no-install
+      - run: for i in 1 2 3 4; do ./gradlew help --no-daemon -q && break; sleep 45; done
+        working-directory: game/android
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+        working-directory: game/android
+      - run: mv android/app/build/outputs/apk/release/app-release.apk tipatip.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: 'try-${{ matrix.app }}', path: game/tipatip.apk, retention-days: 14 }
+
+  weak:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: code, speed: 6400 blind chest, n: 1 }
+          - { app: code, speed: 6400 blind chest, n: 2 }
+          - { app: code, speed: 3200 blind chest, n: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the APK and the processor test
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          if [ ${{ matrix.app }} = code ] || [ ${{ matrix.app }} = flag ]; then gh run download ${{ github.run_id }} -n try-${{ matrix.app }}; else
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tipatip-apk&per_page=100" --jq "[.artifacts[]|select((.workflow_run.head_sha|startswith(\"${{ matrix.app }}\")) and .expired==false)][0].id")
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > apk.zip && unzip -q apk.zip; fi; ls -l *.apk
+          git clone -q --depth 1 https://github.com/eembc/coremark cm
+          cd cm && gcc -O2 -static -Ilinux -Iposix -I. -DFLAGS_STR='"-O2"' -DITERATIONS=0 -DPERFORMANCE_RUN=1 core_list_join.c core_main.c core_matrix.c core_state.c core_util.c posix/core_portme.c -o ../coremark -lrt
+          lscpu | grep Model
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # 720 x 1280, 3 GB: a cheap phone.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Galaxy Nexus
+          cores: 4
+          ram-size: 3072M
+          disable-animations: false
+          script: python3 game/tools/weak.py tipatip.apk ${{ matrix.speed }}
+      - if: ${{ !contains(matrix.speed, 'film') }}
+        run: pip install -q perfetto && python3 game/tools/weak-read.py weak
+      # The films go into the log, small, because that is the only thing that can be read from outside.
+      - if: ${{ contains(matrix.speed, 'film') }}
+        run: |
+          which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) >/dev/null
+          for f in weak/*.webm; do
+            ffmpeg -v error -y -i $f -vf scale=480:-2 -r 60 -c:v libx264 -crf 27 -preset slow -an s.mp4 && echo "FILM $(basename $f .webm) $(base64 -w0 s.mp4)"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'weak-${{ matrix.speed }}-${{ matrix.n }}', path: weak, retention-days: 14 }

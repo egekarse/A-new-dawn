@@ -38,6 +38,10 @@ def read(f):
     for r in main:
         per[int((r.ts - end.a) / 1e9)] += 1
     print('pictures in each second:', *per)
+    half = [0] * (4 * n)
+    for r in main:
+        half[int((r.ts - end.a) / 25e7)] += 1
+    print('pictures in each quarter of a second (15 is all):', *half)
     # While something moves without a rest, pictures follow each other every 16.7 ms. A gap of up to 700 ms between two is a stutter.
     gaps = [(b.ts - a.ts) / 1e6 for a, b in zip(main, main[1:]) if b.ts - a.ts < 700e6]
     lost = sum(max(0, round(x / 16.67) - 1) for x in gaps)
