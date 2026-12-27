@@ -1,10 +1,11 @@
 /** Puts the plan into the phone's own scheduler. Nothing is sent over the network and there is no push server. */
 import * as Notifications from 'expo-notifications';
 import { nextLevel } from '../data/levels';
-import { dayKey, streakOf } from '../days';
+import { dayKey, shift, streakOf } from '../days';
 import { FAMILIES } from '../engine/game';
 import { fill, num, stringsNow } from '../i18n';
-import { grown, LIFE_MS, MAX_LIVES, offerLeft } from '../shop/rules';
+import { giftDue, giftNow, grown, LIFE_MS, MAX_LIVES, offerLeft, REWARDS } from '../shop/rules';
+import { giftWords } from '../shop/words';
 import { getData } from '../store';
 import { plan, type Note } from './plan';
 import type { Reminders } from './types';
@@ -18,12 +19,14 @@ function planNow(): Note[] {
   const w = grown(d.wallet, now);
   const next = nextLevel(new Set(d.solved));
   const left = offerLeft(w, now);
+  const day = [0, 1].find((q) => giftDue(w, d.solved.length, shift(dayKey(), q)));
   return plan({
     now,
     remind: d.settings.remind,
     offers: d.settings.offers,
     streak: streakOf(d.results),
     playedToday: d.results.some((r) => r.day === dayKey()),
+    reward: day === undefined ? null : { day, n: giftNow(w, shift(dayKey(), day)) },
     fullAt: w.lives >= MAX_LIVES ? null : w.since + (MAX_LIVES - w.lives) * LIFE_MS,
     level: d.solved.includes(next) ? null : next + 1,
     best: d.best,
@@ -39,7 +42,8 @@ async function send(n: Note) {
   const { s, lang } = stringsNow();
   const end = new Date(Date.now() + offerLeft(getData().wallet, Date.now()));
   const t = [end.getHours(), end.getMinutes()].map((q) => String(q).padStart(2, '0')).join(':');
-  const [title, body] = s.notes[n.key].map((q) => fill(q, { n: num(n.n ?? 0, lang), t }));
+  const what = n.reward ? giftWords(s, REWARDS[n.reward - 1]!).join(', ') : '';
+  const [title, body] = s.notes[n.key].map((q) => fill(q, { n: num(n.n ?? 0, lang), t, what }));
   await Notifications.scheduleNotificationAsync({
     content: { title, body, data: { to: n.to } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.at, channelId: n.key === 'offer' ? 'offer' : 'play' },

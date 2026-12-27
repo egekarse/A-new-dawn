@@ -9,6 +9,8 @@ import { wallet } from '../shop/wallet';
 import { play } from '../sound';
 import { getData, useStore } from '../store';
 import { useToday } from '../useToday';
+import { remind } from '../remind/remind';
+import { giftWords } from '../shop/words';
 import type { ArtName } from './art';
 import { Chest, CHEST_MS, leadOf, ShutChest, type ChestKind, type Joy } from './Chest';
 import { Btn, Sheet } from './controls';
@@ -35,14 +37,13 @@ const artOf = (g: Gift): ArtName => (g.lives ? 'heart' : g.hints ? 'hint' : 'tim
 function Day({ n, today, had, got }: { n: number; today: boolean; had: boolean; /** What it really brought, once taken. */ got?: Gift | null }) {
   const s = useStrings();
   const t = useTheme();
-  const words = useWords();
   const r = REWARDS[n - 1]!;
   const g = got ?? r;
   const face = today ? '#FFF3D0' : had ? t.done[0] : t.surface;
   return (
     <View
       accessible
-      accessibilityLabel={[fill(s.giftDay, { n }), r.chest ? s.chest : words(g).join(', '), had ? s.giftHad : ''].filter(Boolean).join(', ')}
+      accessibilityLabel={[fill(s.giftDay, { n }), r.chest ? s.chest : giftWords(s, g).join(', '), had ? s.giftHad : ''].filter(Boolean).join(', ')}
       style={{ flex: 1, height: CELL_H, borderRadius: 14, backgroundColor: face, borderWidth: 2.5, borderColor: today ? '#FFCD39' : face, alignItems: 'center', justifyContent: 'center', gap: 2 }}
     >
       <Txt kind="small" color={t.ink} numberOfLines={1} maxFontSizeMultiplier={1} style={{ fontSize: 12.5, lineHeight: 16 }}>
@@ -63,12 +64,6 @@ function Day({ n, today, had, got }: { n: number; today: boolean; had: boolean; 
   );
 }
 
-/** What a reward holds, in words, one for each kind. */
-function useWords() {
-  const s = useStrings();
-  return (g: Gift) => [g.lives && fill(g.lives === 1 ? s.nLife : s.nLives, { n: g.lives }), g.hints && fill(g.hints === 1 ? s.nHint : s.nHints, { n: g.hints }), g.minutes && fill(s.minutes, { n: g.minutes })].filter((q) => typeof q === 'string');
-}
-
 /** One thing that came out of the chest. */
 function Thing({ art, what, at }: { art: ArtName; what: string; at: number }) {
   const t = useTheme();
@@ -85,7 +80,6 @@ function Thing({ art, what, at }: { art: ArtName; what: string; at: number }) {
 function Window({ day, onClose }: { day: string; onClose: () => void }) {
   const s = useStrings();
   const t = useTheme();
-  const words = useWords();
   const { height } = useWindowDimensions();
   /** Which day of the seven it is. Stays the same once the reward is taken. */
   const [n] = useState(() => giftNow(getData().wallet, day));
@@ -145,7 +139,7 @@ function Window({ day, onClose }: { day: string; onClose: () => void }) {
       <View style={{ minHeight: 2 * CELL_H + GAP, gap: GAP, justifyContent: 'center' }}>
         {open ? (
           <View key={doubled ? 'twice' : 'once'} style={{ flexDirection: 'row', justifyContent: 'center', gap: GAP }} accessibilityLiveRegion="polite">
-            {words(got).map((what, i) => (
+            {giftWords(s, got).map((what, i) => (
               <Thing key={i} art={(['heart', 'hint', 'time'] as const)[i]!} what={what} at={first + i * 150} />
             ))}
           </View>
@@ -181,6 +175,8 @@ export function Reward({ wait }: { wait: number }) {
   const close = () => {
     setOpen(false);
     offer.next();
+    // No reminder of a reward that was taken.
+    remind.sync();
   };
   return <Presence>{open && <Window key={day} day={day} onClose={close} />}</Presence>;
 }

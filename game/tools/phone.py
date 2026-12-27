@@ -736,6 +736,35 @@ def old(version):
     time.sleep(1)
 
 
+def reward_reminder():
+    """Day 4 was taken today, so tomorrow the phone tells of day 5. The clock goes on by a day, and a tap opens that reward."""
+    sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+    day = sh('date +%F').strip()
+    save = day_save(day, 4)
+    save['wallet']['giftDay'] = day
+    stored({**save, 'settings': {'remind': True, 'lang': 'en'}})
+    start(8)
+    sh('input keyevent HOME')
+    time.sleep(5)
+    sh('settings put global auto_time 0')
+    # All of the first span is over by then.
+    sh(f"date $(date -d '{day} 14:05:00' +%m%d%H%M%Y.%S)")
+    sh('date @$(($(date +%s) + 86400))')
+    print('    the phone says', sh('date').strip())
+    for _ in range(18):
+        time.sleep(5)
+        if 'Your daily reward is ready!' in sh('dumpsys notification --noredact'):
+            break
+    sh('cmd statusbar expand-notifications')
+    time.sleep(2)
+    shot('reward-reminder')
+    find('^Today.s reward: 2 hints$')
+    tap(find('^Your daily reward is ready!$'))
+    time.sleep(4)
+    find('^Day 5, ', wait=15)
+    shot('reward-reminder-opened')
+
+
 rooted = 'root' in adb('root') and (time.sleep(3), adb('wait-for-device'), 'uid=0' in sh('id'))[2]
 print('root:', rooted)
 sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
@@ -744,6 +773,7 @@ check('the big chest of day 7', big_chest)
 check('the window of a pack and a purchase', pack)
 for v in (3, 4, 5):
     check(f'a save of version {v}', lambda v=v: old(v))
+check('a reminder of the reward', reward_reminder)
 
 mem = re.search(r'TOTAL PSS:\s+(\d+)', sh(f'dumpsys meminfo {PKG}'))
 print('memory MB:', int(mem[1]) // 1024 if mem else '?')
