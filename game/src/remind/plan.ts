@@ -4,7 +4,7 @@
  */
 import { REWARDS } from '../shop/rules';
 
-export type NoteKey = 'daily' | 'streak' | 'lives' | 'level' | 'best' | 'album' | 'coffee' | 'where' | 'turn' | 'scissors' | 'twins' | 'fingers' | 'break' | 'offer' | 'reward' | 'again' | 'chest';
+export type NoteKey = 'daily' | 'streak' | 'lives' | 'level' | 'best' | 'album' | 'coffee' | 'where' | 'turn' | 'scissors' | 'fingers' | 'break' | 'offer' | 'reward' | 'again' | 'chest';
 export type Note = { at: number; key: NoteKey; to: 'home' | 'daily' | 'levels' | 'endless' | 'album' | 'shop'; n?: number };
 
 export type State = {
@@ -58,7 +58,6 @@ export function plan(s: State, rand: () => number = Math.random): Note[] {
       { key: 'where', to: 'home' },
       { key: 'turn', to: 'home' },
       { key: 'scissors', to: 'endless' },
-      { key: 'twins', to: 'home' },
       { key: 'fingers', to: 'home' },
       { key: 'break', to: 'levels' },
       // Twice as often as the others.
