@@ -374,7 +374,8 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
           {/* The cheer rises in; the number of a new level comes with its screen. */}
           <Swap id={won && c.settled ? 'won' : 'on'} style={{ flexShrink: 1 }}>
             {won && c.settled ? (
-              <Txt kind="title" numberOfLines={1} style={{ fontSize: 28, lineHeight: 38 }}>
+              // The name of a chapter can be long; then the line is smaller instead of cut off.
+              <Txt kind="title" numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: Math.min(28, layout.info.w / (cheer.length * 0.56)), lineHeight: 38 }}>
                 {cheer}
               </Txt>
             ) : (

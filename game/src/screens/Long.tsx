@@ -345,7 +345,7 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               {goal ? <Stat label={s.goalLabel} value={num(goal, lang)} /> : <Stat label={s.biggest} value={String(top)} />}
               {past ? <Stat label={s.biggest} value={String(top)} /> : daily ? <Stat label={s.streakLabel} value={String(streakOf(results))} /> : <Stat label={s.newShapes} value={String(c.newShapes.length)} />}
             </View>
-            {chest && <Chest size={Math.max(96, Math.min(150, layout.board.h * 0.36))} at={JOINS} />}
+            {chest && <Chest size={height < 700 ? 76 : Math.min(150, Math.max(96, layout.board.h * 0.36))} at={JOINS} />}
             {daily && !past && !chest && <Strip rings wait={dayAt} done={week.map((d) => played.has(d))} joins={joins ? 6 : null} color={t.paper[5]!} width={300} label={fill(s.streak, { n: streakOf(results) })} />}
             {daily && !past && joins && played.has(day) && (
               <Pop at={chest ? JOINS + CHEST_MS - 400 : dayAt + 200} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
