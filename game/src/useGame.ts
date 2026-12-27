@@ -1,6 +1,7 @@
 /** Runs one game on screen: rules, undo, effects, sounds and saving. The rules themselves live in engine/. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { blobsOf, EMPTY, fit, isNext, pieceCells, place, points, preview, snip, status, type Game, type Outcome, type Preview } from './engine/game';
+import { aimFor, STICK_DROP, type Aim } from './engine/aim';
+import { blobsOf, EMPTY, fit, isNext, pieceCells, place, points, preview, snip, status, type Game, type Outcome } from './engine/game';
 import { shapeKey } from './engine/shape';
 import { feel, refused } from './feel';
 import { play } from './sound';
@@ -8,29 +9,11 @@ import { pairSound, type SoundName } from './soundFiles';
 import { dayKey } from './days';
 import { getData, update } from './store';
 import { delaysOf, FRESH_MS, MEET_MS, PAIR_MS, STONE_MS, type Fx } from './ui/Board';
+import { newHover } from './ui/hover';
 import type { Landing } from './ui/Tray';
 
-/** The nearest spot within reach where the piece fits. */
-function snapTo(g: Game, slot: number, x: number, y: number): { at: Landing; cells: number[] } | null {
-  const p = g.tray[slot];
-  if (!p) return null;
-  let best: { at: Landing; cells: number[] } | null = null;
-  let far = 0.85;
-  for (const cx of [Math.floor(x), Math.floor(x) + 1])
-    for (const cy of [Math.floor(y), Math.floor(y) + 1]) {
-      const d = Math.hypot(cx - x, cy - y);
-      if (d >= far) continue;
-      const cells = fit(g, p, cx, cy);
-      if (cells) {
-        best = { at: { x: cx, y: cy }, cells };
-        far = d;
-      }
-    }
-  return best;
-}
-
 /** Where a piece goes when the player taps a cell: some part of it always covers that cell. */
-function aimAt(g: Game, slot: number, cell: number): { at: Landing; cells: number[] } | null {
+function aimAt(g: Game, slot: number, cell: number): Aim | null {
   const p = g.tray[slot];
   if (!p) return null;
   for (const [dx, dy] of pieceCells(p)) {
@@ -81,7 +64,7 @@ export function useGame({
   const [game, setGame] = useState(() => kept?.game ?? start);
   const [past, setPast] = useState<Game[]>(() => kept?.past ?? history);
   const [fx, setFx] = useState<Fx[]>([]);
-  const [hover, setHover] = useState<Preview | null>(null);
+  const [hover] = useState(newHover);
   const [wantsCut, setCutting] = useState(false);
   const [newShapes, setNewShapes] = useState<string[]>(() => kept?.newShapes ?? []);
   useEffect(() => {
@@ -91,14 +74,13 @@ export function useGame({
   const [early, setEarly] = useState(false);
   /** Tap to place: the chosen piece, and where it would go. */
   const [picked, setPicked] = useState<number | null>(null);
-  const aim = useRef<{ at: Landing; cells: number[] } | null>(null);
+  const aim = useRef<Aim | null>(null);
   /** Set once the last animation is through. */
   const [settled, setSettled] = useState(true);
   // In a level with no pieces left the scissors are the only tool, so they are always in hand.
   const cutting = wantsCut || (game.mode === 'level' && game.snips > 0 && game.cells.some((c) => c > 0) && !game.tray.some(Boolean));
   const live = useRef(game);
   const fxId = useRef(0);
-  const shown = useRef<Preview | null>(null);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const change = useRef(onChange);
   change.current = onChange;
@@ -130,7 +112,7 @@ export function useGame({
       const before = live.current;
       setPast((p) => [...p, before].slice(-undoDepth));
       show(o.game);
-      setHover(null);
+      hover.set(null);
       setPicked(null);
       aim.current = null;
       const add: Fx[] = fade ? [fade] : [];
@@ -181,12 +163,11 @@ export function useGame({
       } else setSettled(true);
       if (o.game.snips === 0) setCutting(false);
     },
-    [label, later, show, undoDepth],
+    [hover, label, later, show, undoDepth],
   );
 
   const onGrab = useCallback(() => {
     setEarly(false);
-    shown.current = null;
     aim.current = null;
     play('lift');
     feel.tick();
@@ -200,25 +181,24 @@ export function useGame({
   }, []);
 
   const onHover = useCallback((slot: number, x: number, y: number) => {
-    const s = snapTo(live.current, slot, x, y);
-    const h = shown.current;
-    if (s && h && h.cells.length === s.cells.length && h.cells.every((c, i) => c === s.cells[i])) return;
-    const next = s ? preview(live.current, s.cells) : null;
-    shown.current = next;
-    setHover(next);
-  }, []);
+    const s = aimFor(live.current, slot, x, y, aim.current);
+    if (s?.cells.join() === aim.current?.cells.join()) return;
+    aim.current = s;
+    hover.set(s && preview(live.current, s.cells));
+  }, [hover]);
 
-  const onDrop = useCallback((slot: number, x: number, y: number): Landing | null => {
-    const s = snapTo(live.current, slot, x, y);
+  const onDrop = useCallback((slot: number, x: number, y: number, away: boolean): Landing | null => {
+    const s = away ? null : aimFor(live.current, slot, x, y, aim.current, STICK_DROP);
     if (!s) {
-      setHover(null);
+      aim.current = null;
+      hover.set(null);
       // It goes back to the tray. A soft word only, for it is no mistake.
       play('lift');
       const { w, h } = live.current;
       if (x > -1 && y > -1 && x < w && y < h) feel.tick();
     }
     return s?.at ?? null;
-  }, []);
+  }, [hover]);
 
   const onLand = useCallback(
     (slot: number, at: Landing): boolean => {
@@ -267,14 +247,14 @@ export function useGame({
   const onPick = useCallback(
     (slot: number) => {
       aim.current = null;
-      setHover(null);
+      hover.set(null);
       if (picked === slot || !isNext(live.current, slot)) return onTurn(slot);
       play('lift');
       feel.tick();
       setCutting(false);
       setPicked(slot);
     },
-    [picked, onTurn],
+    [hover, picked, onTurn],
   );
 
   /** First tap shows the piece on the board, a second one on the same spot puts it down. */
@@ -284,25 +264,25 @@ export function useGame({
       if (picked === null) return;
       if (aim.current?.cells.includes(cell)) return void onLand(picked, aim.current.at);
       aim.current = aimAt(live.current, picked, cell);
-      setHover(aim.current && preview(live.current, aim.current.cells));
+      hover.set(aim.current && preview(live.current, aim.current.cells));
       if (aim.current) feel.tick();
       else refused();
     },
-    [cutting, picked, onCut, onLand],
+    [hover, cutting, picked, onCut, onLand],
   );
 
   const reset = useCallback(
     (g: Game) => {
       clearTimers();
       setFx([]);
-      setHover(null);
+      hover.set(null);
       setCutting(false);
       setPicked(null);
       aim.current = null;
       setSettled(true);
       show(g);
     },
-    [clearTimers, show],
+    [hover, clearTimers, show],
   );
 
   const undo = useCallback(

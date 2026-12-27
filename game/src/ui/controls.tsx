@@ -50,6 +50,7 @@ export function Btn({
   quiet,
   icon,
   iconOnly,
+  slim,
   style,
 }: {
   label: string;
@@ -60,6 +61,8 @@ export function Btn({
   icon?: IconName;
   /** Shows the icon alone; the label is still read aloud. */
   iconOnly?: boolean;
+  /** Two of them share a row, and their words should stay in one line. */
+  slim?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
@@ -79,11 +82,11 @@ export function Btn({
       onPressOut={() => (down.value = withTiming(0, { duration: 140 }))}
       style={[{ borderRadius: 16, backgroundColor: quiet ? t.under : edgeOf(face), paddingBottom: quiet ? 2 : 3 }, style]}
     >
-      <Animated.View style={[styles.btn, { backgroundColor: face }, move]}>
+      <Animated.View style={[styles.btn, { backgroundColor: face }, slim && { paddingHorizontal: 4 }, move]}>
         {!quiet && <View style={[styles.light, { backgroundColor: mix(face, '#FFFFFF', 0.28) }]} />}
         {icon && <Icon name={icon} size={quiet && icon in PICTURES ? 26 : 20} color={quiet ? undefined : text} />}
         {!iconOnly && (
-          <Txt kind="button" color={text} center numberOfLines={2} style={{ flexShrink: 1 }}>
+          <Txt kind="button" color={text} center numberOfLines={2} style={[{ flexShrink: 1 }, slim && { fontSize: 15.5 }]}>
             {label}
           </Txt>
         )}
@@ -264,6 +267,7 @@ const POP = { duration: 420, dampingRatio: 0.66, reduceMotion: ReduceMotion.Neve
  */
 export function Sheet({
   title,
+  broad,
   tone,
   icon,
   art,
@@ -273,6 +277,8 @@ export function Sheet({
   quiet,
 }: {
   title: string;
+  /** A long title: the plate is as wide as it can be, so that the words stay in one line. */
+  broad?: boolean;
   /** Colour of the plate. */
   tone?: string;
   icon?: IconName;
@@ -290,7 +296,8 @@ export function Sheet({
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const next = beside && beside !== true && width > 620 ? beside : null;
-  const wide = next ? Math.min(next.w, 380) : Math.min(372, width - 36);
+  const wide = next ? Math.min(next.w, 380) : Math.min(broad && width > 620 ? 600 : 372, width - 36);
+  const tight = broad && (width < 350 || height < 400);
   const face = tone ?? t.card[3]!;
   const words = face === t.card[0] ? t.print : t.onPaper;
   /** The veil and the way out. */
@@ -319,17 +326,17 @@ export function Sheet({
             {art}
           </View>
         )}
-        <View style={{ alignSelf: 'center', minWidth: '62%', maxWidth: wide - 64, marginBottom: -26, zIndex: 2 }} pointerEvents="none">
-          <Slab face={face} r={18} deep={4} style={{ minHeight: 48, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ alignSelf: 'center', minWidth: '62%', maxWidth: wide - (broad ? 24 : 64), marginBottom: -26, zIndex: 2 }} pointerEvents="none">
+          <Slab face={face} r={18} deep={4} style={{ minHeight: 48, paddingHorizontal: broad ? 12 : 20, paddingVertical: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' }}>
             {icon && <Icon name={icon} size={21} color={words} />}
-            <Txt kind="title" color={words} center accessibilityRole="header" maxFontSizeMultiplier={1.15} style={{ flexShrink: 1, fontSize: 21, lineHeight: 27 }}>
+            <Txt kind="title" color={words} center accessibilityRole="header" maxFontSizeMultiplier={broad ? 1 : 1.15} style={{ flexShrink: 1, fontSize: tight && width < 350 ? 17 : broad ? 19.5 : 21, lineHeight: 27 }}>
               {title}
             </Txt>
           </Slab>
         </View>
         <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: t.under, paddingBottom: 6 }}>
           <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: t.bg, overflow: 'hidden' }}>
-            <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 44, paddingBottom: 22, gap: 14 }} bounces={false}>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: tight ? 14 : 22, paddingTop: 44, paddingBottom: tight ? 14 : 22, gap: tight ? 10 : 14 }} bounces={false}>
               <ThemeContext.Provider value={WINDOW}>{children}</ThemeContext.Provider>
             </ScrollView>
           </View>

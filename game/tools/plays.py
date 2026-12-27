@@ -17,15 +17,23 @@ def turned(p, n):
     return norm(p)
 
 
-def drop(board, w, density, kind, dealt, cells):
-    """How often to turn a piece, and where the finger lets it go. dealt: the turns it already has."""
+# GAP and GAIN in src/ui/Tray.tsx.
+GAP, GAIN = 32, 1.4
+
+
+def finger(start, x, y, density):
+    """Where a finger that touched down at start has to go, so that the middle of the piece's lower edge comes to x, y. The piece runs ahead of it."""
+    return start[0] + (x - start[0]) / GAIN, start[1] + (y + GAP * density - start[1]) / GAIN
+
+
+def drop(board, w, density, kind, dealt, cells, start):
+    """How often to turn a piece, and where the finger lets it go. dealt: the turns it already has. start: where the finger takes it."""
     u = (board[2] - board[0]) / w
     at = [(c % w, c // w) for c in cells]
     turns = next(r for r in range(4) if turned(PIECES[kind], dealt + r) == norm(at))
     x0, y0 = min(x for x, _ in at), min(y for _, y in at)
     pw, ph = (max(x for x, _ in at) - x0 + 1) * u, (max(y for _, y in at) - y0 + 1) * u
-    # The piece floats above the finger, so the finger ends lower.
-    return turns, board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph + 20 * density
+    return (turns, *finger(start, board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph, density))
 
 
 def cell_at(board, w, cell):
@@ -67,7 +75,7 @@ def day_save(day, row):
     now, d = int(time.time() * 1000), datetime.date.fromisoformat(day)
     before = lambda n: (d - datetime.timedelta(n)).isoformat()
     wallet = {'lives': 5, 'hints': 3, 'born': now - 9 * 86400000, 'seen': now, 'giftDay': before(1), 'giftRow': row, 'giftFrom': before(row), 'gifts': row}
-    return {'v': 1, 'solved': list(range(30)), 'asks': 9, 'askedAt': now, 'wallet': wallet}
+    return {'v': 1, 'seen': ['privacy'], 'solved': list(range(30)), 'asks': 9, 'askedAt': now, 'wallet': wallet}
 
 
 def over_save(day, row):
@@ -76,7 +84,7 @@ def over_save(day, row):
     before = [(datetime.date.fromisoformat(day) - datetime.timedelta(i + 1)).isoformat() for i in range(row)]
     save = day_save(day, 1)
     save['wallet']['giftDay'] = day
-    rules = ['match', 'turn', 'mirror', 'once', 'cut', 'bridge', 'lives', 'stone', 'both', 'order', 'layers', 'fifth']
+    rules = ['privacy', 'match', 'turn', 'mirror', 'once', 'cut', 'bridge', 'lives', 'stone', 'both', 'order', 'layers', 'fifth']
     return {**save, 'seen': rules, 'daily': {'day': day, 'game': game}, 'results': [{'day': d, 'score': 200, 'log': [1]} for d in before]}
 
 

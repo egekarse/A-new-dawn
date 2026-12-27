@@ -1,6 +1,6 @@
 /** Hearts, hints and the buttons that bring more of them. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { dayKey } from '../days';
 import { feel, pressed as answer } from '../feel';
 import { fill, useStrings } from '../i18n';
@@ -108,6 +108,8 @@ export function useCanWatch() {
 
 /** An ad by choice. It says what it pays, and only pays when it was watched to the end. */
 export function WatchBtn({ label, onEarned, times = 1, quiet, color, begun, tile }: { label: string; onEarned: () => void; /** So many ads, one after the other. Each one that was watched counts, also when the next does not come. */ times?: number; quiet?: boolean; color?: string; /** Half a row of the shop, with what it brings. */ tile?: { art: 'heart' | 'hint'; gain: string; ask?: (start: () => void) => void }; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
+  const { width, fontScale } = useWindowDimensions();
+  const small = width / Math.min(1.25, fontScale) < 340;
   const s = useStrings();
   const t = useTheme();
   const { w } = useWallet();
@@ -145,9 +147,9 @@ export function WatchBtn({ label, onEarned, times = 1, quiet, color, begun, tile
         accessibilityLabel={said ?? label}
         style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}
       >
-        <Slab face={t.surface} edge={t.under} r={15} deep={2} style={{ minHeight: 66, paddingHorizontal: 10, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
-          <Icon name="ad" size={24} />
-          {!said && <Icon name={tile.art} size={28} />}
+        <Slab face={t.surface} edge={t.under} r={15} deep={2} style={{ minHeight: 66, paddingHorizontal: small ? 8 : 10, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: small ? 5 : 9 }}>
+          <Icon name="ad" size={small ? 20 : 24} />
+          {!said && <Icon name={tile.art} size={small ? 23 : 28} />}
           <Txt kind={said ? 'small' : 'button'} numberOfLines={2} style={[{ flex: 1 }, !said && { fontSize: 15.5, lineHeight: 21 }]}>
             {said ?? tile.gain}
           </Txt>

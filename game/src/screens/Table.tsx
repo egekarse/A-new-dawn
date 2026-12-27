@@ -8,6 +8,7 @@ import { fill, useStrings } from '../i18n';
 import { useStore } from '../store';
 import { Board, type Finished } from '../ui/Board';
 import { HelpBtn, IconBtn } from '../ui/controls';
+import { useHover } from '../ui/hover';
 import { gameLayout } from '../ui/layout';
 import { useReader } from '../ui/motion';
 import { useTheme } from '../ui/theme';
@@ -31,12 +32,13 @@ export function useIdle(c: Controller, also?: unknown) {
   const [idle, setIdle] = useState(false);
   const board = c.game.cells.join();
   const done = c.state === 'won' || c.state === 'over';
+  const holds = useHover(c.hover, (h) => !!h);
   useEffect(() => {
     setIdle(false);
-    if (done) return;
+    if (done || holds) return;
     const id = setTimeout(() => setIdle(true), IDLE_MS);
     return () => clearTimeout(id);
-  }, [board, also, c.hover, c.cutting, done]);
+  }, [board, also, holds, c.cutting, done]);
   return idle;
 }
 
@@ -68,14 +70,16 @@ export function Table({ c, layout, hint, demo: shown, coach, teach, finished }: 
   useEffect(() => void (dealt.current = true), []);
   const demo = coach?.do === 'put' ? coach.step : shown;
   const demoSlot = coach?.do === 'put' ? coach.slot : demo ? g.tray.findIndex((p) => p?.kind === demo.kind) : -1;
+  // Only the hand that shows the way has to know.
+  const holds = useHover(c.hover, (h) => !!demo && !!h);
   return (
     <>
       <View style={{ position: 'absolute', left: board.x, top: board.y }}>
-        <Board g={g} u={u} hover={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} teach={teach} finished={finished} onCut={c.onCut} onCell={taps ? c.onCell : undefined} />
+        <Board g={g} u={u} live={c.hover} hint={hint?.cells ?? null} cutting={c.cutting} numbers={numbers} fx={c.fx} teach={teach} finished={finished} onCut={c.onCut} onCell={taps ? c.onCell : undefined} />
       </View>
       {!wide && !finished && line - board.y - board.h >= 6 && <View style={{ position: 'absolute', left: board.x, top: line, width: board.w, height: 2, borderRadius: 1, backgroundColor: t.line }} />}
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {demo && demoSlot >= 0 && !c.hover && (
+        {demo && demoSlot >= 0 && !holds && (
           <Demo
             key={`${demoSlot} ${demo.cells.join()}`}
             piece={g.tray[demoSlot]!}

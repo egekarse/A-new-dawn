@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { ALBUM_TOTAL, DAILY_PIECES, FAMILIES } from '../engine/game';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { useAskToRemind } from '../remind/ask';
 import { pressed as answer } from '../feel';
-import { useStore } from '../store';
+import { getData, useStore } from '../store';
 import { useToday } from '../useToday';
 import { bounds, PAD } from '../ui/Blob';
 import { IconBtn, Slab } from '../ui/controls';
@@ -18,6 +18,7 @@ import { Lives } from '../ui/Goods';
 import { Art, DayIcon, Icon, type IconName } from '../ui/Icon';
 import { AT, useLanding } from '../ui/intro';
 import { Logo, LOGO_H, useWord } from '../ui/Logo';
+import { NOTICE, Notice } from '../ui/Notice';
 import { Offer } from '../ui/Offer';
 import { outline } from '../ui/outline';
 import { Reward } from '../ui/Reward';
@@ -218,6 +219,9 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const bs = Math.min((plan.k.w - 0.4) * u, (plan.k.h - 0.4) * u - words - u * 0.12, u * 3.1);
   /** Nothing moves by itself before the opening is over. */
   const wait = intro ? AT.end + 600 : 0;
+  /** Whoever has not been told about their data is told first. Gifts and offers follow. */
+  const [first] = useState(() => !getData().seen.includes(NOTICE));
+  const [told, setTold] = useState(!first);
   const wu = Math.min(((plan.d.w - 0.4) * u) / 7, 40);
   const strip = plan.d.h > 1;
   /** The pieces in the arm of Endless go a little over the edge where the card widens, as if they fell there. As many as there is room for. */
@@ -333,8 +337,14 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
           </Tile>
         </View>
       </View>
-      <Reward wait={wait + 500} />
-      <Offer />
+      {told ? (
+        <>
+          <Reward wait={first ? 0 : wait + 500} />
+          <Offer />
+        </>
+      ) : (
+        <Notice wait={wait + 500} onDone={() => setTold(true)} />
+      )}
     </View>
   );
 }

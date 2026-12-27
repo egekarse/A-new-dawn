@@ -18,6 +18,7 @@ import { TEST_SHOP } from '../shop/ids';
 import { Btn, Drawer, Slab, Toggle } from '../ui/controls';
 import { Icon, type IconName } from '../ui/Icon';
 import { Presence } from '../ui/motion';
+import { Pages } from '../ui/Notice';
 import { Txt } from '../ui/text';
 import { edgeOf, offColor, useTheme } from '../ui/theme';
 import type { Go } from './nav';
@@ -26,7 +27,6 @@ import { Page } from './Page';
 
 /** The public address, the same as in the privacy text. */
 const MAIL = 'aegeanworks.studio@gmail.com';
-const POLICY = 'https://tipatip-oyun.web.app/gizlilik';
 /** Only for what deletes something. Darker than the red of the pieces. */
 const RED = '#B3202E';
 
@@ -227,8 +227,8 @@ function Tile({ label, onPress }: { label: string; onPress: () => void }) {
       style={{ flexGrow: 1, flexBasis: '46%' }}
     >
       {({ pressed }) => (
-        <Slab face={t.surface} edge={t.under} r={16} deep={pressed ? 0 : 2} style={{ minHeight: 52, marginTop: pressed ? 2 : 0, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Txt kind="button" style={{ flex: 1, fontSize: 16 }}>
+        <Slab face={t.surface} edge={t.under} r={16} deep={pressed ? 0 : 2} style={{ minHeight: 52, marginTop: pressed ? 2 : 0, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Txt kind="button" style={{ flex: 1, fontSize: 15.5 }}>
             {label}
           </Txt>
           <Icon name="next" size={16} color={t.soft} />
@@ -397,7 +397,8 @@ export function SettingsScreen({ go }: { go: Go }) {
     if (++taps.current >= 7) setSecret(true);
   };
   const [choices, setChoices] = useState<(() => void) | null>(null);
-  useEffect(() => void ads.choices().then((f) => setChoices(() => f)), []);
+  const look = () => void ads.choices().then((f) => setChoices(() => f));
+  useEffect(look, []);
   const flag = (label: string, k: 'numbers' | 'calm' | 'demo', note?: string) => <Flag label={label} note={note} value={v[k]} onPick={(x) => setSetting(k, x)} />;
   const [blocked, setBlocked] = useState(false);
   const notify = async (x: boolean) => {
@@ -411,7 +412,7 @@ export function SettingsScreen({ go }: { go: Go }) {
     remind.sync();
   };
   const save = useCloud();
-  const [read, setRead] = useState<'privacy' | 'lang' | null>(null);
+  const [read, setRead] = useState<'legal' | 'lang' | null>(null);
   const langs: [Settings['lang'], string][] = [['system', s.system], ['en', 'English'], ['tr', 'Türkçe']];
   return (
     <>
@@ -439,10 +440,12 @@ export function SettingsScreen({ go }: { go: Go }) {
           </Group>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Tile label={s.howTo} onPress={() => setRules(true)} />
-            <Tile label={s.privacy} onPress={() => setRead('privacy')} />
             <Tile label={s.writeUs} onPress={() => Linking.openURL(`mailto:${MAIL}?subject=${encodeURIComponent(`${s.game} ${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version ?? ''})`)}`).catch(() => {})} />
             {(v.lang === 'tr' || turkishHere()) && <Tile label={s.language} onPress={() => setRead('lang')} />}
+            <Tile label={s.legal} onPress={() => setRead('legal')} />
+            {/* Google wants this one visible where it is needed, so it does not hide behind the key before it. */}
             {choices && <Tile label={s.adChoices} onPress={choices} />}
+            {DEMO && (secret || v.demo) && Platform.OS !== 'web' && <Tile label={s.europe} onPress={() => void ads.europe().then(look)} />}
           </View>
           <Danger>
             <Delete label={s.reset} onPress={() => setAsk('progress')} />
@@ -456,9 +459,10 @@ export function SettingsScreen({ go }: { go: Go }) {
       <Presence>
         {read && (
           <Drawer onClose={() => setRead(null)}>
-            <Txt kind="title">{read === 'privacy' ? s.privacy : s.language}</Txt>
-            {read === 'privacy' && (
+            <Txt kind="title">{read === 'legal' ? s.legal : s.language}</Txt>
+            {read === 'legal' && (
               <>
+                <Pages />
                 {s.privacyBody.map(([head, text]) => (
                   <View key={head} style={{ gap: 2 }}>
                     <Txt kind="button" accessibilityRole="header">
@@ -467,9 +471,6 @@ export function SettingsScreen({ go }: { go: Go }) {
                     <Txt>{text}</Txt>
                   </View>
                 ))}
-                <Pressable onPress={() => void Linking.openURL(POLICY).catch(() => {})} accessibilityRole="link" hitSlop={8} style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-                  <Txt style={{ textDecorationLine: 'underline' }}>{s.privacyAll}</Txt>
-                </Pressable>
               </>
             )}
             {read === 'lang' &&

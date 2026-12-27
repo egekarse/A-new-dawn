@@ -10,6 +10,8 @@ export type Ads = {
   show: (kind: AdKind, wanted?: () => boolean, /** Another one follows at once: it is loaded meanwhile, and the music stays off. */ more?: boolean) => Promise<boolean>;
   /** Opens the consent choices. null where the law asks for none. */
   choices: () => Promise<(() => void) | null>;
+  /** Asks for the consent as if the phone were in Europe, until the game starts anew. Only for ourselves. */
+  europe: () => Promise<void>;
 };
 
 export type Playing = { kind: AdKind; done: (watched: boolean) => void };
@@ -41,4 +43,5 @@ export const testAds: Ads = {
       }),
     ),
   choices: async () => null,
+  europe: async () => {},
 };

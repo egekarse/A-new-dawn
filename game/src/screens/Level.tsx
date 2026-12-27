@@ -27,6 +27,7 @@ import type { Rect } from '../ui/layout';
 import { Gold, Pop } from '../ui/juice';
 import { Burst } from '../ui/Medal';
 import { Presence, useCalm } from '../ui/motion';
+import { useHover } from '../ui/hover';
 import { JOIN_MS, Strip } from '../ui/Strip';
 import { Txt } from '../ui/text';
 import { CHAPTER_PAPER, T, useTheme } from '../ui/theme';
@@ -338,14 +339,15 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     const id = setTimeout(() => setLooked(true), 2200);
     return () => clearTimeout(id);
   }, [looked]);
-  const look = !looked && fresh && !c.hover;
+  const near = useHover(c.hover, (h) => (!h ? null : h.tooLate ? 'late' : !guided && !taught ? null : h.twin ? 'twin' : 'some'));
+  const look = !looked && fresh && !near;
   const demo = index < 2 && !before && fresh && !look ? hintFor(level, start, [])!.step : null;
-  const step = look ? 'look' : c.hover?.twin ? 'drop' : c.hover ? 'near' : 'drag';
+  const step = look ? 'look' : near === 'twin' ? 'drop' : near ? 'near' : 'drag';
   const [lesson, setLesson] = useState(() => (unlimited ? debutOf(index) : before ? null : lessonFor(index, getData())));
   const coach = useMemo(() => (taught && !lesson && !won && !failed && c.settled ? coachFor(level, c.game, c.past, c.cutting) : null), [taught, lesson, won, failed, c.settled, level, c.game, c.past, c.cutting]);
-  const say = !taught || lesson || won ? null : c.hover?.twin ? s.coach.drop : !coach ? null : (coach.do === 'put' && !c.past.some((g) => g.placed < c.game.placed) && s.coach.first[taught]) || s.coach[coach.do];
+  const say = !taught || lesson || won ? null : near === 'twin' ? s.coach.drop : !coach ? null : (coach.do === 'put' && !c.past.some((g) => g.placed < c.game.placed) && s.coach.first[taught]) || s.coach[coach.do];
   const tip = say ?? s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
-  const line = c.early ? s.otherFirst : c.hover?.tooLate ? s.already : c.cutting && !tip ? s.snipHere : guided && fresh ? s.guide[step] : tip;
+  const line = c.early ? s.otherFirst : near === 'late' ? s.already : c.cutting && !tip ? s.snipHere : guided && fresh ? s.guide[step] : tip;
 
   const toShop = () => go({ name: 'shop', back: { name: 'level', index } });
   const helps = (small: boolean) => (
@@ -396,7 +398,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
               <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : under.tell ? s.forStar : lines[said.line]}</Txt>
             </Swap>
           ) : null
-        ) : level.u?.length && !c.hover?.tooLate ? (
+        ) : level.u?.length && near !== 'late' ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: tip ? 2 : 6 }}>
             {tip ? (
               <Txt numberOfLines={2} style={{ flexShrink: 1 }}>

@@ -6,7 +6,7 @@ Older APKs named old-<version>.apk beside it are updated to the new one.
 import glob, json, os, re, sqlite3, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
-from plays import LEVELS, cell_at, daily_game, day_save, drop, holds, kept, old_save, over_save
+from plays import LEVELS, cell_at, daily_game, day_save, drop, finger, holds, kept, old_save, over_save
 
 OUT = 'phone'
 os.makedirs(OUT, exist_ok=True)
@@ -91,7 +91,7 @@ def check(name, f):
 def move(screen, w, density, slot, kind, dealt, cells):
     box = lambda name: next(n[2:] for n in screen if n[1].endswith(name))
     piece = box(f'piece-{slot}')
-    turns, x, y = drop(box('board'), w, density, kind, dealt, cells)
+    turns, x, y = drop(box('board'), w, density, kind, dealt, cells, ((piece[0] + piece[2]) // 2, (piece[1] + piece[3]) // 2))
     for _ in range(turns):
         tap(piece)
         time.sleep(0.25)
@@ -228,8 +228,17 @@ if -1 in times:
 
 DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 time.sleep(2)
+check('the word about privacy', lambda: (find('^Continue$', wait=20), shot('privacy'), tap(find('^Continue$')), time.sleep(1)))
 check('home', lambda: (find(r'^Classic\.'), shot('home')))
 check('open level 1', lambda: (tap(find(r'^Classic\.')), time.sleep(1), shot('level-1')))
+
+
+def vibrates():
+    """The phone keeps a list of what asked its motor for something. An emulator has no motor to feel, so the list has to do."""
+    asked = [l for l in sh('dumpsys vibrator_manager').splitlines() if PKG in l]
+    print('\n'.join('VIBRATION ' + l.strip()[:300] for l in asked[-6:]))
+    if not any('USAGE_MEDIA' in l or 'usage: MEDIA' in l for l in asked):
+        raise RuntimeError('nothing asked for a vibration')
 
 
 def slow_drag():
@@ -239,7 +248,7 @@ def slow_drag():
     b = next(n[2:] for n in screen if n[1].endswith('board'))
     x, y = (p[0] + p[2]) // 2, (p[1] + p[3]) // 2
     u = (b[2] - b[0]) / 5
-    tx, ty = b[0] + 4.5 * u, b[1] + 4 * u + 20 * DEN
+    tx, ty = finger((x, y), b[0] + 4.5 * u, b[1] + 4 * u, DEN)
     sh(f'input motionevent DOWN {x} {y}')
     for i in range(1, 11):
         sh(f'input motionevent MOVE {x + (tx - x) * i / 10:.0f} {y + (ty - y) * i / 10:.0f}')
@@ -254,6 +263,7 @@ def slow_drag():
 
 
 check('drag step by step', slow_drag)
+check('vibration', vibrates)
 sh(f'dumpsys gfxinfo {PKG} reset')
 for i in range(1, 12):
     check(f'solve level {i + 1}', lambda i=i: (solve(i, DEN), time.sleep(0.8), i in (1, 6) and shot(f'won-{i + 1}'), tap(find(r'^Next level$')), time.sleep(0.6)))
@@ -565,7 +575,9 @@ def fold():
         if name == 'fold-open':
             b = next(n[2:] for n in screen if n[1].endswith('board'))
             p = pieces[0][2:]
-            sh(f'input swipe {(p[0] + p[2]) // 2} {(p[1] + p[3]) // 2} {(b[0] + b[2]) // 2} {b[1] + (b[3] - b[1]) * 0.7:.0f} 450')
+            x, y = (p[0] + p[2]) // 2, (p[1] + p[3]) // 2
+            tx, ty = finger((x, y), (b[0] + b[2]) / 2, b[1] + (b[3] - b[1]) * 0.7 - 20 * DEN, DEN)
+            sh(f'input swipe {x} {y} {tx:.0f} {ty:.0f} 450')
             time.sleep(1)
             shot('fold-played')
             tray = [n[:2] for n in sorted((n for n in nodes() if 'piece-' in n[1]), key=lambda n: n[1])]
@@ -749,7 +761,9 @@ def old(version):
     else:
         stored(save)
     start(6)
-    # The first reward comes at once, because more than three levels are solved.
+    # Nobody was told about their data before version 7.
+    tap(find('^Continue$', wait=15))
+    # The first reward comes right after it, because more than three levels are solved.
     find('^Day 1, ', wait=15)
     shot(f'old-{version}')
     tap(find('^Collect$'))

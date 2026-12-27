@@ -20,7 +20,7 @@
     },
     "android": {
       "package": "com.aegeanworks.tipatip",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "backgroundColor": "#FFF6EE",
         "foregroundImage": "./assets/android-icon-foreground.png",

@@ -53,6 +53,10 @@ class Phone:
         else:
             raise SystemExit('the driver did not start:\n' + open(f'{OUT}/driver-{kind}.txt').read()[-3000:])
         self.open()
+        # A new player is told about their data first.
+        self.find('^Continue$', wait=20)
+        self.shot('privacy')
+        self.press('^Continue$')
 
     def answers(self, seconds):
         end = time.time() + seconds
@@ -110,11 +114,19 @@ class Phone:
         begin = time.time()
         home = lambda seen: any(re.search(r'^(Collect$|Endless\.)', n[0]) and n[4] > n[2] for n in seen)
         while home(self.nodes()):
-            if time.time() - begin > 30:
+            if time.time() - begin > 150:
                 raise RuntimeError('no ad came')
-            time.sleep(1)
+            # On a slow Mac Google has no ad ready at the first asking. The button says so for a moment, then asks again.
+            time.sleep(8)
+            again = [n for n in self.nodes() if n[0] == 'Watch an ad to double your reward' and n[4] > n[2]]
+            if again:
+                print('    asks for the ad once more', flush=True)
+                self.tap(*middle(again[-1][2:]))
+                time.sleep(4)
+        begin = time.time()
         time.sleep(12)
         self.shot('ad-double')
+        tries = 0
         while True:
             seen, at = self.nodes(), time.time() - begin
             if home(seen):
@@ -122,11 +134,21 @@ class Phone:
             if at > most:
                 raise RuntimeError('the ad does not close')
             print(f'    the ad at {at:.0f} s:', [n[:2] for n in seen if n[0]][:12], flush=True)
-            close = [n for n in seen if re.search('(?i)close|dismiss', n[0] + ' ' + n[1]) and n[4] > n[2]]
             # Before its end a tap on the cross only asks whether to leave without the reward.
-            if at > 40 and close:
-                self.tap(*middle(close[-1][2:]))
+            if at > 40:
+                spot = self.cross(seen, tries)
+                print('    touches', [round(v) for v in spot], 'of', [n for n in seen if re.search('(?i)close|dismiss', n[0] + ' ' + n[1])], flush=True)
+                self.tap(*spot)
+                tries += 1
             time.sleep(3)
+
+    def cross(self, seen, tries):
+        """Where to touch to close the ad. Google's consent form waits unseen behind it and has a "close" of its own, so only one in the upper right corner counts; every second time the place where the cross is drawn."""
+        w, h = max(n[4] for n in seen[:3]), max(n[5] for n in seen[:3])
+        corner = [m for m in (middle(n[2:]) for n in seen if re.search('(?i)close|dismiss', n[0] + ' ' + n[1]) and n[4] > n[2]) if w * 0.8 < m[0] < w and 0 < m[1] < h * 0.15]
+        if corner and tries % 2 == 0:
+            return corner[-1]
+        return (w * 0.945, h * (0.098 if self.kind == 'iPhone' else 0.032))
 
     def settle(self):
         """Waits until the buttons of the home screen have kept their places for longer than the opening leaves them alone. Until then they are on their way, and the app is still busy starting."""
@@ -192,7 +214,7 @@ class Phone:
 
     def move(self, screen, w, slot, kind, dealt, cells):
         piece, board = middle(box(screen, f'piece-{slot}')), box(screen, 'board')
-        turns, x, y = drop(board, w, 1, kind, dealt, cells)
+        turns, x, y = drop(board, w, 1, kind, dealt, cells, piece)
         for _ in range(turns):
             self.tap(*piece)
             time.sleep(0.3)
@@ -220,6 +242,9 @@ def play(kind, port):
     begin = time.time()
 
     def check(name, f):
+        # ONLY='reminders|an ad' plays just these steps.
+        if not re.search(os.environ.get('ONLY') or '', name):
+            return
         try:
             f()
             print('ok  ', name, flush=True)
@@ -413,7 +438,8 @@ def play(kind, port):
         """Someone who played an older version gets this one."""
         save = p.stored(old_save(version))
         p.open()
-        # The first reward comes at once, because more than three levels are solved.
+        # Nobody was told about their data before version 7. The first reward comes right after, because more than three levels are solved.
+        p.press('^Continue$')
         p.find('^Day 1, ', wait=20)
         p.press('^Collect$', 1.5)
         p.find(r'^Levels\. 12 of')
@@ -461,13 +487,14 @@ def play(kind, port):
     return errors
 
 
-bad = []
-for k, kind in enumerate(KINDS):
-    bad += play(kind, 8100 + k)
-name = os.path.splitext(os.path.basename(APP.rstrip('/')))[0]
-crashes = [f for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*')) if os.path.basename(f).startswith(name)]
-print('crashes:', len(crashes))
-for f in crashes[:2]:
-    print(open(f).read()[:3000])
-print('failed:', failed)
-sys.exit(bool(failed or bad or crashes))
+if __name__ == '__main__':
+    bad = []
+    for k, kind in enumerate(KINDS):
+        bad += play(kind, 8100 + k)
+    name = os.path.splitext(os.path.basename(APP.rstrip('/')))[0]
+    crashes = [f for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*')) if os.path.basename(f).startswith(name)]
+    print('crashes:', len(crashes))
+    for f in crashes[:2]:
+        print(open(f).read()[:3000])
+    print('failed:', failed)
+    sys.exit(bool(failed or bad or crashes))
