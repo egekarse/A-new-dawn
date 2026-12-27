@@ -112,7 +112,7 @@ function Drifting({ v, i, n, height, children }: { v: SharedValue<number>; i: nu
   const step = height / n;
   const move = useAnimatedStyle(() => {
     const at = (i + 0.5 + v.value) % n;
-    const k = Math.min(1, at / n / 0.24, (1 - at / n) / 0.24);
+    const k = Math.min(1, at / 1.1, (n - at) / 1.1);
     return { opacity: Math.max(0.01, 0.44 * k * k * (3 - 2 * k)), transform: [{ translateY: (at - 0.5) * step }] };
   });
   return <Animated.View style={[{ position: 'absolute', left: 0, right: 0, height: step, alignItems: 'center', justifyContent: 'center' }, move]}>{children}</Animated.View>;

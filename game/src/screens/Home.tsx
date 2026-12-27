@@ -218,7 +218,9 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const wait = intro ? AT.end + 600 : 0;
   const wu = Math.min(((plan.d.w - 0.4) * u) / 7, 40);
   const strip = plan.d.h > 1;
-  const arm = Math.round(plan.arm.h / 0.72);
+  /** The pieces in the arm of Endless go a little over the edge where the card widens, as if they fell there. As many as there is room for. */
+  const fall = (plan.arm.h + (wide ? -0.2 : 0.1)) * u;
+  const arm = Math.round(fall / (u * 0.6));
 
   const name = <Logo u={lu} intro={intro} />;
   return (
@@ -263,14 +265,14 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
             </View>
           </Tile>
           <Tile intro={intro} from={{ i: 1, x: 0.6 }} cells={plan.cells.E} u={u} color={coral} label={`${s.endless}. ${endless}`} onPress={() => go({ name: 'endless' })}>
-            <View style={spot(plan.arm, u, 0.12)} pointerEvents="none">
+            <View style={[spot(plan.arm, u, 0.1), { height: fall }]} pointerEvents="none">
               <Drift
-                height={(plan.arm.h - 0.24) * u}
+                height={fall}
                 n={arm}
                 wait={wait}
                 piece={(i) => (
                   <View style={{ transform: [{ rotate: `${(i % 2) * 90}deg` }] }}>
-                    <Glyph shape={FALL[i % FALL.length]!} size={u * 0.5} look="paper" ink={t.onPaper} />
+                    <Glyph shape={FALL[i % FALL.length]!} size={u * 0.47} look="paper" ink={t.onPaper} />
                   </View>
                 )}
               />
