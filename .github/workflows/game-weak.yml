@@ -1,0 +1,49 @@
+name: Game on a slowed phone
+
+# Only on the branch that measures. APKs come from other builds of this repository, by commit.
+on:
+  push:
+    paths: ['game/tools/weak*.py', '.github/workflows/game-weak.yml']
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  weak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [c0e2195, d7de1e6]
+        speed: [6400, 3200]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the APK and the processor test
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tipatip-apk&per_page=100" --jq "[.artifacts[]|select((.workflow_run.head_sha|startswith(\"${{ matrix.app }}\")) and .expired==false)][0].id")
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > apk.zip && unzip -q apk.zip && ls -l *.apk
+          git clone -q --depth 1 https://github.com/eembc/coremark cm
+          cd cm && gcc -O2 -static -Ilinux -Iposix -I. -DFLAGS_STR='"-O2"' -DITERATIONS=0 -DPERFORMANCE_RUN=1 core_list_join.c core_main.c core_matrix.c core_state.c core_util.c posix/core_portme.c -o ../coremark -lrt
+          lscpu | grep Model
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      # 720 x 1280, 3 GB: a cheap phone.
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Galaxy Nexus
+          cores: 4
+          ram-size: 3072M
+          disable-animations: false
+          script: python3 game/tools/weak.py tipatip.apk ${{ matrix.speed }}
+      - if: always()
+        run: pip install -q perfetto && python3 game/tools/weak-read.py weak
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'weak-${{ matrix.app }}-${{ matrix.speed }}', path: weak, retention-days: 14 }
