@@ -10,6 +10,9 @@ export type Settings = {
   lang: 'system' | 'en' | 'tr';
   sound: boolean;
   music: boolean;
+  /** How loud, from 0 to 1. The switches above stay on their own, so that a tap brings the last loudness back. */
+  soundLevel: number;
+  musicLevel: number;
   haptics: boolean;
   numbers: boolean;
   calm: boolean;
@@ -69,7 +72,7 @@ export type Data = {
 
 const FRESH: Data = {
   v: 1,
-  settings: { lang: 'system', sound: true, music: true, haptics: true, numbers: false, calm: false, remind: false, offers: false, cloud: true, demo: false },
+  settings: { lang: 'system', sound: true, music: true, soundLevel: 1, musicLevel: 1, haptics: true, numbers: false, calm: false, remind: false, offers: false, cloud: true, demo: false },
   solved: [],
   stars: [],
   album: {},
@@ -137,6 +140,9 @@ export function update(change: Partial<Data> | ((d: Data) => Partial<Data>)) {
   listeners.forEach((l) => l());
   timer ??= setTimeout(save, 250);
 }
+
+/** What a player hears of a level: the ear takes half the power for almost as loud. */
+export const gainOf = (level: number) => Math.max(0, Math.min(1, level)) ** 2;
 
 export const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) => update((d) => ({ settings: { ...d.settings, [k]: v } }));
 

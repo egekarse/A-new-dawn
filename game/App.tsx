@@ -21,7 +21,7 @@ import { ShopScreen } from './src/screens/Shop';
 import { SettingsScreen } from './src/screens/Settings';
 import { music } from './src/music';
 import { play, prepareSounds } from './src/sound';
-import { flush, getData, load, useStore } from './src/store';
+import { gainOf, flush, getData, load, useStore } from './src/store';
 import { billing } from './src/shop/billing';
 import { offer } from './src/shop/offer';
 import { cloud } from './src/cloud/cloud';
@@ -111,6 +111,7 @@ export default function App() {
   useEffect(() => {
     prepareSounds();
     load().then(() => {
+      music.loud(gainOf(getData().settings.musicLevel));
       if (opening && getData().settings.music) music.ready();
       setLoaded(true);
       billing.start();
@@ -137,6 +138,9 @@ export default function App() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
+  useEffect(() => {
+    if (ready && settings.music) music.loud(gainOf(settings.musicLevel));
+  }, [ready, settings.music, settings.musicLevel]);
   // Not before it is ready: music that is already there goes on while Android builds the window again. The opening starts it by itself.
   useEffect(() => {
     if (ready && !opening) music.want(settings.music);

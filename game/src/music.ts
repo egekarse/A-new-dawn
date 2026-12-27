@@ -32,6 +32,8 @@ const now = { wanted: false, ad: false, away: false, /** A browser plays nothing
 let player: AudioPlayer | null = null;
 let on = false;
 let level = 0;
+/** The player's own choice, on top of all that. */
+let gain = 1;
 /** It is loaded for the opening, which has not begun yet. */
 let first = false;
 let fading: ReturnType<typeof setInterval> | undefined;
@@ -42,7 +44,8 @@ function fade(p: AudioPlayer, to: number, ms: number, then = () => {}, stay = 0)
   const [from, begun] = [level, Date.now() + stay];
   const step = () => {
     const k = ms ? Math.max(0, Math.min(1, (Date.now() - begun) / ms)) : 1;
-    p.volume = level = from + (to - from) * k;
+    level = from + (to - from) * k;
+    p.volume = level * gain;
     if (k < 1) return;
     clearInterval(fading);
     then();
@@ -81,13 +84,13 @@ function plain() {
   if (!player) return;
   player.replace(TUNE);
   player.loop = true;
-  player.volume = level;
+  player.volume = level * gain;
 }
 
 function start() {
   on = true;
   const p = player ?? load(TUNE);
-  p.volume = level;
+  p.volume = level * gain;
   p.play();
   return p;
 }
@@ -153,6 +156,11 @@ export const music = {
       clearTimeout(id);
       if (begun && on) fade(p!, LOUD, GO);
     };
+  },
+  /** 1 is as loud as it was made. */
+  loud: (to: number) => {
+    gain = to;
+    if (player) player.volume = level * gain;
   },
   want: (yes: boolean) => {
     now.wanted = yes;

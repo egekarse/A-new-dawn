@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { SoundName } from './soundFiles';
 
 const phone = vi.hoisted(() => ({ on: true, players: 0, heard: [] as unknown[] }));
-vi.mock('./store', () => ({ getData: () => ({ settings: { sound: phone.on } }) }));
+vi.mock('./store', () => ({ gainOf: (level: number) => level, getData: () => ({ settings: { sound: phone.on, soundLevel: 1 } }) }));
 vi.mock('./soundFiles', async () => {
   const { readFileSync } = await import('node:fs');
   const names = [...readFileSync(new URL('./soundFiles.ts', import.meta.url), 'utf8').matchAll(/^ {2}(\w+): require/gm)].map((m) => m[1]!);

@@ -36,6 +36,8 @@ it('gives nobody music who had the sound off before there was any', async () => 
   expect((await start({ v: 1, settings: { sound: true } })).settings.music).toBe(true);
   expect((await start({ v: 1, settings: { sound: false, music: true } })).settings.music).toBe(true);
   expect((await start({ v: 1 })).settings.music).toBe(true);
+  // The bars came later. A save from before is as loud as it was.
+  expect((await start({ v: 1, settings: { sound: false, music: true } })).settings).toMatchObject({ sound: false, soundLevel: 1, musicLevel: 1 });
 });
 it('leaves out what is broken and keeps the rest', async () => {
   const cut = (g: Game) => ({ ...g, cells: g.cells.slice(3) });

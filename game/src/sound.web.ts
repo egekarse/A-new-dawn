@@ -1,6 +1,6 @@
 import { Asset } from 'expo-asset';
 import { SOUNDS, type SoundName } from './soundFiles';
-import { getData } from './store';
+import { gainOf, getData } from './store';
 
 /** Web Audio keeps the delay short and lets sounds overlap. Browsers allow it only after the first touch. */
 let ctx: AudioContext | null = null;
@@ -35,6 +35,8 @@ export function play(name: SoundName) {
   if (ctx.state === 'suspended') void ctx.resume();
   const node = ctx.createBufferSource();
   node.buffer = buffer;
-  node.connect(ctx.destination);
+  const loud = ctx.createGain();
+  loud.gain.value = gainOf(getData().settings.soundLevel);
+  node.connect(loud).connect(ctx.destination);
   node.start();
 }

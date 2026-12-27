@@ -1,6 +1,6 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { SOUNDS, type SoundName } from './soundFiles';
-import { getData } from './store';
+import { gainOf, getData } from './store';
 
 /** Every player keeps a decoder of the phone, and Android has about 32 of them for all apps. So only what answers a finger or a
     match has players of its own, and two where it comes in quick succession, so that a repeat does not cut the first one off. */
@@ -49,6 +49,7 @@ export function play(name: SoundName) {
   const p = own.get(name);
   const player = p ? p.players[p.i]! : borrow(name);
   if (p) p.i = (p.i + 1) % p.players.length;
+  player.volume = gainOf(getData().settings.soundLevel);
   player.seekTo(0).catch(() => {});
   player.play();
 }

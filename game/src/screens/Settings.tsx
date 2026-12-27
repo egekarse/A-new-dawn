@@ -1,10 +1,14 @@
 import Constants from 'expo-constants';
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Image, Linking, Platform, Pressable, View } from 'react-native';
+import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { DEMO } from '../demo';
 import { feel, pressed as answer } from '../feel';
 import { fill, useStrings, turkishHere } from '../i18n';
-import { resetProgress, setSetting, useStore, type Settings } from '../store';
+import { gainOf, getData, resetProgress, setSetting, useStore, type Settings } from '../store';
+import { music } from '../music';
 import { play, ready } from '../sound';
 import { cloud } from '../cloud/cloud';
 import type { Player } from '../cloud/types';
@@ -15,7 +19,7 @@ import { Btn, Drawer, Slab, Toggle } from '../ui/controls';
 import { Icon, type IconName } from '../ui/Icon';
 import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
-import { edgeOf, useTheme } from '../ui/theme';
+import { edgeOf, offColor, useTheme } from '../ui/theme';
 import type { Go } from './nav';
 import { Rules } from '../ui/Rules';
 import { Page } from './Page';
@@ -64,38 +68,146 @@ function Flag({ label, note, value, onPick }: { label: string; note?: string; va
   );
 }
 
-/** Sound, music or vibration: a big key, in colour while it is on. */
-function Key({ k, icon, label, color }: { k: 'sound' | 'music' | 'haptics'; icon: IconName; label: string; color: string }) {
+/** The sign of a row, on a little key in its colour. Crossed out and pale while it is off. */
+function Sign({ icon, color, on, deep = 3 }: { icon: IconName; color: string; on: boolean; deep?: number }) {
+  const t = useTheme();
+  return (
+    <Slab face={on ? color : t.surface} edge={on ? undefined : t.under} r={13} deep={deep} style={{ width: 46, height: 43, marginTop: 3 - deep, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ opacity: on ? 1 : 0.6 }}>
+        <Icon name={icon} size={27} color={on ? t.onPaper : t.soft} />
+      </View>
+      {!on && <View style={{ position: 'absolute', width: 34, height: 7, borderRadius: 4, borderWidth: 2, borderColor: t.surface, backgroundColor: t.card[1], transform: [{ rotate: '45deg' }] }} />}
+    </Slab>
+  );
+}
+
+const KNOB = 30;
+
+/** Sound or music with a bar. The sign turns it off, and back on as loud as it was. */
+function Loud({ k, icon, label, color }: { k: 'sound' | 'music'; icon: IconName; label: string; color: string }) {
   const t = useTheme();
   const on = useStore((d) => d.settings[k]);
-  const was = useRef(on);
+  const level = useStore((d) => d.settings[`${k}Level`]);
+  const shown = on ? level : 0;
+  const v = useSharedValue(shown);
+  const w = useSharedValue(0);
+  const held = useSharedValue(0);
+  /** Where the bar stood before the finger came, for when it is pulled down to nothing. */
+  const before = useRef(level);
   useEffect(() => {
-    if (was.current !== on) play(on ? 'on' : 'off');
-    was.current = on;
-  }, [on]);
+    if (!held.value) v.value = withTiming(shown, { duration: 160 });
+  }, [shown, v, held]);
+  const grab = () => (before.current = level);
+  const slide = (x: number) => {
+    if (k !== 'music') return;
+    if (x > 0 && !getData().settings.music) (setSetting('musicLevel', x), setSetting('music', true));
+    music.loud(gainOf(x));
+  };
+  const set = (x: number) => {
+    const to = Math.round(x * 100) / 100;
+    setSetting(`${k}Level`, to > 0.03 ? to : before.current);
+    setSetting(k, to > 0.03);
+    feel.key();
+    if (to > 0.03 && k === 'sound') play('on');
+    held.value = 0;
+    v.value = withTiming(to > 0.03 ? to : 0, { duration: 120 });
+  };
+  const turn = () => {
+    setSetting(k, !on);
+    feel.key();
+    if (!on && k === 'sound') play('on');
+  };
+  const at = (x: number) => {
+    'worklet';
+    return Math.max(0, Math.min(1, (x - KNOB / 2) / Math.max(1, w.value - KNOB)));
+  };
+  // The page scrolls under a finger that goes up or down.
+  const pan = usePanGesture({
+    activeOffsetX: [-6, 6],
+    failOffsetY: [-12, 12],
+    maxPointers: 1,
+    onActivate: (e) => {
+      'worklet';
+      held.value = 1;
+      v.value = at(e.x);
+      scheduleOnRN(grab);
+    },
+    onUpdate: (e) => {
+      'worklet';
+      if (!held.value) return;
+      v.value = at(e.x);
+      scheduleOnRN(slide, v.value);
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (held.value) scheduleOnRN(set, at(e.x));
+    },
+  });
+  const tap = useTapGesture({
+    maxDuration: 1200,
+    onDeactivate: (e) => {
+      'worklet';
+      if (!e.canceled) scheduleOnRN(set, at(e.x));
+    },
+  });
+  const gesture = useCompetingGestures(pan, tap);
+  const fill = useAnimatedStyle(() => ({ width: KNOB + v.value * Math.max(0, w.value - KNOB) }));
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: v.value * Math.max(0, w.value - KNOB) }] }));
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11 }}>
+      <Pressable onPress={turn} accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: on }} hitSlop={8}>
+        {({ pressed }) => <Sign icon={icon} color={color} on={on} deep={pressed ? 1 : 3} />}
+      </Pressable>
+      <View style={{ flex: 1 }}>
+        <Txt kind="button" style={{ fontSize: 16, lineHeight: 20 }}>
+          {label}
+        </Txt>
+        <GestureDetector gesture={gesture}>
+          <View
+            onLayout={(e) => (w.value = e.nativeEvent.layout.width)}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={label}
+            accessibilityValue={{ min: 0, max: 100, now: Math.round(shown * 100) }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(e) => {
+              before.current = level;
+              set(Math.max(0, Math.min(1, shown + (e.nativeEvent.actionName === 'increment' ? 0.1 : -0.1))));
+            }}
+            style={{ height: 40, justifyContent: 'center' }}
+          >
+            <View style={{ height: 18, borderRadius: 9, backgroundColor: offColor(t), overflow: 'hidden' }}>
+              <Animated.View style={[{ height: 18, borderRadius: 9, backgroundColor: color }, fill]} />
+            </View>
+            <Animated.View style={[{ position: 'absolute', left: 0, width: KNOB }, knob]}>
+              <Slab face="#FFFFFF" edge={edgeOf(color)} r={KNOB / 2} deep={3} style={{ height: KNOB, borderWidth: 3, borderColor: color }} />
+            </Animated.View>
+          </View>
+        </GestureDetector>
+      </View>
+    </View>
+  );
+}
+
+function Vibration({ color }: { color: string }) {
+  const s = useStrings();
+  const on = useStore((d) => d.settings.haptics);
   return (
     <Pressable
       onPress={() => {
-        setSetting(k, !on);
+        setSetting('haptics', !on);
         feel.key();
       }}
       accessibilityRole="switch"
-      accessibilityLabel={label}
+      accessibilityLabel={s.haptics}
       accessibilityState={{ checked: on }}
-      style={{ flex: 1 }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 11 }}
     >
-      {({ pressed }) => (
-        // A key that is off lies lower.
-        <Slab face={on ? color : t.surface} edge={on ? undefined : t.under} deep={pressed ? 1 : on ? 4 : 2} style={{ height: 96, marginTop: pressed ? 3 : on ? 0 : 2, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-          <View style={{ opacity: on ? 1 : 0.6 }}>
-            <Icon name={icon} size={38} color={on ? t.onPaper : t.soft} />
-          </View>
-          {!on && <View style={{ position: 'absolute', top: 31, width: 44, height: 8, borderRadius: 4, borderWidth: 2, borderColor: t.surface, backgroundColor: t.card[1], transform: [{ rotate: '45deg' }] }} />}
-          <Txt kind="small" center color={on ? t.onPaper : t.ink} numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ fontSize: 14.5, lineHeight: 18 }}>
-            {label}
-          </Txt>
-        </Slab>
-      )}
+      <Sign icon="vibration" color={color} on={on} />
+      <Txt kind="button" style={{ flex: 1, fontSize: 16 }}>
+        {s.haptics}
+      </Txt>
+      <Toggle on={on} />
     </Pressable>
   );
 }
@@ -131,14 +243,38 @@ function Danger({ children }: { children: ReactNode }) {
   const t = useTheme();
   const s = useStrings();
   return (
-    <View style={{ marginTop: 14, borderWidth: 2, borderColor: RED, borderRadius: 20, paddingHorizontal: 14, paddingTop: 22, paddingBottom: 14 }}>
-      <View style={{ position: 'absolute', top: -13, left: 0, right: 0, alignItems: 'center' }}>
-        <Txt kind="small" accessibilityRole="header" color={RED} style={{ fontSize: 15, lineHeight: 24, paddingHorizontal: 10, backgroundColor: t.bg }}>
+    <View style={{ alignSelf: 'center', marginTop: 10, borderWidth: 1.5, borderColor: RED, borderRadius: 14, paddingHorizontal: 12, paddingTop: 7, paddingBottom: 3 }}>
+      <View style={{ position: 'absolute', top: -10, left: 0, right: 0, alignItems: 'center' }}>
+        <Txt kind="small" accessibilityRole="header" color={RED} style={{ fontSize: 12.5, lineHeight: 18, paddingHorizontal: 7, backgroundColor: t.bg }}>
           {s.danger}
         </Txt>
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{children}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 8 }}>{children}</View>
     </View>
+  );
+}
+
+/** Looks small, but the finger gets a full height of 46. */
+function Delete({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        answer();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ minHeight: 46, justifyContent: 'center' }}
+    >
+      {({ pressed }) => (
+        <Slab face={RED} r={10} deep={pressed ? 0 : 2} style={{ marginTop: pressed ? 2 : 0, minHeight: 30, paddingHorizontal: 13, paddingVertical: 5, justifyContent: 'center' }}>
+          <Txt kind="small" center color={t.onPaper} style={{ fontSize: 13.5, lineHeight: 18 }}>
+            {label}
+          </Txt>
+        </Slab>
+      )}
+    </Pressable>
   );
 }
 
@@ -281,11 +417,6 @@ export function SettingsScreen({ go }: { go: Go }) {
       <Page title={s.settings} go={go} max={480}>
         <View style={{ gap: 14 }}>
           <CloudCard {...save} />
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Key k="sound" icon="sound" label={s.sound} color={t.card[3]!} />
-            <Key k="music" icon="music" label={s.music} color={t.card[5]!} />
-            {Platform.OS !== 'web' && <Key k="haptics" icon="vibration" label={s.haptics} color={t.card[1]!} />}
-          </View>
           {remind.can && (
             <>
               <Group>
@@ -295,6 +426,11 @@ export function SettingsScreen({ go }: { go: Go }) {
               {TEST_SHOP && v.remind && <Btn label={s.remindTry} quiet onPress={remind.sample} />}
             </>
           )}
+          <Group>
+            <Loud k="sound" icon="sound" label={s.sound} color={t.card[3]!} />
+            <Loud k="music" icon="music" label={s.music} color={t.card[5]!} />
+            {Platform.OS !== 'web' && <Vibration color={t.card[1]!} />}
+          </Group>
           <Group>
             {flag(s.numbers, 'numbers')}
             {flag(s.calm, 'calm')}
@@ -309,8 +445,8 @@ export function SettingsScreen({ go }: { go: Go }) {
             {choices && <Tile label={s.adChoices} onPress={choices} />}
           </View>
           <Danger>
-            <Btn label={s.reset} color={RED} onPress={() => setAsk(true)} style={{ flexGrow: 1, flexBasis: '46%' }} />
-            {save.state === 'on' && !save.cleared && <Btn label={s.cloudClear} color={RED} onPress={save.clear} style={{ flexGrow: 1, flexBasis: '46%' }} />}
+            <Delete label={s.reset} onPress={() => setAsk(true)} />
+            {save.state === 'on' && !save.cleared && <Delete label={s.cloudClear} onPress={save.clear} />}
           </Danger>
         </View>
         <Txt kind="small" center style={{ marginTop: 16 }} suppressHighlighting onPress={DEMO ? knock : undefined}>
