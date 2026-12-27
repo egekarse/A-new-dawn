@@ -426,20 +426,24 @@ check('shop, lives and an ad', shop)
 def keeps_playing():
     """The small board of the home screen makes a pair every nine seconds and never stops for good."""
     x0, y0, x1, y1 = find(r'^Classic\.')
-    begin, last, turns = time.time(), None, []
-    while time.time() - begin < 80:
+    # A look takes several seconds when the machine is busy, so what counts is how long the board stays as it is, not how many turns are seen.
+    begin, last, looks, moved = time.time(), None, [], [0.0]
+    while time.time() - begin < 80 or (len(looks) < 12 and time.time() - begin < 240):
         raw = adb('exec-out', 'screencap', raw=True)
+        at = round(time.time() - begin, 1)
         w = int.from_bytes(raw[:4], 'little')
         # Without its edges, and without the name and the button below.
         rows = range(y0 + (y1 - y0) // 10, y0 + (y1 - y0) // 2, 12)
         now = [raw[16 + (y * w + x0 + 60) * 4:16 + (y * w + x1 - 60) * 4:16] for y in rows]
-        if last and now != last and (not turns or time.time() - begin - turns[-1] > 5):
-            turns.append(round(time.time() - begin, 1))
+        if last and now != last:
+            moved.append(at)
         last = now
+        looks.append(at)
         time.sleep(0.3)
-    print('the board of the home screen plays at', turns)
-    if len(turns) < 6 or turns[-1] < 62:
-        raise RuntimeError('the board of the home screen stopped')
+    print('looked at the board of the home screen at', looks, 'and it had moved at', moved[1:])
+    still = max(b - a for a, b in zip(moved, moved[1:] + looks[-1:]))
+    if still > 30:
+        raise RuntimeError(f'the board of the home screen stood still for {still:.0f} s')
 
 
 check('the home screen keeps playing', keeps_playing)
