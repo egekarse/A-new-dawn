@@ -1,8 +1,8 @@
 /** Signs in one colour, and the painted pictures that stand for the same things. Star, bell, calendar, scissors, cog and copy come from Lucide (ISC licence, lucide.dev). */
 import { memo } from 'react';
 import { Image, Text, View } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
-import type { ArtName } from './art';
+import Svg, { Path, SvgXml } from 'react-native-svg';
+import { ART, type ArtName } from './art';
 import { PICTURES } from './pictures';
 import { FONT, THEME, useTheme } from './theme';
 
