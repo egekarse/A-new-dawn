@@ -1,3 +1,4 @@
+import AppTrackingTransparency
 import ExpoModulesCore
 import GoogleMobileAds
 
@@ -8,6 +9,23 @@ public class AdIdModule: Module {
 
     AsyncFunction("off") { () -> Void in
       MobileAds.shared.requestConfiguration.setPublisherFirstPartyIDEnabled(false)
+    }.runOnQueue(.main)
+
+    // Apple's question, once in the life of the app. Everything but a yes, also no answer yet, turns on limited ads: AdMob then uses no ids. It reads the key by itself.
+    AsyncFunction("track") { (ask: Bool, promise: Promise) in
+      let settle = { (yes: Bool) in
+        if yes {
+          UserDefaults.standard.removeObject(forKey: "gad_has_consent_for_cookies")
+        } else {
+          UserDefaults.standard.set(0, forKey: "gad_has_consent_for_cookies")
+        }
+        promise.resolve(yes)
+      }
+      if ask && ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
+        ATTrackingManager.requestTrackingAuthorization { settle($0 == .authorized) }
+      } else {
+        settle(ask && ATTrackingManager.trackingAuthorizationStatus == .authorized)
+      }
     }.runOnQueue(.main)
   }
 }

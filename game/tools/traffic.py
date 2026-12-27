@@ -1,15 +1,15 @@
-"""Reads what the game sends over the network on an iPhone simulator, with and without the own id of AdMob.
+"""Reads what the game sends over the network on an iPhone simulator, after a no and after a yes to Apple's tracking question.
 
 Needs a Mac, mitmdump and WebDriverAgent (see .github/workflows/game-traffic.yml):
-    python3 tools/traffic.py off.app on.app ../driver/out
+    python3 tools/traffic.py built.app ../driver/out
 
-Every build is started three times: new, again, and after it was removed and put back. What stays the same between the first two
+For each answer the game is started three times: new, again, and after it was removed and put back. What stays the same between the first two
 and changes with the third can tell one player from another. Values are printed shortened. They belong to a simulator with test ads.
 """
 import collections, glob, json, os, plistlib, re, subprocess, sys, time, urllib.parse
 
-APPS, DRIVER = {'off': sys.argv[1], 'on': sys.argv[2]}, sys.argv[3]
-sys.argv = [sys.argv[0], APPS['off'], DRIVER, 'iPhone']
+APP, DRIVER = sys.argv[1:3]
+sys.argv = [sys.argv[0], APP, DRIVER, 'iPhone']
 import iphone
 from iphone import PKG, Phone, middle, simctl
 from plays import day_save
@@ -73,8 +73,8 @@ def prefs(p):
 
 p = None
 runs, direct, saved = {}, {}, {}
-name = os.path.splitext(os.path.basename(APPS['off'].rstrip('/')))[0]
-for build in ('off', 'on'):
+name = os.path.splitext(os.path.basename(APP.rstrip('/')))[0]
+for answer in ('no', 'yes'):
     for time_ in ('new', 'again', 'put back'):
         begin = sum(1 for _ in open(FLOW)) if os.path.exists(FLOW) else 0
         if not p:
@@ -82,24 +82,26 @@ for build in ('off', 'on'):
         elif time_ != 'again':
             simctl('terminate', p.id, PKG)
             simctl('uninstall', p.id, PKG)
-            r = simctl('install', p.id, APPS[build])
+            r = simctl('install', p.id, APP)
             assert not r.returncode, r.stderr
             p.open()
         p.stored(day_save(time.strftime('%Y-%m-%d'), 3))
         p.open()
         p.press('^Watch an ad to double your reward$', 0)
         seen = set()
+        asked = False
         for i in range(25):
             seen |= sockets(name)
+            asked = asked or p.tracking(answer == 'yes')
             time.sleep(1)
-        p.shot(f'{build}-{time_}')
-        saved[build, time_] = prefs(p)
+        p.shot(f'{answer}-{time_}')
+        saved[answer, time_] = prefs(p)
         simctl('terminate', p.id, PKG)
         time.sleep(4)
-        run = (build, time_)
+        run = (answer, time_)
         runs[run] = [json.loads(l) for l in open(FLOW)][begin:]
         direct[run] = {s for s in seen if not re.search(r'(127\.0\.0\.1|\[::1\])', s[1])}
-        print('==', *run, len(runs[run]), 'requests', flush=True)
+        print('==', *run, len(runs[run]), 'requests, asked:', asked, flush=True)
 p.driver.terminate()
 
 short = lambda v: v if len(v) < 70 else v[:50] + f'… ({len(v)})'
@@ -108,11 +110,11 @@ for run, rs in runs.items():
     print(run, dict(collections.Counter(r['host'] for r in rs)))
     print('   past the proxy:', sorted(direct[run]))
 
-for build in ('off', 'on'):
-    print(f'\n#### VALUES, own id {build}: name, new | again | put back')
+for answer in ('no', 'yes'):
+    print(f'\n#### VALUES, tracking {answer}: name, new | again | put back')
     table = collections.defaultdict(lambda: collections.defaultdict(set))
     for (b, t), rs in runs.items():
-        if b == build:
+        if b == answer:
             for r in rs:
                 if not re.search(APPLE, r['host']):
                     where = r['host'] + re.sub(r'\d{5,}', 'N', urllib.parse.urlsplit(r['url']).path)[:60]
@@ -124,10 +126,10 @@ for build in ('off', 'on'):
         mark = 'PLAYER' if both - c else 'same' if both else ''
         print(f'{mark:7}{where} {k}: ' + ' | '.join('; '.join(short(v) for v in sorted(x)[:2]) or '-' for x in (a, b, c)))
 
-print('\n#### ONLY IN ONE BUILD (Google ad requests)')
-names = {b: {(r['host'], k) for (x, _), rs in runs.items() if x == b for r in rs if not re.search(APPLE, r['host']) for k, _ in values(r)} for b in APPS}
-print('only with the id on: ', sorted(names['on'] - names['off']))
-print('only with the id off:', sorted(names['off'] - names['on']))
+print('\n#### ONLY AFTER ONE ANSWER (Google ad requests)')
+names = {b: {(r['host'], k) for (x, _), rs in runs.items() if x == b for r in rs if not re.search(APPLE, r['host']) for k, _ in values(r)} for b in ('no', 'yes')}
+print('only after a yes:', sorted(names['yes'] - names['no']))
+print('only after a no: ', sorted(names['no'] - names['yes']))
 
 print('\n#### KEPT ON THE PHONE')
 for run, files in saved.items():

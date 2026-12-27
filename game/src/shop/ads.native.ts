@@ -1,4 +1,4 @@
-/** AdMob. Asks for ads that do not follow people around, so iPhones need no tracking question; the consent form appears only where the law wants it. */
+/** AdMob. Asks for ads that do not go by what people do elsewhere. The consent form appears only where the law wants it. On an iPhone Apple's tracking question comes after it, before the first ad: AdMob uses the phone's ids for ads, and Apple counts that as tracking. Whoever says no gets limited ads and the same game. */
 import { type NativeModule, requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -24,8 +24,11 @@ const fresh = (s?: Slot) => !!s && Date.now() - s.at < 55 * 60_000;
 /** Both kinds of ad take the same listener, but TypeScript cannot see that through the union. */
 const on = (ad: RewardedAd | InterstitialAd, type: AdEventType, f: () => void) => (ad as InterstitialAd).addAdEventListener(type, f);
 
-/** Our own module: AdMob makes up an id for each player of our apps unless it is told not to, and Apple may count that as tracking. */
-const ownId = requireOptionalNativeModule<NativeModule & { off(): Promise<void> }>('AdId');
+/** Our own module. off: AdMob makes up an id for each player of our apps unless it is told not to. track, only on iPhones: puts Apple's question if it was never answered, and switches AdMob to limited ads, which use no ids, for everyone who has not said yes. With false it does not ask and takes it for a no. */
+const ownId = requireOptionalNativeModule<NativeModule & { off(): Promise<void>; track(ask: boolean): Promise<boolean> }>('AdId');
+
+/** Whoever has already refused storage on the phone in the consent form is not asked again by Apple. */
+const refused = async () => (await AdsConsent.getGdprApplies()) && !(await AdsConsent.getPurposeConsents()).startsWith('1');
 
 /** Pretends to be in Europe, where the consent form has to come up. */
 let abroad = false;
@@ -39,7 +42,10 @@ function start(): Promise<boolean> {
     if (!info.canRequestAds) return false;
     await mobileAds().setRequestConfiguration({ maxAdContentRating: MaxAdContentRating.PG });
     // An iPhone takes this at any time, and the start already talks to Google. Android refuses it before the start.
-    if (Platform.OS === 'ios') await ownId?.off();
+    if (Platform.OS === 'ios') {
+      await ownId?.off();
+      await ownId?.track(!(await refused().catch(() => false)));
+    }
     await mobileAds().initialize();
     if (Platform.OS === 'android') await ownId?.off().catch(() => {});
     return true;

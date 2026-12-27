@@ -109,6 +109,18 @@ class Phone:
         short = json.load(open(manifest)).get(key)
         return json.loads(short) if short else json.load(open(big))
 
+    def tracking(self, yes):
+        """Answers Apple's tracking question if it is up."""
+        try:
+            if 'track' not in (self.call('GET', self.session + '/alert/text') or '').lower():
+                return False
+        except RuntimeError:
+            return False
+        self.shot('tracking')
+        self.call('POST', self.session + ('/alert/accept' if yes else '/alert/dismiss'), {'name': 'Allow' if yes else 'Ask App Not to Track'})
+        time.sleep(1)
+        return True
+
     def see_ad(self, most=150):
         """Google's test ad, to its end, and away with it."""
         begin = time.time()
@@ -118,6 +130,10 @@ class Phone:
                 raise RuntimeError('no ad came')
             # On a slow Mac Google has no ad ready at the first asking. The button says so for a moment, then asks again.
             time.sleep(8)
+            # Whoever says no gets the ad and its reward all the same.
+            if self.tracking(False):
+                print('    said no to tracking', flush=True)
+                continue
             again = [n for n in self.nodes() if n[0] == 'Watch an ad to double your reward' and n[4] > n[2]]
             if again:
                 print('    asks for the ad once more', flush=True)
