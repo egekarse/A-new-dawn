@@ -19,7 +19,7 @@ jobs:
     defaults: { run: { working-directory: game } }
     steps:
       - uses: actions/checkout@v4
-        with: { ref: ce6d49c70ca7c7cedf8a0fc8a646c89c1404271c }
+        with: { ref: 27b138de87b5e0f221d1edd4ce445b6e94d10a70 }
       # A screen that changes each second cannot be read. Until something is bought the clocks tick every fifth second.
       - run: |
           sed -i 's/^    const id = setInterval(() => {$/&\n      if (getData().wallet.freeUntil < Date.now() \&\& Math.floor(Date.now() \/ 1000) % 5) return;/' src/shop/wallet.ts
@@ -48,7 +48,7 @@ jobs:
         include:
           - { app: code, speed: 6400 blind chest, n: 1 }
           - { app: code, speed: 6400 blind chest, n: 2 }
-          - { app: code, speed: 3200 blind chest, n: 1 }
+          - { app: code, speed: 6400 blind chest, n: 3 }
     steps:
       - uses: actions/checkout@v4
       - name: Get the APK and the processor test

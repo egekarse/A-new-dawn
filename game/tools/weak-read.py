@@ -1,5 +1,5 @@
 """Reads the traces of weak.py:  python3 tools/weak-read.py weak   (pip install perfetto)"""
-import glob, os, sys
+import glob, os, re, sys
 from perfetto.trace_processor import TraceProcessor
 
 PKG = 'com.aegeanworks.tipatip'
@@ -63,6 +63,14 @@ def read(f):
     for who, cond in (('main', 't.is_main_thread'), ('RenderThread', "t.name='RenderThread'")):
         top = q(f"select s.name n, count(*) c, sum(s.dur - coalesce((select sum(k2.dur) from slice k2 where k2.parent_id=s.id),0)) d from slice s join thread_track k on s.track_id=k.id join thread t using(utid) where t.upid in {me} and {cond} and s.dur>0 group by s.name order by d desc limit 12")
         print(f'  {who} own time ms:', '; '.join(f'{r.n[:44]} {r.d / 1e6:.0f}/{r.c}' for r in top))
+    # What the main thread does between the touch and the first second of a show.
+    if 'full-set' in f or 'big-haul' in f:
+        for a, b in ((1.2, 1.9), (1.9, 2.6), (2.6, 3.4)):
+            sums = {}
+            for r in q(f"select s.name n, s.dur - coalesce((select sum(k2.dur) from slice k2 where k2.parent_id=s.id),0) d from slice s join thread_track k on s.track_id=k.id join thread t using(utid) where t.upid in {me} and t.is_main_thread and s.dur>0 and s.ts between {end.a + int(a * 1e9)} and {end.a + int(b * 1e9)}"):
+                n = re.sub(r'\d+', '', r.n)[-60:]
+                sums[n] = (sums.get(n, (0, 0))[0] + r.d / 1e6, sums.get(n, (0, 0))[1] + 1)
+            print(f'  main {a}-{b} s:', '; '.join(f'{n} {d:.0f}/{c}' for n, (d, c) in sorted(sums.items(), key=lambda x: -x[1][0])[:9]))
     tp.close()
 
 
