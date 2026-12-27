@@ -5,6 +5,8 @@ on:
   push:
     paths: ['game/src/**', 'game/assets/**', 'game/modules/**', 'game/App.tsx', 'game/app*', 'game/package*.json', 'game/tools/iphone.py', '.github/workflows/game-iphone.yml', '!game/**/*.test.ts']
   workflow_dispatch:
+    inputs:
+      only: { description: 'Only the steps whose names match, such as an ad', default: '' }
 
 permissions:
   contents: read
@@ -21,7 +23,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     defaults: { run: { working-directory: game } }
-    env: { EXPO_PUBLIC_TEST_SHOP: '1' }
+    env: { EXPO_PUBLIC_TEST_SHOP: '1', ONLY: '${{ inputs.only }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

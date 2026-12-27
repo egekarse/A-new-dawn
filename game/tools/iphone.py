@@ -110,11 +110,19 @@ class Phone:
         begin = time.time()
         home = lambda seen: any(re.search(r'^(Collect$|Endless\.)', n[0]) and n[4] > n[2] for n in seen)
         while home(self.nodes()):
-            if time.time() - begin > 30:
+            if time.time() - begin > 150:
                 raise RuntimeError('no ad came')
-            time.sleep(1)
+            # On a slow Mac Google has no ad ready at the first asking. The button says so for a moment, then asks again.
+            time.sleep(8)
+            again = [n for n in self.nodes() if n[0] == 'Watch an ad to double your reward' and n[4] > n[2]]
+            if again:
+                print('    asks for the ad once more', flush=True)
+                self.tap(*middle(again[-1][2:]))
+                time.sleep(4)
+        begin = time.time()
         time.sleep(12)
         self.shot('ad-double')
+        tries = 0
         while True:
             seen, at = self.nodes(), time.time() - begin
             if home(seen):
@@ -122,11 +130,21 @@ class Phone:
             if at > most:
                 raise RuntimeError('the ad does not close')
             print(f'    the ad at {at:.0f} s:', [n[:2] for n in seen if n[0]][:12], flush=True)
-            close = [n for n in seen if re.search('(?i)close|dismiss', n[0] + ' ' + n[1]) and n[4] > n[2]]
             # Before its end a tap on the cross only asks whether to leave without the reward.
-            if at > 40 and close:
-                self.tap(*middle(close[-1][2:]))
+            if at > 40:
+                spot = self.cross(seen, tries)
+                print('    touches', [round(v) for v in spot], 'of', [n for n in seen if re.search('(?i)close|dismiss', n[0] + ' ' + n[1])], flush=True)
+                self.tap(*spot)
+                tries += 1
             time.sleep(3)
+
+    def cross(self, seen, tries):
+        """Where to touch to close the ad. Google's consent form waits unseen behind it and has a "close" of its own, so only one in the upper right corner counts; every second time the place where the cross is drawn."""
+        w, h = max(n[4] for n in seen[:3]), max(n[5] for n in seen[:3])
+        corner = [m for m in (middle(n[2:]) for n in seen if re.search('(?i)close|dismiss', n[0] + ' ' + n[1]) and n[4] > n[2]) if w * 0.8 < m[0] < w and 0 < m[1] < h * 0.15]
+        if corner and tries % 2 == 0:
+            return corner[-1]
+        return (w * 0.945, h * (0.098 if self.kind == 'iPhone' else 0.032))
 
     def settle(self):
         """Waits until the buttons of the home screen have kept their places for longer than the opening leaves them alone. Until then they are on their way, and the app is still busy starting."""
@@ -220,6 +238,9 @@ def play(kind, port):
     begin = time.time()
 
     def check(name, f):
+        # ONLY='reminders|an ad' plays just these steps.
+        if not re.search(os.environ.get('ONLY') or '', name):
+            return
         try:
             f()
             print('ok  ', name, flush=True)
