@@ -155,27 +155,69 @@ LOCK = mix((0, tick(0.02, 2600, 8000, 160), 0.6), (0, knock(740, 120, 0.04, 110)
 LID = sweep(0.33, 420, 1900)
 CREAK = LID[: int(SR * 0.2)] * np.minimum(1, (0.2 - t(0.2)) / 0.05)
 save('chest', mix((0.03, LOCK, 0.4), (0.11, LOCK, 0.6), (0.14, LID, 0.35), (0.44, BOX, 0.8), *tune((0.39, 659.26, 0.5), (0.465, 783.99, 0.55), (0.55, 1046.5, 0.7), (0.68, 1318.5, 0.22), (0.75, 1568, 0.2))), 0.5)
-save('pack1', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.8), *tune((0.17, 523.25, 0.55), (0.25, 659.26, 0.6), (0.33, 783.99, 0.75))), 0.42)
-save('pack2', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.85), *tune((0.17, 392, 0.5), (0.245, 523.25, 0.55), (0.32, 659.26, 0.6), (0.395, 783.99, 0.65), (0.47, 1046.5, 0.8))), 0.48)
-save('pack3', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, THUD, 0.8), *tune((0.17, 392, 0.5), (0.235, 523.25, 0.55), (0.3, 659.26, 0.6), (0.365, 783.99, 0.65), (0.43, 1046.5, 0.7), (0.495, 1318.5, 0.75)), *tune(*[(0.6 + k * 0.06, f, 0.22) for k, f in enumerate((1568, 2093, 1568, 2093))])), 0.55)
 
-# The fullest pack is a show of its own (src/ui/Show.tsx): it trembles for 1.7 s, bursts, and then each thing in it is shown.
+# The chests of the shop (src/ui/Show.tsx). They are a celebration, so everything in them climbs: the notes, the wood, the air, and how loud
+# it is, from the first shake to the last heart that lands. Nothing may fall at the end. The notes are those of the A major chord and its
+# scale (written a whole step lower, like all notes here), each pack begins lower and has further to climb.
+LADDER = [196, 220, 246.94, 293.66, 329.63, 392, 440, 493.88, 587.33, 659.26, 783.99, 880, 987.77, 1174.66, 1318.5, 1568, 1760, 1975.53, 2349.32]
+G3, A3, B3, D4, E4, G4, A4, B4, D5, E5, G5, A5, B5, D6, E6, G6, A6, B6, D7 = range(19)
+
+
+def climb(at, gap, steps, soft, loud, sec=1.0):
+    """The notes of the ladder with these numbers, one after the other, each a little louder."""
+    n = max(1, len(steps) - 1)
+    return [(at + i * gap, ring(LADDER[k], sec, 0.8), soft + (loud - soft) * i / n) for i, k in enumerate(steps)]
+
+
+def bump(hz, g=1.0):
+    """Wood that is hit from below: its pitch goes up."""
+    return mix((0, knock(hz, -hz * 0.35, 0.16, 26, 40), g), (0, knock(hz * 2.76, -hz * 0.6, 0.12, 60), 0.5 * g), (0, tick(0.02, 1200, 4000, 160), 0.3 * g))
+
+
+def swell(sec, steps, die=0.35):
+    """A chord that grows until `die` before its end, warm and with a slow shimmer."""
+    x = t(sec)
+    y = sum(np.sin(2 * np.pi * LADDER[k] * UP * d * h * x) / h**1.7 for k in steps for h in (1, 2, 3) for d in (0.9985, 1.0015))
+    y = y / np.abs(y).max() * (1 + 0.12 * np.sin(2 * np.pi * 6 * x))
+    return y * np.minimum(1, x / (sec - die)) ** 1.6 * np.minimum(1, (sec - x) / die)
+
+
+def boom(sec=0.9):
+    """The lid flies open: deep, and going up."""
+    x = t(sec)
+    return mix((0, np.sin(2 * np.pi * (98 * x + 50 * x**2)) * np.exp(-x * 5), 1), (0, noise(sec, 1800, 11000) * np.exp(-x * 6) * np.minimum(1, x / 0.003), 0.3))
+
+
+def shakes(n, first):
+    """One knock for each shake, a step higher each time."""
+    return [(0.03 + i * 0.33, bump(LADDER[first + i * 2] / 2, 1), 0.4 + 0.12 * i) for i in range(n)]
+
+
+# From the first shake to the light and what leaps out. The light comes after 0.58, 0.58, 0.91 and 1.7 s.
+save('pack1', mix(*shakes(1, D4), (0.3, sweep(0.32, 220, 900), 0.3), (0.56, bump(196), 0.5), *climb(0.56, 0.085, [G4, A4, B4], 0.4, 0.6)), 0.36)
+save('pack2', mix(*shakes(1, D4), (0.25, sweep(0.38, 200, 1100), 0.4), (0.56, boom(0.7), 0.4), *climb(0.56, 0.07, [B3, D4, E4], 0.4, 0.5), *climb(0.8, 0.07, [G4, A4, B4, D5], 0.5, 0.75)), 0.42)
+save('pack3', mix(*shakes(2, B3), (0.35, sweep(0.62, 160, 1200), 0.5), (0.89, boom(), 0.65), *climb(0.89, 0.065, [G3, B3, D4, E4], 0.35, 0.5), *climb(1.17, 0.075, [G4, A4, B4, D5], 0.5, 0.8), (0.95, swell(0.65, [G4, B4], 0.15), 0.25)), 0.48)
 x = t(1.72)
 up = (x / 1.72) ** 2
-RUMBLE = noise(1.72, 60, 240) * (0.25 + 0.75 * up) * (0.75 + 0.25 * np.sin(2 * np.pi * (9 * x + 5 * x**2)))
-AIR = sum(noise(1.72, lo, lo * 2.6) * np.exp(-(((x / 1.72) - at) ** 2) / 0.03) * g for at, lo, g in ((0.35, 300, 0.12), (0.62, 700, 0.22), (0.85, 1500, 0.34), (1.0, 3000, 0.5)))
-KNOCKS, at = [], 0.46
-gap = 0.19
+RUMBLE = sum(noise(1.72, lo, lo * 3) * np.exp(-(((x / 1.72) - at) ** 2) / 0.05) * g for at, lo, g in ((0.2, 70, 0.4), (0.5, 110, 0.6), (0.8, 180, 0.8), (1.0, 300, 1))) * (0.8 + 0.2 * np.sin(2 * np.pi * (9 * x + 5 * x**2)))
+AIR = sum(noise(1.72, lo, lo * 2.6) * np.exp(-(((x / 1.72) - at) ** 2) / 0.03) * g for at, lo, g in ((0.35, 200, 0.12), (0.62, 380, 0.22), (0.85, 700, 0.34), (1.0, 1100, 0.5)))
+KNOCKS, at, gap = [], 0.46, 0.19
 while at < 1.6:
-    KNOCKS.append((at, LOCK, 0.18 + 0.5 * (at / 1.7) ** 2))
+    KNOCKS.append((at, bump(150 * 2 ** (1.6 * (at - 0.46))), 0.2 + 0.5 * (at / 1.7) ** 2))
     at += gap
     gap = max(0.055, gap * 0.86)
-save('rise', mix((0, RUMBLE, 0.7), (0, AIR, 0.8), *KNOCKS), 0.42)
-x = t(1.6)
-BLAST = noise(1.6, 900, 9000) * np.exp(-x * 4.2) * np.minimum(1, x / 0.004)
-DEEP = np.sin(2 * np.pi * (52 * x + 26 * (1 - np.exp(-x * 14)) / 1.4)) * np.exp(-x * 5)
-save('pack4', mix((0, LOCK, 0.5), (0.03, CREAK, 0.3), (0.08, BLAST, 0.34), (0.08, DEEP, 0.95), (0.08, THUD, 0.7), *tune((0.1, 261.63, 0.5), (0.1, 392, 0.5), (0.1, 523.25, 0.55), (0.24, 659.26, 0.6), (0.34, 783.99, 0.65), (0.44, 1046.5, 0.75), (0.6, 1318.5, 0.6), (0.6, 1568, 0.45), (0.6, 783.99, 0.4)), *tune(*[(0.74 + k * 0.065, f, 0.2 * 0.93**k) for k, f in enumerate((1568, 2093, 2637, 2093, 1568, 2093, 2637, 3136, 2637, 2093, 2637, 3136))])), 0.68)
-save('reveal', mix((0, sweep(0.16, 500, 2600), 0.35), (0.05, BOX, 0.45), *tune((0.06, 783.99, 0.5), (0.13, 1174.66, 0.6), (0.13, 1568, 0.22))), 0.4)
+save('pack4', mix((0, RUMBLE, 0.4), (0, AIR, 0.6), *KNOCKS, (0.5, swell(1.25, [G3, D4, G4], 0.06), 0.35), (1.68, boom(1.3), 0.95), *climb(1.68, 0.08, [G3, B3, D4, G4, A4, B4], 0.45, 0.7), (1.72, swell(0.55, [D4, G4, B4], 0.15), 0.35)), 0.52)
+# What the fullest chest shows one by one, each higher than the one before.
+for i, steps in enumerate(([B4, D5, E5], [E5, G5, A5], [A5, B5, D6]), 1):
+    save(f'reveal{i}', mix((0, sweep(0.16, 600 + 200 * i, 2600 + 500 * i), 0.3), (0.03, bump(196 * 2 ** (i / 6)), 0.35), *climb(0.05, 0.07, steps, 0.45, 0.75)), 0.42 + 0.03 * i)
+# And now it flies into the counters. It lands 0.62 s after it has left, one thing every 0.085 s, and the last and highest is the loudest.
+WAY = lambda hi: (0.02, sweep(0.62, 300, hi), 0.34)
+GLITTER = lambda at, g: [(at + 0.05 + i * 0.05, ring(LADDER[k], 1.1), g * (0.75 + 0.25 * i)) for i, k in enumerate((G6, B6, D7))]
+save('soar1', mix(WAY(750), *climb(0.6, 0.085, [D5, E5, G5, A5, B5, D6], 0.35, 0.7), (1.11, ring(LADDER[G6], 1.1), 0.75)), 0.42)
+save('soar2', mix(WAY(750), *climb(0.6, 0.085, [E5, G5, A5, B5, D6, E6], 0.35, 0.7), (1.11, ring(LADDER[G6], 1.2), 0.8), (1.195, ring(LADDER[B6], 1.2), 0.4)), 0.5)
+save('soar3', mix(WAY(750), (0.45, swell(0.95, [D5, G5, B5], 0.12), 0.35), *climb(0.6, 0.12, [E5, G5, A5, B5, D6, E6], 0.35, 0.75), (1.32, ring(LADDER[G6], 1.3), 0.85), *GLITTER(1.365, 0.4)), 0.58)
+# The last thing of the fullest chest, and the end of the show, all in one breath up.
+save('soar4', mix((0, sweep(0.16, 1400, 4600), 0.3), (0.1, swell(1.0, [G5, B5, D6], 0.12), 0.5), (0.35, sweep(0.6, 900, 6000), 0.4), *climb(0.05, 0.3, [D6, E6, G6], 0.4, 0.75), (0.95, bump(784), 0.4), (0.95, ring(LADDER[B6], 1.6), 0.9), (0.95, ring(LADDER[G6], 1.6), 0.4), *GLITTER(0.97, 0.5)), 0.66)
 
 # The openings have no sound of their own: the music begins with them. This writes the piece once more with a breath before its first bar and the
 # wood of the letters in it, for src/music.ts. The times are read from the code that moves the letters, so after a change there this has to run again.

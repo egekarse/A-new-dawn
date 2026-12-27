@@ -23,7 +23,8 @@ import { useShown } from './till';
 import { useTheme } from './theme';
 
 /** A pack is a chest, and the fuller it is, the more there is to hear. Anything else drops in as one thing. */
-export const SOUND: Record<ProductId, SoundName> = { starter: 'pack1', small_pack: 'pack2', big_pack: 'pack3', ultimate: 'pack4', lives_5: 'gain', hints_5: 'gain', no_ads: 'gain' };
+/** What is heard when it is paid and no chest opens. Those with one have more to say: src/ui/Show.tsx. */
+export const SOUND: Record<ProductId, SoundName> = { starter: 'soar1', small_pack: 'soar2', big_pack: 'soar3', ultimate: 'soar4', lives_5: 'soar1', hints_5: 'soar1', no_ads: 'soar1' };
 /** The store or the ad is still leaving the screen. */
 export const cheer = (name: SoundName) =>
   setTimeout(() => {
