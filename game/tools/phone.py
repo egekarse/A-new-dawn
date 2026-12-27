@@ -663,7 +663,8 @@ def big_chest():
     tap(find('^Open the chest$', wait=15))
     for i in range(4):
         shot(f'chest-big-{i}')
-    time.sleep(3)
+    # Its show takes six seconds, longer on a slow machine.
+    time.sleep(9)
     shot('chest-big')
     holds(stored(), lives=7, hints=5, giftRow=7, minutes=(15, 30))
     sh('input keyevent BACK')

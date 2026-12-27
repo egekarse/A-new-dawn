@@ -367,7 +367,8 @@ def play(kind, port):
         p.press('^Open the chest$', 0)
         for i in range(3):
             p.shot(f'chest-big-{i}')
-        time.sleep(3)
+        # Its show takes six seconds, longer on a slow machine.
+        time.sleep(9)
         p.shot('chest-big')
         holds(p.stored(), lives=7, hints=5, giftRow=7, minutes=(15, 30))
         p.press('^Continue$')
