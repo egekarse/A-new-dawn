@@ -17,6 +17,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { app: c0e2195, speed: 6400 blind }
+          - { app: c0e2195, speed: 3200 blind }
+          - { app: d7de1e6, speed: 6400 blind }
+          - { app: d7de1e6, speed: 3200 blind }
+          - { app: c0e2195, speed: '6400' }
           - { app: c0e2195, speed: 0 film }
           - { app: c0e2195, speed: 4500 film }
     steps:
@@ -45,6 +50,13 @@ jobs:
           script: python3 game/tools/weak.py tipatip.apk ${{ matrix.speed }}
       - if: ${{ !contains(matrix.speed, 'film') }}
         run: pip install -q perfetto && python3 game/tools/weak-read.py weak
+      # The films go into the log, small, because that is the only thing that can be read from outside.
+      - if: ${{ contains(matrix.speed, 'film') }}
+        run: |
+          which ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg) >/dev/null
+          for f in weak/*.webm; do
+            ffmpeg -v error -y -i $f -vf scale=480:-2 -r 60 -c:v libx264 -crf 27 -preset slow -an s.mp4 && echo "FILM $(basename $f .webm) $(base64 -w0 s.mp4)"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'weak-${{ matrix.app }}-${{ matrix.speed }}', path: weak, retention-days: 14 }

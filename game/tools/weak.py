@@ -13,7 +13,10 @@ from plays import LEVELS, daily_game, drop
 
 APK, TARGET = sys.argv[1], float(sys.argv[2])
 # With 'film' it records the screen instead of measuring. The emulator around the phone records, not the slowed phone.
-FILM = sys.argv[3:] == ['film']
+FILM = 'film' in sys.argv
+# With 'blind' Android leaves out the drawing itself. The picture then no longer waits for the graphics of the emulator, which are far slower
+# than any phone, and what is left is the work of the game: script, layout and animation.
+BLIND = 'blind' in sys.argv
 PKG = 'com.aegeanworks.tipatip'
 OUT = 'weak'
 os.makedirs(OUT, exist_ok=True)
@@ -184,6 +187,15 @@ sh('settings put global hide_error_dialogs 1')
 adb('push', 'coremark', '/data/local/tmp/coremark')
 adb('install', '-r', APK)
 time.sleep(25)
+# Google's services are busy after the first start of a phone. Wait until they rest.
+for _ in range(24):
+    a = [int(v) for v in sh('cat /proc/stat | head -1').split()[1:]]
+    time.sleep(6)
+    b = [int(v) for v in sh('cat /proc/stat | head -1').split()[1:]]
+    busy = 1 - (b[3] - a[3]) / (sum(b) - sum(a))
+    if busy < 0.04:
+        break
+print(f'busy before the start: {busy:.0%}', flush=True)
 N = setup()
 speed(1)
 top = coremark()
@@ -198,12 +210,15 @@ for _ in range(3 if TARGET else 0):
 speed(1)
 DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 HOME = r'^(Classic|Play)\.'
+if BLIND:
+    sh('setprop debug.hwui.drawing_enabled false')
 
 sh(f'am start -W -n {PKG}/.MainActivity')
 time.sleep(12)
 sh(f'am force-stop {PKG}')
 time.sleep(1)
-part('start', lambda: measure('start', f'am start -W -n {PKG}/.MainActivity', 18))
+for i in (1, 2):
+    part(f'start-{i}', lambda: (sh(f'am force-stop {PKG}'), time.sleep(2), measure(f'start-{i}', f'am start -W -n {PKG}/.MainActivity', 14)))
 part('home', lambda: (time.sleep(6), shot('home'), measure('home', '', 14)))
 
 
