@@ -26,6 +26,7 @@ import { Page } from './Page';
 
 /** The public address, the same as in the privacy text. */
 const MAIL = 'aegeanworks.studio@gmail.com';
+const POLICY = 'https://tipatip-oyun.web.app/gizlilik';
 /** Only for what deletes something. Darker than the red of the pieces. */
 const RED = '#B3202E';
 
@@ -458,7 +459,21 @@ export function SettingsScreen({ go }: { go: Go }) {
           <Drawer onClose={() => setRead(null)}>
             <Txt kind="title">{read === 'how' ? s.howTo : read === 'privacy' ? s.privacy : s.language}</Txt>
             {read === 'how' && s.how.map((line) => <Txt key={line}>{line}</Txt>)}
-            {read === 'privacy' && <Txt>{s.privacyBody}</Txt>}
+            {read === 'privacy' && (
+              <>
+                {s.privacyBody.map(([head, text]) => (
+                  <View key={head} style={{ gap: 2 }}>
+                    <Txt kind="button" accessibilityRole="header">
+                      {head}
+                    </Txt>
+                    <Txt>{text}</Txt>
+                  </View>
+                ))}
+                <Pressable onPress={() => void Linking.openURL(POLICY).catch(() => {})} accessibilityRole="link" hitSlop={8} style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+                  <Txt style={{ textDecorationLine: 'underline' }}>{s.privacyAll}</Txt>
+                </Pressable>
+              </>
+            )}
             {read === 'lang' &&
               langs.map(([k, name]) => (
                 <Btn

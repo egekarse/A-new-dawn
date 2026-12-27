@@ -280,8 +280,13 @@ const en = {
     'In Endless and Daily, every fifth match creates an obstacle. Bigger matches earn more points.',
   ],
   privacy: 'Privacy',
-  privacyBody:
-    'No game account is required. We do not operate a server. Your progress is saved on your device and, unless you disable cloud saving, in your own iCloud or Google Play Games account. Reminders are scheduled on your device. Ads are provided by Google AdMob, which accesses your device ID and approximate location to display and measure ads. We request non-personalized ads. Purchases are processed by your app store. We never see your payment details.',
+  privacyBody: [
+    ['Your game data', 'You do not need to create an account to play Twinzle. Your progress is saved on your device. If cloud saving is on, it is also backed up to your iCloud or Google Play Games account.'],
+    ['Notifications', 'Reminders are scheduled on your device. You can change your notification preferences in the settings.'],
+    ['Ads', 'Ads are provided by Google AdMob. AdMob may process data such as your device ID and approximate location to show ads and measure their performance. We request non-personalized ads.'],
+    ['Purchases', 'Payments are processed securely by your app store. We do not have access to your payment details.'],
+  ],
+  privacyAll: 'Full privacy policy',
   danger: 'Danger zone',
   reset: 'Delete progress',
   resetAsk: 'Delete all level progress, scores and collected shapes in this account?',
@@ -609,8 +614,13 @@ const tr: typeof en = {
     'Sonsuz ve Günlük modlarında her 5 eşleşmede bir engel oluşur. Büyük eşleşmeler daha çok puan kazandırır.',
   ],
   privacy: 'Gizlilik',
-  privacyBody:
-    'Oyun için ayrı bir hesap gerekmez. Kendi sunucumuz yoktur. İlerlemen cihazında ve buluta kaydetmeyi kapatmadığın sürece kendi iCloud veya Google Play Games hesabında saklanır. Hatırlatmalar cihazında planlanır. Reklamlar Google AdMob tarafından sunulur. AdMob, reklamları göstermek ve performanslarını ölçmek için cihaz kimliğine ve yaklaşık konumuna erişir. Kişiselleştirilmemiş reklamlar talep ederiz. Satın alma işlemleri uygulama mağazan üzerinden gerçekleştirilir. Ödeme bilgilerini hiçbir zaman görmeyiz.',
+  privacyBody: [
+    ['Oyun verilerin', 'Tıpatıp oynamak için hesap oluşturman gerekmez. İlerlemen cihazında saklanır. Bulut kaydı açıksa iCloud veya Google Play Games hesabında da yedeklenir.'],
+    ['Bildirimler', 'Hatırlatmalar cihazında planlanır. Bildirim tercihlerini ayarlardan değiştirebilirsin.'],
+    ['Reklamlar', 'Reklamlar Google AdMob tarafından sunulur. AdMob, reklam gösterimi ve performans ölçümü için cihaz kimliği ve yaklaşık konum gibi verileri işleyebilir. Kişiselleştirilmemiş reklamlar talep ederiz.'],
+    ['Satın almalar', 'Ödemeler uygulama mağazan üzerinden güvenli bir şekilde gerçekleştirilir. Ödeme bilgilerine erişmeyiz.'],
+  ],
+  privacyAll: 'Gizlilik politikasının tamamı',
   danger: 'Tehlikeli bölge',
   reset: 'İlerlemeyi sil',
   resetAsk: 'Bu hesaptaki tüm bölüm ilerlemen, puanların ve koleksiyonun silinsin mi?',
