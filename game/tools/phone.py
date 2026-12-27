@@ -229,6 +229,14 @@ check('home', lambda: (find(r'^Classic\.'), shot('home')))
 check('open level 1', lambda: (tap(find(r'^Classic\.')), time.sleep(1), shot('level-1')))
 
 
+def vibrates():
+    """The phone keeps a list of what asked its motor for something. An emulator has no motor to feel, so the list has to do."""
+    asked = [l for l in sh('dumpsys vibrator_manager').splitlines() if PKG in l]
+    print('\n'.join('VIBRATION ' + l.strip()[:300] for l in asked[-6:]))
+    if not any('USAGE_MEDIA' in l or 'usage: MEDIA' in l for l in asked):
+        raise RuntimeError('nothing asked for a vibration')
+
+
 def slow_drag():
     """Moves the first piece by hand, step by step, with a picture on the way."""
     screen = nodes()
@@ -251,6 +259,7 @@ def slow_drag():
 
 
 check('drag step by step', slow_drag)
+check('vibration', vibrates)
 sh(f'dumpsys gfxinfo {PKG} reset')
 for i in range(1, 12):
     check(f'solve level {i + 1}', lambda i=i: (solve(i, DEN), time.sleep(0.8), i in (1, 6) and shot(f'won-{i + 1}'), tap(find(r'^Next level$')), time.sleep(0.6)))
