@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -165,12 +165,28 @@ export function LevelsScreen({ go }: { go: Go }) {
   const u = Math.floor(Math.min(two ? (Math.min(room, 860) - 48) / 2 : room, 440) / COLS);
   const chapters = Array.from({ length: CHAPTERS }, (_, c) => c);
   const ch = Math.floor(next / PER_CHAPTER);
+  const per = two ? 2 : 1;
+  /** How high a chapter is, with the space below it. */
+  const tall = ROWS * u + 83;
+  /** The rows of chapters that are built. All of them at once make a cheap phone stand still for a second, so the others wait until they come near. */
+  const near = useCallback((y: number, spare: number) => [Math.floor(y / tall) - spare, Math.ceil((y + height) / tall) + spare] as const, [tall, height]);
+  const start = Math.floor(ch / per) * tall;
+  const [built, setBuilt] = useState(() => near(start, 0));
+  const reach = useCallback(
+    (y: number) => {
+      const [a, b] = near(y, 1);
+      setBuilt((o) => (a >= o[0] && b <= o[1] ? o : [Math.min(a, o[0]), Math.max(b, o[1])]));
+    },
+    [near],
+  );
   return (
-    <Page title={s.levels} go={go} right={next >= FREE_LEVELS && <Lives onPress={() => go({ name: 'shop', back: { name: 'levels' } })} />} max={two ? COLS * u * 2 + 48 : COLS * u} top={height >= 640 && !solved.has(next) && <Next index={next} go={go} />} offset={(two ? Math.floor(ch / 2) : ch) * (ROWS * u + 83)}>
+    <Page title={s.levels} go={go} right={next >= FREE_LEVELS && <Lives onPress={() => go({ name: 'shop', back: { name: 'levels' } })} />} max={two ? COLS * u * 2 + 48 : COLS * u} top={height >= 640 && !solved.has(next) && <Next index={next} go={go} />} offset={start} onScroll={reach}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 48 }}>
-        {chapters.map((c) => (
-          <Chapter key={c} ch={c} u={u} solved={solved} stars={stars} next={next} go={go} />
-        ))}
+        {chapters.map((c) => {
+          const row = Math.floor(c / per);
+          if (row < built[0] || row >= built[1]) return <View key={c} style={{ width: COLS * u - 2 * u * 0.07, height: tall }} />;
+          return <Chapter key={c} ch={c} u={u} solved={solved} stars={stars} next={next} go={go} />;
+        })}
       </View>
     </Page>
   );

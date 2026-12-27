@@ -13,7 +13,7 @@ import { useWallet, wallet } from '../shop/wallet';
 import { play } from '../sound';
 import type { SoundName } from '../soundFiles';
 import { demoOn } from '../demo';
-import { ART } from './art';
+import { PICTURES } from './pictures';
 import { clock } from './clock';
 import { Btn, IconBtn, Slab } from './controls';
 import { GiftTime } from './GiftTime';
@@ -45,7 +45,7 @@ export function Hints() {
 export function Count({ icon, n, color, size = 24 }: { icon: IconName; n: string | number; color?: string; size?: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-      <Icon name={icon} size={size} color={icon in ART ? undefined : color} />
+      <Icon name={icon} size={size} color={icon in PICTURES ? undefined : color} />
       <Txt kind="button" color={color} style={{ fontVariant: ['tabular-nums'] }}>
         {n}
       </Txt>

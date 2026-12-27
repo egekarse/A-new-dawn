@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pressed as answer } from '../feel';
 import { useStrings } from '../i18n';
 import { play } from '../sound';
-import { ART } from './art';
+import { PICTURES } from './pictures';
 import { DayIcon, Icon, type IconName } from './Icon';
 import { Nudge } from './juice';
 import { COME, GO, useCalm, useLeaving } from './motion';
@@ -81,7 +81,7 @@ export function Btn({
     >
       <Animated.View style={[styles.btn, { backgroundColor: face }, move]}>
         {!quiet && <View style={[styles.light, { backgroundColor: mix(face, '#FFFFFF', 0.28) }]} />}
-        {icon && <Icon name={icon} size={quiet && icon in ART ? 26 : 20} color={quiet ? undefined : text} />}
+        {icon && <Icon name={icon} size={quiet && icon in PICTURES ? 26 : 20} color={quiet ? undefined : text} />}
         {!iconOnly && (
           <Txt kind="button" color={text} center numberOfLines={2} style={{ flexShrink: 1 }}>
             {label}
@@ -132,7 +132,7 @@ export function IconBtn({
     >
       <View style={[styles.icon, badge !== undefined && styles.wide, { backgroundColor: active ? t.card[0] : tool ? t.help.hint[0] : t.surface }]}>
         <Nudge on={!!nudge && !disabled}>
-          {day ? <DayIcon day={day} size={30} /> : <Icon name={name} size={name in ART ? 28 : 23} />}
+          {day ? <DayIcon day={day} size={30} /> : <Icon name={name} size={name in PICTURES ? 28 : 23} />}
         </Nudge>
         {badge !== undefined && (
           <Txt kind="button" color={active ? t.print : t.ink}>
