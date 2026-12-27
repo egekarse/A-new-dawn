@@ -38,7 +38,7 @@ const PAPER = ['#FFB320', '#FB593D', '#F05491', '#3F58F4', '#0AB187', '#9149D8',
 const CARD = ['#FFD153', '#F9563C', '#E2487F', '#374DE0', '#048C74', '#8541CC', '#23C7AC', '#A32652'] as const;
 
 /** The ground of every screen. The splash screen in app.json has the same colour. A drawn ground would go behind the screens in App.tsx. */
-const GROUND = '#A9DCEB';
+const GROUND = '#9CC8DB';
 
 /** Windows and cards that lie over a screen: warm paper on the blue ground. */
 export const WINDOW: Theme = {
@@ -61,8 +61,8 @@ export const WINDOW: Theme = {
   help: { undo: ['#BFF3E8', '#A7D6D2'], hint: ['#FFEAB2', '#DFCEA3'] },
 };
 
-/** The one theme of the game. The board has the same colours on the ground as in a window. */
-export const THEME: Theme = { ...WINDOW, bg: GROUND, surface: '#FFF6EE', under: '#7DBBD0', soft: '#4E4260', line: '#86C5D8', done: ['#D4F3E7', '#7CC5AE', '#067858'] };
+/** The one theme of the game. The squares of the board are lighter on the ground than on the paper of a window, where they would not be seen. */
+export const THEME: Theme = { ...WINDOW, bg: GROUND, surface: '#FFF8F0', under: '#6FA2BA', soft: '#46405A', line: '#7CADC3', well: '#EEE8E0', stone: '#A29A94', stoneEdge: '#7F7772', done: ['#D4F3E7', '#7DB5A6', '#067858'] };
 
 /** Shapes not found yet: visible, but clearly not paper. */
 export const offColor = (t: Theme) => mix(t.well, t.ink, 0.1);

@@ -23,7 +23,7 @@ const SHOTS = [
   { id: 'levels', bg: '#F2583E', en: '315 levels, all solvable', tr: '315 bölüm, hepsi çözülebilir', run: async (p, d) => d.open('levels') },
   { id: 'cut', bg: '#8A3DB2', en: 'One cut leaves two twins', tr: 'Tek kesik, iki eş', run: async (p, d) => d.open('levels'), level: 35 },
   { id: 'shapes', bg: '#F7B02A', dark: true, en: '56 shapes to find', tr: 'Bulunacak 56 şekil', run: async (p, d) => d.open('shapes') },
-  { id: 'calm', bg: '#A9DCEB', en: 'No internet needed', tr: 'İnternet gerekmez', run: async () => {} },
+  { id: 'calm', bg: '#9CC8DB', en: 'No internet needed', tr: 'İnternet gerekmez', run: async () => {} },
 ];
 const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Klasik)\. \d+/, shapes: /^(Trophies|Kupalar)\./ };
 
