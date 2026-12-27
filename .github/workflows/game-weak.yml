@@ -16,8 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [c0e2195, d7de1e6]
-        speed: [6400, 3200]
+        include:
+          - { app: c0e2195, speed: 0 film }
+          - { app: c0e2195, speed: 4500 film }
     steps:
       - uses: actions/checkout@v4
       - name: Get the APK and the processor test
@@ -42,7 +43,7 @@ jobs:
           ram-size: 3072M
           disable-animations: false
           script: python3 game/tools/weak.py tipatip.apk ${{ matrix.speed }}
-      - if: always()
+      - if: ${{ !contains(matrix.speed, 'film') }}
         run: pip install -q perfetto && python3 game/tools/weak-read.py weak
       - uses: actions/upload-artifact@v4
         if: always()

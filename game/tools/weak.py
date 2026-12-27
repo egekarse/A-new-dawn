@@ -12,6 +12,8 @@ import xml.etree.ElementTree as ET
 from plays import LEVELS, daily_game, drop
 
 APK, TARGET = sys.argv[1], float(sys.argv[2])
+# With 'film' it records the screen instead of measuring. The emulator around the phone records, not the slowed phone.
+FILM = sys.argv[3:] == ['film']
 PKG = 'com.aegeanworks.tipatip'
 OUT = 'weak'
 os.makedirs(OUT, exist_ok=True)
@@ -136,6 +138,19 @@ duration_ms: %d
 
 def measure(name, act, secs):
     """act is a command for the phone, started once the slow processor and the recording run."""
+    if FILM:
+        speed(SHARE)
+        time.sleep(0.5)
+        print(adb('emu', 'screenrecord', 'start', '--fps', '60', '--bit-rate', '8000000', '--time-limit', str(secs + 5), os.path.abspath(f'{OUT}/{name}.webm')).strip(), flush=True)
+        time.sleep(1)
+        begun = time.time()
+        if act:
+            sh(act)
+        time.sleep(max(0, secs - time.time() + begun))
+        adb('emu', 'screenrecord', 'stop')
+        time.sleep(2)
+        speed(1)
+        return print('filmed', name, flush=True)
     open('/tmp/p.cfg', 'w').write(CONFIG % (PKG, secs * 1000))
     adb('push', '/tmp/p.cfg', '/data/misc/perfetto-configs/p.cfg')
     sh('rm -f /data/misc/perfetto-traces/t')
@@ -172,8 +187,8 @@ time.sleep(25)
 N = setup()
 speed(1)
 top = coremark()
-SHARE = TARGET / top
-for _ in range(3):
+SHARE = TARGET / top if TARGET else 1
+for _ in range(3 if TARGET else 0):
     speed(SHARE)
     got = coremark()
     print(f'CoreMark: {top:.0f} at full speed, {got:.0f} at {SHARE:.1%}, wanted {TARGET:.0f}', flush=True)
