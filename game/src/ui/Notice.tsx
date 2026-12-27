@@ -1,6 +1,6 @@
 /** What the law wants a player to be told when their data is collected: who makes the game, what is processed and why. Once, before any ad is asked for. It only tells and asks for nothing. */
 import { useEffect, useState } from 'react';
-import { Linking, Pressable } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
 import { useStrings } from '../i18n';
 import { update } from '../store';
 import { Btn, Sheet } from './controls';
@@ -13,10 +13,12 @@ const POLICY = 'https://tipatip-oyun.web.app/gizlilik';
 /** Its name in `seen`. */
 export const NOTICE = 'privacy';
 
-export function PolicyLink({ center }: { center?: boolean }) {
+const openPolicy = () => void Linking.openURL(POLICY).catch(() => {});
+
+export function PolicyLink() {
   const s = useStrings();
   return (
-    <Pressable onPress={() => void Linking.openURL(POLICY).catch(() => {})} accessibilityRole="link" hitSlop={8} style={({ pressed }) => ({ alignSelf: center ? 'center' : 'flex-start', minHeight: 32, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+    <Pressable onPress={openPolicy} accessibilityRole="link" hitSlop={8} style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
       <Txt style={{ textDecorationLine: 'underline' }}>{s.privacyAll}</Txt>
     </Pressable>
   );
@@ -40,13 +42,11 @@ export function Notice({ wait, onDone }: { wait: number; onDone: () => void }) {
     <Presence>
       {open && (
         <Sheet title={s.privacy} tone={t.card[5]}>
-          {s.noticeBody.map((text) => (
-            <Txt key={text} center>
-              {text}
-            </Txt>
-          ))}
-          <PolicyLink center />
-          <Btn label={s.gotIt} color={t.card[4]} onPress={close} />
+          <Txt center>{s.noticeBody}</Txt>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Btn label={s.noticePolicy} quiet onPress={openPolicy} style={{ flexGrow: 1, flexShrink: 1 }} />
+            <Btn label={s.ok} color={t.card[4]} onPress={close} style={{ flexGrow: 1 }} />
+          </View>
         </Sheet>
       )}
     </Presence>

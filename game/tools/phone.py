@@ -224,7 +224,7 @@ if -1 in times:
 
 DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 time.sleep(2)
-check('the word about privacy', lambda: (find('^Got it$', wait=20), shot('privacy'), tap(find('^Got it$')), time.sleep(1)))
+check('the word about privacy', lambda: (find('^OK$', wait=20), shot('privacy'), tap(find('^OK$')), time.sleep(1)))
 check('home', lambda: (find(r'^Classic\.'), shot('home')))
 check('open level 1', lambda: (tap(find(r'^Classic\.')), time.sleep(1), shot('level-1')))
 
@@ -747,7 +747,7 @@ def old(version):
         stored(save)
     start(6)
     # Nobody was told about their data before version 7.
-    tap(find('^Got it$', wait=15))
+    tap(find('^OK$', wait=15))
     # The first reward comes right after it, because more than three levels are solved.
     find('^Day 1, ', wait=15)
     shot(f'old-{version}')
