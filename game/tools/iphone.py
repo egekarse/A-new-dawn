@@ -265,6 +265,10 @@ def play(kind, port):
             else:
                 p.move(screen, 7, slot, kind_, dealt, cells)
             now = p.nodes()
+            if any(n[0] == 'Got it' for n in now):
+                # Whoever has not got as far as level 8 meets its rule here.
+                lesson()
+                now = p.nodes()
             if not warned and any('next match creates an obstacle' in n[0] for n in now):
                 warned = True
                 time.sleep(1.5)
