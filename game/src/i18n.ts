@@ -110,7 +110,7 @@ const en = {
   newRule: 'New',
   gotIt: 'Got it',
   lessons: {
-    match: ['Match shapes', 'Place a piece next to a shape so their edges touch. Identical shapes disappear when matched.'],
+    match: ['Match shapes', 'Place pieces side by side to join them. Identical shapes disappear when matched.'],
     turn: ['Rotate the piece', 'Tap to rotate the piece, then drag it into place.'],
     mirror: ['Any orientation', 'Rotations and mirror images count as matches too.'],
     once: ['One match per shape', 'Outlined shapes have already been matched. Grow them to create new matches.'],
@@ -431,7 +431,7 @@ const tr: typeof en = {
   newRule: 'Yeni',
   gotIt: 'Anladım',
   lessons: {
-    match: ['Şekilleri eşleştir', 'Parçayı bir şeklin kenarına yerleştir, birleşsinler. Tıpatıp aynı şekiller eşleşince kaybolur.'],
+    match: ['Şekilleri eşleştir', 'Parçaları yan yana yerleştir, birleşsinler. Tıpatıp aynı şekiller eşleşince kaybolur.'],
     turn: ['Parçayı döndür', 'Parçayı döndürmek için dokun, sonra yerine sürükle.'],
     mirror: ['Yön fark etmez', 'Döndürülmüş şekiller ve ayna görüntüleri de eşleşir.'],
     once: ['Her şekil bir kez eşleşir', 'Çerçeveli şekiller daha önce eşleşti. Yeni eşleşmeler için onları büyüt.'],
