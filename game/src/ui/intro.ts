@@ -1,19 +1,20 @@
 /**
- * The first moments of the game, told with its own rule. The mark of the start picture is one T made of two equal halves. They
- * part, each grows the arm it lacks, and there are two Ts, exactly alike. They fly to their places in the name, their letters
- * come at the same moment, the A is wedged in between, and the menu closes up below. Only on a real start, never when the
- * player comes back to the home screen. Everything reads one clock, so nothing can drift apart on a slow phone.
- * This is the opening of TIPA TIP. TWINZLE has its own, see Twinzle.tsx.
+ * The first moments of the game. The mark of the start picture is one T made of two equal halves. They close up, the other
+ * letters come together from halves of their own, the name goes up to its place, and the menu closes up below. Only on a real
+ * start, never when the player comes back to the home screen. Everything reads one clock, so nothing can drift apart on a slow
+ * phone. What both names share is in Joining.tsx, the rest in Tipatip.tsx and Twinzle.tsx.
  */
 import { Easing, makeMutable, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { together } from '../sound';
 import type { SoundName } from '../soundFiles';
 import { useCalm } from './motion';
 
-/** When things begin, in ms. tools/sounds.py reads these times and writes the sounds of both openings to them, so run it after a change. */
-export const AT = { part: 200, fly: 620, land: 1040, letters: 960, a: 1130, menu: 1100, end: 1850 };
-/** The same for TWINZLE, but counted from its own start: it needs `lead` ms more before the menu comes. The times of the letters are when their halves meet. */
+/** When the menu comes and when all is over, in ms. tools/sounds.py reads the times here and writes the sounds of both openings to them, so run it after a change. */
+export const AT = { menu: 1100, end: 1850 };
+/** TWINZLE, counted from its own start: it needs `lead` ms more before the menu comes. The times of the letters are when their halves meet. */
 export const TW = { lead: 370, lean: 160, meet: 370, open: 410, w: 640, i: 720, n: 800, tip: 860, z: 1110, l: 1180, e: 1250, lift: 1300, rise: 380, wave: 8, end: 1740 };
+/** TIPATIP, the same way. At `part` the finished TIP parts into two, which stand still at `two`. The halves of the A meet between them. */
+export const TT = { lead: 370, lean: 160, meet: 370, open: 410, i: 620, p: 730, part: 820, two: 1120, a: 1220, lift: 1300, rise: 380, wave: 8, end: 1740 };
 /** Far below zero until an opening starts it, so that nothing has begun. */
 export const clock = makeMutable(-1000);
 type Run = { sound: SoundName; /** How much longer the name takes before the menu comes. The clock starts that much below zero. */ lead?: number; /** What the hand feels, and when. */ beats: readonly (readonly [number, () => void])[]; end: number; onDone: () => void };
