@@ -110,9 +110,16 @@ class Phone:
         begin = time.time()
         home = lambda seen: any(re.search(r'^(Collect$|Endless\.)', n[0]) and n[4] > n[2] for n in seen)
         while home(self.nodes()):
-            if time.time() - begin > 30:
+            if time.time() - begin > 150:
                 raise RuntimeError('no ad came')
-            time.sleep(1)
+            # On a slow Mac Google has no ad ready at the first asking. The button says so for a moment, then asks again.
+            time.sleep(8)
+            again = [n for n in self.nodes() if n[0] == 'Watch an ad to double your reward' and n[4] > n[2]]
+            if again:
+                print('    asks for the ad once more', flush=True)
+                self.tap(*middle(again[-1][2:]))
+                time.sleep(4)
+        begin = time.time()
         time.sleep(12)
         self.shot('ad-double')
         tries = 0
