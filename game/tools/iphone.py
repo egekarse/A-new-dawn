@@ -474,7 +474,7 @@ def play(kind, port):
     check('a reward doubled by an ad, and the big chest', rewards)
     check('the two chests of the daily puzzle', puzzle_chests)
     check('the window of a pack and a purchase', pack)
-    for v in (3, 4, 5):
+    for v in (3, 4, 5, 6):
         check(f'a save of version {v}', lambda v=v: old(v))
 
     p.driver.terminate()

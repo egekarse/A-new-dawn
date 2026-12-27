@@ -104,5 +104,8 @@ def kept(old, new):
             raise RuntimeError(f'{k} was {old[k]} and is {new[k]}')
     if new['open']['12']['game']['cells'] != old['open']['12']['game']['cells'] or new['endless']['cells'] != old['endless']['cells']:
         raise RuntimeError('a game that was begun has changed')
+    # Where a lost Endless game goes on from, since version 6.
+    if old.get('stage') and (new.get('stage') or {}).get('cells') != old['stage']['cells']:
+        raise RuntimeError('the checkpoint of Endless is gone')
     if not set(old['seen']) <= set(new['seen']):
         raise RuntimeError(f'the cards seen were {old["seen"]} and are {new["seen"]}')
