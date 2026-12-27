@@ -387,7 +387,8 @@ export function SettingsScreen({ go }: { go: Go }) {
   const s = useStrings();
   const t = useTheme();
   const v = useStore((d) => d.settings);
-  const [ask, setAsk] = useState(false);
+  /** What is about to be deleted. */
+  const [ask, setAsk] = useState<'progress' | 'cloud' | null>(null);
   useEffect(() => (ready('on'), ready('off')), []);
   const [rules, setRules] = useState(false);
   // Testers of a closed test should play the real thing, so seven taps on the version bring up the demo switch.
@@ -411,7 +412,7 @@ export function SettingsScreen({ go }: { go: Go }) {
     remind.sync();
   };
   const save = useCloud();
-  const [read, setRead] = useState<'how' | 'privacy' | 'lang' | null>(null);
+  const [read, setRead] = useState<'privacy' | 'lang' | null>(null);
   const langs: [Settings['lang'], string][] = [['system', s.system], ['en', 'English'], ['tr', 'Türkçe']];
   return (
     <>
@@ -438,16 +439,15 @@ export function SettingsScreen({ go }: { go: Go }) {
             {DEMO && (secret || v.demo) && flag(s.demo, 'demo', s.demoNote)}
           </Group>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            <Tile label={s.howTo} onPress={() => setRead('how')} />
-            <Tile label={s.rules} onPress={() => setRules(true)} />
+            <Tile label={s.howTo} onPress={() => setRules(true)} />
             <Tile label={s.privacy} onPress={() => setRead('privacy')} />
             <Tile label={s.writeUs} onPress={() => Linking.openURL(`mailto:${MAIL}?subject=${encodeURIComponent(`${s.game} ${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version ?? ''})`)}`).catch(() => {})} />
             {(v.lang === 'tr' || turkishHere()) && <Tile label={s.language} value={langs.find(([k]) => k === v.lang)![1]} onPress={() => setRead('lang')} />}
             {choices && <Tile label={s.adChoices} onPress={choices} />}
           </View>
           <Danger>
-            <Delete label={s.reset} onPress={() => setAsk(true)} />
-            {save.state === 'on' && !save.cleared && <Delete label={s.cloudClear} onPress={save.clear} />}
+            <Delete label={s.reset} onPress={() => setAsk('progress')} />
+            {save.state === 'on' && !save.cleared && <Delete label={s.cloudClear} onPress={() => setAsk('cloud')} />}
           </Danger>
         </View>
         <Txt kind="small" center style={{ marginTop: 16 }} suppressHighlighting onPress={DEMO ? knock : undefined}>
@@ -457,8 +457,7 @@ export function SettingsScreen({ go }: { go: Go }) {
       <Presence>
         {read && (
           <Drawer onClose={() => setRead(null)}>
-            <Txt kind="title">{read === 'how' ? s.howTo : read === 'privacy' ? s.privacy : s.language}</Txt>
-            {read === 'how' && s.how.map((line) => <Txt key={line}>{line}</Txt>)}
+            <Txt kind="title">{read === 'privacy' ? s.privacy : s.language}</Txt>
             {read === 'privacy' && (
               <>
                 {s.privacyBody.map(([head, text]) => (
@@ -494,18 +493,19 @@ export function SettingsScreen({ go }: { go: Go }) {
       <Rules open={rules} drawer onClose={() => setRules(false)} />
       <Presence>
         {ask && (
-          <Drawer onClose={() => setAsk(false)}>
-            <Txt kind="title">{s.reset}</Txt>
-            <Txt>{s.resetAsk}</Txt>
+          <Drawer onClose={() => setAsk(null)}>
+            <Txt kind="title">{ask === 'cloud' ? s.cloudClear : s.reset}</Txt>
+            <Txt>{ask === 'progress' ? s.resetAsk : Platform.OS === 'ios' ? s.cloudClearApple : s.cloudClearGoogle}</Txt>
             <Btn
               label={s.del}
               color={RED}
               onPress={() => {
-                resetProgress();
-                setAsk(false);
+                if (ask === 'cloud') save.clear();
+                else resetProgress();
+                setAsk(null);
               }}
             />
-            <Btn label={s.cancel} quiet onPress={() => setAsk(false)} />
+            <Btn label={s.cancel} quiet onPress={() => setAsk(null)} />
           </Drawer>
         )}
       </Presence>

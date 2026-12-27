@@ -24,8 +24,9 @@ export function Rules({ open, level, drawer, onClose }: { open: boolean; level?:
           !card &&
           (drawer ? (
             <Drawer onClose={onClose}>
-              <Txt kind="title">{s.rules}</Txt>
+              <Txt kind="title">{s.howTo}</Txt>
               <Tiles level={level} pick={setCard} />
+              <Txt>{s.howMore}</Txt>
               <Btn label={s.close} quiet onPress={onClose} />
             </Drawer>
           ) : (
