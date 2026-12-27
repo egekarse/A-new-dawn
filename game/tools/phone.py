@@ -822,7 +822,7 @@ check('a reward, doubled by an ad', doubled)
 check('the big chest of day 7', big_chest)
 check('the two chests of the daily puzzle', puzzle_chests)
 check('the window of a pack and a purchase', pack)
-for v in (3, 4, 5):
+for v in (3, 4, 5, 6):
     check(f'a save of version {v}', lambda v=v: old(v))
 check('a reminder of the reward', reward_reminder)
 
