@@ -26,9 +26,10 @@ def shot(name):
 
 
 def nodes():
-    """Everything on screen: (label, id, x0, y0, x1, y1)."""
+    """Everything on screen: (label, id, x0, y0, x1, y1). Android reads only a screen that rests. `--compressed` leaves out what is
+    hidden from screen readers, so that may move, like the pieces of Endless on the home screen."""
     for _ in range(4):
-        sh('uiautomator dump /sdcard/ui.xml')
+        sh('uiautomator dump --compressed /sdcard/ui.xml')
         xml = sh('cat /sdcard/ui.xml')
         if '<hierarchy' in xml:
             out = []

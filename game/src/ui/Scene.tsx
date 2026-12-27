@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { points } from '../engine/game';
 import { EMPTY_BOARD, sceneOf } from '../engine/scene';
 import { Blob, bounds, PAD } from './Blob';
@@ -9,13 +9,15 @@ import { useCalm } from './motion';
 import { paperFor, useTheme } from './theme';
 
 /**
- * The home screen moves now and then, one thing after the other: the board, Endless, Daily. In between everything rests, longer than a second,
- * or Android could not read the screen. After a while it stays still, for the battery.
+ * The home screen moves gently. Only the pieces of Endless drift all the time. The board and the calendar take turns, with long rests,
+ * and after a while they stay still. With less motion nothing moves.
  */
-const ROUND = 13_000;
+const ROUND = 12_000;
 const ROUNDS = 5;
-const TURN = { board: 1700, endless: 5400, daily: 11_700 };
-const DRIFT = 5000;
+const TURN = { board: 1700, daily: 8200 };
+/** So long a piece of Endless takes to the place of the next. */
+const STEP = 8000;
+
 function useNowAndThen(at: number, wait: number, play: (round: number) => void) {
   const calm = useCalm();
   useEffect(() => {
@@ -86,14 +88,18 @@ export function Scene({ size, wait }: { size: number; /** Until the opening is o
   );
 }
 
-/** The arm of Endless: its pieces drift down, fade out below and in again above. */
+/** The arm of Endless: its pieces drift down very slowly and without end, fade out below and in again above. */
 export function Drift({ height, n, wait, piece }: { height: number; n: number; wait: number; piece: (i: number) => ReactNode }) {
+  const calm = useCalm();
   const v = useSharedValue(0);
-  useNowAndThen(TURN.endless, wait, (round) => {
-    v.value = withTiming((round + 1) * 2, { duration: DRIFT, easing: Easing.inOut(Easing.quad) });
-  });
+  useEffect(() => {
+    // After n steps every piece is back where it was.
+    if (!calm) v.value = withDelay(wait + 2000, withRepeat(withTiming(n, { duration: n * STEP, easing: Easing.linear }), -1));
+    return () => cancelAnimation(v);
+  }, [calm, n, wait, v]);
   return (
-    <View style={{ height, alignSelf: 'stretch' }}>
+    // Hidden from screen readers: Android would tell them about every frame.
+    <View style={{ height, alignSelf: 'stretch' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
       {Array.from({ length: n }, (_, i) => (
         <Drifting key={i} v={v} i={i} n={n} height={height}>
           {piece(i)}
