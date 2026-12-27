@@ -16,7 +16,7 @@ export function Page({ title, go, children, max = 560, offset, onScroll, up = { 
     <View style={{ flex: 1, paddingTop: i.top + 10, paddingLeft: i.left, paddingRight: i.right }}>
       <View style={{ paddingHorizontal: 16, width: '100%', maxWidth: max + 32, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: tight ? 10 : 14, paddingBottom: 10 }}>
         <IconBtn name="back" label={s.back} onPress={() => go(up)} />
-        <Txt kind="title" accessibilityRole="header" numberOfLines={1} style={[{ flexShrink: 1 }, tight && { fontSize: 19 }]}>
+        <Txt kind="title" accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={tight ? 1 : 1.25} style={[{ flexShrink: 1 }, tight && { fontSize: 19 }]}>
           {title}
         </Txt>
         {right && <View style={{ marginLeft: 'auto' }}>{right}</View>}

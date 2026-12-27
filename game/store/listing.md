@@ -27,7 +27,7 @@ The catch: every shape works only once per game. The easy ones run out quickly, 
 • Hints that take you back to the last good position.
 • Phones, foldables and tablets.
 
-Free to play. Ads are rare, never interrupt a level, and can be removed for good. Endless and Daily never cost a life. No account needed. Works without internet.
+Free to play. Ads are rare and never interrupt a level. Permanently remove interstitial ads while retaining access to optional rewarded ads. Endless and Daily never cost a life. No account needed. Works without internet.
 
 ## Türkçe
 
@@ -55,7 +55,7 @@ Bir parçayı tahtaya sürükle. Başka bir parçaya değerse ikisi tek ve daha 
 • Telefon, katlanabilir telefon ve tablet.
 • Türkçe ve İngilizce.
 
-Oynaması bedava. Reklam seyrek çıkar, bölümün ortasına hiç girmez ve kalıcı olarak kaldırılabilir. Sonsuz ve Günlük can götürmez. Hesap açman gerekmez. İnternetsiz çalışır.
+Oynaması bedava. Reklam seyrek çıkar ve bölümün ortasına hiç girmez. Araya giren reklamları kalıcı olarak kaldırabilir ve isteğe bağlı ödüllü reklamlardan yararlanmaya devam edebilirsin. Sonsuz ve Günlük can götürmez. Hesap açman gerekmez. İnternetsiz çalışır.
 
 ## Answers for the store forms
 

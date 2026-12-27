@@ -1,0 +1,26 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.adid'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.adid"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+// The ad library was built with a newer Kotlin than ours. react-native-google-mobile-ads does the same.
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+  compilerOptions.freeCompilerArgs.add('-Xskip-metadata-version-check')
+}
+
+def ads = new groovy.json.JsonSlurper().parse(new File(rootDir, '../node_modules/react-native-google-mobile-ads/package.json')).sdkVersions.android.googleMobileAds
+
+dependencies {
+  implementation "com.google.android.gms:play-services-ads:$ads"
+}

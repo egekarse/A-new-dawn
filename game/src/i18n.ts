@@ -5,8 +5,8 @@ import type { Kind } from './remind/texts';
 import { getData, useStore } from './store';
 
 /** What the packs are called, here and in every text that names them. */
-const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Match', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'No Ads' };
-const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'İlk Eşleşme', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamsız' };
+const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Match', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'Remove ads' };
+const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'İlk Eşleşme', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamları kaldır' };
 
 const en = {
   play: 'Play',
@@ -20,6 +20,7 @@ const en = {
   shop: 'Shop',
   /** Only in test builds, see demo.ts. */
   demo: 'Demo mode',
+  europe: 'Try as if in Europe',
   demoNote: 'Test builds only. No ads, unlimited lives and hints, all levels unlocked.',
   livesLeft: '{n} lives',
   livesFree: 'Unlimited lives',
@@ -63,7 +64,7 @@ const en = {
   adNone: 'No ad available right now',
   adTest: 'Ad placeholder',
   adTestReward: 'Rewarded ad placeholder',
-  adChoices: 'Ad choices',
+  adChoices: 'Privacy choices',
   nLives: '{n} lives',
   nHints: '{n} hints',
   nLife: '1 life',
@@ -89,7 +90,7 @@ const en = {
   giftFirst: 'Bonus lives are used first.',
   writeUs: 'Contact',
   packs: PACKS_EN,
-  packNotes: { ultimate: 'Play ad-free forever! Optional rewarded ads remain.', no_ads: 'Play ad-free forever! Optional rewarded ads remain.', starter: 'One-time purchase', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
+  packNotes: { ultimate: 'Permanently remove interstitial ads. Optional rewarded ads remain available.', no_ads: 'Permanently remove interstitial ads. Optional rewarded ads remain available.', starter: 'One-time purchase', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
   offer: 'Limited-time offer',
   offerBuy: 'Get it',
   offerTell: 'Remind me before it ends',
@@ -275,14 +276,17 @@ const en = {
   off: 'Off',
   howTo: 'How to play',
   howMore: 'In Endless and Daily, match shapes of 4 or more squares to earn a cut. Bigger matches earn more points.',
-  privacy: 'Privacy',
   privacyBody: [
     ['Your game data', 'You do not need to create an account to play Twinzle. Your progress is saved on your device. If cloud saving is on, it is also backed up to your iCloud or Google Play Games account.'],
     ['Notifications', 'Reminders are scheduled on your device. You can change your notification preferences in the settings.'],
     ['Ads', 'Ads are provided by Google AdMob. AdMob processes data such as your device ID and approximate location to show ads and measure their performance. We request non-personalised ads.'],
     ['Purchases', 'Payments are processed securely by your app store. We do not have access to your payment details.'],
   ],
-  privacyAll: 'Full privacy policy',
+  legal: 'Legal',
+  noticeBody: ['Aegean Works processes your personal data to provide game services. Google AdMob processes data for advertising purposes.', 'For more information, please see our Privacy Policy and Terms of Use.'],
+  noticeTitle: 'Privacy and terms',
+  terms: 'Terms of use',
+  policy: 'Privacy policy',
   danger: 'Danger zone',
   reset: 'Delete progress',
   resetAsk: 'Delete all level progress, scores and collected shapes in this account?',
@@ -363,6 +367,7 @@ const tr: typeof en = {
   settings: 'Ayarlar',
   shop: 'Mağaza',
   demo: 'Deneme modu',
+  europe: 'Avrupa’daymış gibi dene',
   demoNote: 'Test sürümlerine özel. Reklam yok, can ve ipuçları sınırsız, tüm bölümler açık.',
   livesLeft: '{n} can',
   livesFree: 'Sınırsız can',
@@ -405,7 +410,7 @@ const tr: typeof en = {
   adNone: 'Şu anda izleyebileceğin reklam yok',
   adTest: 'Reklam alanı',
   adTestReward: 'Ödüllü reklam alanı',
-  adChoices: 'Reklam tercihleri',
+  adChoices: 'Gizlilik tercihleri',
   nLives: '{n} can',
   nHints: '{n} ipucu',
   nLife: '1 can',
@@ -432,7 +437,7 @@ const tr: typeof en = {
   giftFirst: 'Önce hediye canların kullanılır.',
   writeUs: 'İletişim',
   packs: PACKS_TR,
-  packNotes: { ultimate: 'Sonsuza kadar reklamsız oyna! Ödüllü reklamlar isteğe bağlı.', no_ads: 'Sonsuza kadar reklamsız oyna! Ödüllü reklamlar isteğe bağlı.', starter: 'Tek seferlik satın alma', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
+  packNotes: { ultimate: 'Araya giren reklamları kalıcı olarak kaldır. İsteğe bağlı ödüllü reklamlar kullanılabilir.', no_ads: 'Araya giren reklamları kalıcı olarak kaldır. İsteğe bağlı ödüllü reklamlar kullanılabilir.', starter: 'Tek seferlik satın alma', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
   owned: 'Satın alındı',
   offer: 'Sınırlı süreli teklif',
   offerBuy: 'Satın al',
@@ -605,14 +610,17 @@ const tr: typeof en = {
   off: 'Kapalı',
   howTo: 'Nasıl oynanır?',
   howMore: 'Sonsuz ve Günlük modlarında en az 4 karelik şekilleri eşleştirerek kesme hakkı kazan. Büyük eşleşmeler daha çok puan kazandırır.',
-  privacy: 'Gizlilik',
   privacyBody: [
     ['Oyun verilerin', 'Tıpatıp oynamak için hesap oluşturman gerekmez. İlerlemen cihazında saklanır. Bulut kaydı açıksa iCloud veya Google Play Games hesabında da yedeklenir.'],
     ['Bildirimler', 'Hatırlatmalar cihazında planlanır. Bildirim tercihlerini ayarlardan değiştirebilirsin.'],
     ['Reklamlar', 'Reklamlar Google AdMob tarafından sunulur. AdMob, reklam gösterimi ve performans ölçümü için cihaz kimliği ve yaklaşık konum gibi verileri işler. Kişiselleştirilmemiş reklamlar talep ederiz.'],
     ['Satın almalar', 'Ödemeler uygulama mağazan üzerinden güvenli bir şekilde gerçekleştirilir. Ödeme bilgilerine erişmeyiz.'],
   ],
-  privacyAll: 'Gizlilik politikasının tamamı',
+  legal: 'Yasal metinler',
+  noticeBody: ['Aegean Works, oyun hizmetlerini sunmak için kişisel verilerini işler. Google AdMob, reklam hizmetleri kapsamında veri işler.', 'Ayrıntılar için gizlilik politikamızı ve kullanım şartlarımızı inceleyebilirsin.'],
+  noticeTitle: 'Gizlilik ve kullanım şartları',
+  terms: 'Kullanım şartları',
+  policy: 'Gizlilik politikası',
   danger: 'Tehlikeli bölge',
   reset: 'İlerlemeyi sil',
   resetAsk: 'Bu hesaptaki tüm bölüm ilerlemen, puanların ve koleksiyonun silinsin mi?',

@@ -5,6 +5,7 @@ type P = { id: string; productId: string; purchaseToken?: string; purchaseState:
 const store = vi.hoisted(() => ({ os: 'android', owned: [] as unknown[], pending: [] as unknown[], finished: [] as string[], finish: async (_: string) => {}, request: async () => {}, bought: [] as ((p: unknown) => void)[], error: [] as ((e: unknown) => void)[] }));
 vi.mock('react-native', () => ({ Platform: { get OS() { return store.os; } } }));
 vi.mock('react', () => ({ useEffect: () => {}, useState: () => [0, () => {}], useSyncExternalStore: () => null }));
+vi.mock('expo', () => ({ requireOptionalNativeModule: () => ({ off: async () => void ad.steps.push('id off') }) }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: {} } } }));
 vi.mock('expo-localization', () => ({ getLocales: () => [], getCalendars: () => [] }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
@@ -22,12 +23,14 @@ vi.mock('expo-iap', () => ({
   requestPurchase: () => store.request(),
 }));
 
-const ad = vi.hoisted(() => ({ shown: [] as string[], load: true, quiet: [] as boolean[] }));
+const ad = vi.hoisted(() => ({ shown: [] as string[], load: true, quiet: [] as boolean[], steps: [] as string[], made: [] as { kind: string; say(t: string): void }[], may: true, form: () => {}, formFails: false }));
 vi.mock('../music', () => ({ music: { ad: (yes: boolean) => void ad.quiet.push(yes) } }));
 vi.mock('react-native-google-mobile-ads', () => {
   class Ad {
     on = new Map<string, (() => void)[]>();
-    constructor(public kind: string) {}
+    constructor(public kind: string) {
+      ad.made.push(this);
+    }
     addAdEventListener(t: string, f: () => void) {
       this.on.set(t, [...(this.on.get(t) ?? []), f]);
     }
@@ -35,6 +38,7 @@ vi.mock('react-native-google-mobile-ads', () => {
       this.on.get(t)?.forEach((f) => f());
     }
     load() {
+      ad.steps.push('load');
       if (ad.load) this.say('loaded');
     }
     async show() {
@@ -49,7 +53,11 @@ vi.mock('react-native-google-mobile-ads', () => {
   class InterstitialAd extends Ad {
     static createForAdRequest = () => new InterstitialAd('interstitial');
   }
-  return { default: () => ({ setRequestConfiguration: async () => {}, initialize: async () => {} }), RewardedAd, InterstitialAd, AdEventType: { LOADED: 'loaded', ERROR: 'error', CLOSED: 'closed' }, RewardedAdEventType: { LOADED: 'loaded', EARNED_REWARD: 'earned' }, AdsConsent: { gatherConsent: async () => ({ canRequestAds: true }) }, AdsConsentPrivacyOptionsRequirementStatus: {}, MaxAdContentRating: {}, TestIds: {} };
+  return { default: () => ({ setRequestConfiguration: async () => {}, initialize: async () => void ad.steps.push('start') }), RewardedAd, InterstitialAd, AdEventType: { LOADED: 'loaded', ERROR: 'error', CLOSED: 'closed' }, RewardedAdEventType: { LOADED: 'loaded', EARNED_REWARD: 'earned' }, AdsConsent: {
+      gatherConsent: async () => (ad.steps.push('ask'), { canRequestAds: ad.may }),
+      getConsentInfo: async () => ({ canRequestAds: ad.may, privacyOptionsRequirementStatus: 'REQUIRED' }),
+      showPrivacyOptionsForm: () => new Promise<void>((done, fail) => (ad.form = () => (ad.formFails ? fail(new Error('no form')) : done()))),
+    }, AdsConsentPrivacyOptionsRequirementStatus: { REQUIRED: 'REQUIRED' }, MaxAdContentRating: {}, TestIds: {} };
 });
 
 const soon = () => new Promise((r) => setTimeout(r, 5));
@@ -67,7 +75,7 @@ async function phone() {
 beforeEach(() => {
   vi.stubGlobal('__DEV__', false);
   Object.assign(store, { os: 'android', owned: [], pending: [], finish: async () => {}, request: async () => {} });
-  Object.assign(ad, { shown: [], load: true, quiet: [] });
+  Object.assign(ad, { shown: [], load: true, quiet: [], steps: [], made: [], may: true, formFails: false });
 });
 
 it('hands out what was paid for but never arrived', async () => {
@@ -185,4 +193,81 @@ it('brings the music back when the second of two ads does not come up', async ()
   expect(await ads.show('rewarded', () => true, true)).toBe(true);
   expect(await ads.show('rewarded', () => false)).toBe(false);
   expect(ad.quiet.at(-1)).toBe(false);
+});
+it('turns off the own id of AdMob before the first ad is asked for, on both systems', async () => {
+  for (const [os, steps] of [['ios', ['ask', 'id off', 'start', 'load', 'load']], ['android', ['ask', 'start', 'id off', 'load', 'load']]] as const) {
+    vi.resetModules();
+    Object.assign(store, { os });
+    Object.assign(ad, { steps: [] });
+    const { ads } = await import('./ads.native');
+    ads.prepare();
+    await soon();
+    expect(ad.steps).toEqual(steps);
+  }
+});
+
+/** The settings, with the privacy form up. */
+async function formUp() {
+  vi.resetModules();
+  const { ads } = await import('./ads.native');
+  ads.prepare();
+  await soon();
+  (await ads.choices())!();
+  return ads;
+}
+it('throws away the ads it had when the privacy choices were opened, and asks again under the new answer', async () => {
+  const ads = await formUp();
+  const old = ad.made.length;
+  // Nothing comes over the form, and nothing is loaded behind it.
+  expect(await ads.show('rewarded')).toBe(false);
+  expect(await ads.show('interstitial')).toBe(false);
+  ads.prepare();
+  await soon();
+  expect(ad.made).toHaveLength(old);
+  ad.steps = [];
+  ad.form();
+  await soon();
+  // The state of the consent is looked up before the first new ad.
+  expect(ad.steps.slice(0, 2)).toEqual(['ask', 'start']);
+  expect(ad.steps).toContain('load');
+  expect(ad.made.length).toBeGreaterThan(old);
+  expect(await ads.show('interstitial')).toBe(true);
+});
+it('asks for no ad after the player has said no in the privacy choices', async () => {
+  const ads = await formUp();
+  const old = ad.made.length;
+  ad.may = false;
+  ad.form();
+  await soon();
+  ads.prepare();
+  await soon();
+  expect(await ads.show('interstitial')).toBe(false);
+  expect(await ads.show('rewarded')).toBe(false);
+  expect(ad.made).toHaveLength(old);
+  expect(ad.shown).toEqual([]);
+});
+it('does not show an ad that was still loading when the privacy choices were opened', async () => {
+  vi.resetModules();
+  const { ads } = await import('./ads.native');
+  ad.load = false;
+  const show = ads.show('rewarded');
+  await soon();
+  const late = ad.made.at(-1)!;
+  (await ads.choices())!();
+  late.say('loaded');
+  ad.form();
+  expect(await show).toBe(false);
+  expect(ad.shown).toEqual([]);
+});
+it('opens the privacy choices once at a time and goes on when the form fails', async () => {
+  const ads = await formUp();
+  const first = ad.form;
+  (await ads.choices())!();
+  expect(ad.form).toBe(first);
+  ad.formFails = true;
+  ad.form();
+  await soon();
+  ads.prepare();
+  await soon();
+  expect(await ads.show('interstitial')).toBe(true);
 });

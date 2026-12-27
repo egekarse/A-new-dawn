@@ -53,6 +53,10 @@ class Phone:
         else:
             raise SystemExit('the driver did not start:\n' + open(f'{OUT}/driver-{kind}.txt').read()[-3000:])
         self.open()
+        # A new player is told about their data first.
+        self.find('^Continue$', wait=20)
+        self.shot('privacy')
+        self.press('^Continue$')
 
     def answers(self, seconds):
         end = time.time() + seconds
@@ -432,7 +436,8 @@ def play(kind, port):
         """Someone who played an older version gets this one."""
         save = p.stored(old_save(version))
         p.open()
-        # The first reward comes at once, because more than three levels are solved.
+        # Nobody was told about their data before version 7. The first reward comes right after, because more than three levels are solved.
+        p.press('^Continue$')
         p.find('^Day 1, ', wait=20)
         p.press('^Collect$', 1.5)
         p.find(r'^Levels\. 12 of')
@@ -480,13 +485,14 @@ def play(kind, port):
     return errors
 
 
-bad = []
-for k, kind in enumerate(KINDS):
-    bad += play(kind, 8100 + k)
-name = os.path.splitext(os.path.basename(APP.rstrip('/')))[0]
-crashes = [f for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*')) if os.path.basename(f).startswith(name)]
-print('crashes:', len(crashes))
-for f in crashes[:2]:
-    print(open(f).read()[:3000])
-print('failed:', failed)
-sys.exit(bool(failed or bad or crashes))
+if __name__ == '__main__':
+    bad = []
+    for k, kind in enumerate(KINDS):
+        bad += play(kind, 8100 + k)
+    name = os.path.splitext(os.path.basename(APP.rstrip('/')))[0]
+    crashes = [f for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/*')) if os.path.basename(f).startswith(name)]
+    print('crashes:', len(crashes))
+    for f in crashes[:2]:
+        print(open(f).read()[:3000])
+    print('failed:', failed)
+    sys.exit(bool(failed or bad or crashes))
