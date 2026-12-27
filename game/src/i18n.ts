@@ -205,7 +205,8 @@ const en = {
   menu: 'All levels',
   won: ['Perfect match!', 'Nicely done!', 'Well played!', 'Great job!', 'Brilliant!'],
   chapterDone: '{name}: Complete!',
-  inOneGo: 'You did it on your own!',
+  /** Under the cheer when a level earns its star, one of them by chance. */
+  flawless: ['Solved without hints!', 'A flawless solve!', 'Perfect solve!', 'A perfect finish!', 'Star earned!', 'Flawless!'],
   wonLast: 'All levels complete!',
   wonLastBody: 'Ready for bigger shapes? Try Endless!',
   lost: 'No room left',
@@ -522,7 +523,7 @@ const tr: typeof en = {
   menu: 'Tüm bölümler',
   won: ['Tıpatıp aynı!', 'Çok iyi!', 'İyi oynadın!', 'Harikasın!', 'Muhteşem!'],
   chapterDone: '{name} tamamlandı!',
-  inOneGo: 'Tek başına başardın!',
+  flawless: ['İpucu kullanmadan çözdün!', 'Kusursuz çözüm!', 'Mükemmel çözüm!', 'Kusursuz bitiriş!', 'Yıldız kazandın!', 'Kusursuz!'],
   wonLast: 'Tüm bölümler tamam!',
   wonLastBody: 'Daha büyük şekillere hazır mısın? Sonsuz’u dene!',
   lost: 'Yer kalmadı',

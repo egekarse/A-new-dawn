@@ -245,6 +245,8 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const end = useFact('end', () => ({ helped, counted: false, gift: false }));
   if (!won) end.helped = helped;
   const star = !end.helped;
+  /** Picks the line under the cheer: another one with every win, the same as long as it is on screen. */
+  const luck = useMemo(() => (won ? Math.random() : 0), [won]);
   const pairs = useMemo(() => (won ? { pairs: c.game.used.slice(level.u?.length ?? 0), star } : undefined), [won, star, c.game.used, level]);
   const cheer = last ? s.wonLast : whole ? fill(s.chapterDone, { name: s.chapters[ch]! }) : s.won[index % s.won.length]!;
 
@@ -396,7 +398,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
         {won ? (
           c.settled && (last || star || guided || starless) ? (
             <Swap id="note">
-              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : star ? s.inOneGo : s.forStar}</Txt>
+              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : star ? s.flawless[Math.floor(luck * s.flawless.length)] : s.forStar}</Txt>
             </Swap>
           ) : null
         ) : level.u?.length && !c.hover?.tooLate ? (
