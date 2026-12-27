@@ -1,5 +1,5 @@
-import { memo, useMemo } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { chapterOf, CHAPTERS, isOpen, LEVELS, nextLevel, PER_CHAPTER } from '../data/levels';
@@ -26,7 +26,7 @@ const at64 = (x: number, y: number, size: number) => `translate(${x - size / 2} 
 const STAR = 'M32 7.5L39.4 23.2L56.6 25.4L44 37.3L47.2 54.3L32 46L16.8 54.3L20 37.3L7.4 25.4L24.6 23.2Z';
 
 /** Fifteen tiles: solved ones are green, the next one is blue, the rest is still locked. A star: solved in one go. */
-const Chapter = memo(function Chapter({ ch, u, solved, stars, next, go }: { ch: number; u: number; solved: ReadonlySet<number>; stars: ReadonlySet<number>; next: number; go: Go }) {
+const Chapter = memo(function Chapter({ ch, u, near, solved, stars, next, go }: { ch: number; u: number; /** Whether it is in sight, or nearly. Else only its name is there. */ near: boolean; solved: ReadonlySet<number>; stars: ReadonlySet<number>; next: number; go: Go }) {
   const t = useTheme();
   const s = useStrings();
   const all = Array.from({ length: PER_CHAPTER }, (_, i) => ch * PER_CHAPTER + i);
@@ -67,7 +67,7 @@ const Chapter = memo(function Chapter({ ch, u, solved, stars, next, go }: { ch: 
         {s.chapterNotes[ch]}
       </Txt>
       <View style={{ width: COLS * u, height: ROWS * u, marginHorizontal: -g }}>
-        <Svg width={COLS * u} height={ROWS * u + 4} style={StyleSheet.absoluteFill}>
+        {near && <Svg width={COLS * u} height={ROWS * u + 4} style={StyleSheet.absoluteFill}>
           <Path d={rest} fill={t.under} transform="translate(0 2)" />
           <Path d={rest} fill={t.surface} />
           <Path d={green} fill={t.done[1]} transform="translate(0 2)" />
@@ -81,8 +81,8 @@ const Chapter = memo(function Chapter({ ch, u, solved, stars, next, go }: { ch: 
             if (solved.has(i)) return stars.has(i) ? <Path key={i} d={STAR} fill={i === next ? t.onPaper : t.done[2]} stroke={i === next ? t.onPaper : t.done[2]} strokeWidth={5} strokeLinejoin="round" transform={at64(cx, cy, sign)} /> : <Path key={i} d="M14 33L27 46L53 18" fill="none" stroke={i === next ? t.onPaper : t.done[2]} strokeWidth={10.5} strokeLinecap="round" strokeLinejoin="round" transform={at64(cx, cy, sign)} />;
             return open(i) ? null : <Path key={i} d={LOCK} fill={t.soft} fillRule="evenodd" opacity={0.75} transform={at64(cx, cy, sign * 0.85)} />;
           })}
-        </Svg>
-        {all.map((i) => {
+        </Svg>}
+        {near && all.map((i) => {
           const [x, y] = at(i);
           const free = open(i);
           return (
@@ -165,12 +165,28 @@ export function LevelsScreen({ go }: { go: Go }) {
   const u = Math.floor(Math.min(two ? (Math.min(room, 860) - 48) / 2 : room, 440) / COLS);
   const chapters = Array.from({ length: CHAPTERS }, (_, c) => c);
   const ch = Math.floor(next / PER_CHAPTER);
+  const per = two ? 2 : 1;
+  /** How high a chapter is, with the space below it. */
+  const tall = ROWS * u + 83;
+  /** The rows of chapters whose levels are built. All of them at once make a cheap phone stand still for a second, so the others wait until they come near. */
+  const near = useCallback((y: number, spare: number) => [Math.floor(y / tall) - spare, Math.ceil((y + height) / tall) + spare] as const, [tall, height]);
+  /** Where the page begins. In a browser it always begins at the top. */
+  const start = Math.floor(ch / per) * tall;
+  const [built, setBuilt] = useState(() => near(Platform.OS === 'web' ? 0 : start, 0));
+  const reach = useCallback(
+    (y: number) => {
+      const [a, b] = near(y, 1);
+      setBuilt((o) => (a >= o[0] && b <= o[1] ? o : [Math.min(a, o[0]), Math.max(b, o[1])]));
+    },
+    [near],
+  );
   return (
-    <Page title={s.levels} go={go} right={next >= FREE_LEVELS && <Lives onPress={() => go({ name: 'shop', back: { name: 'levels' } })} />} max={two ? COLS * u * 2 + 48 : COLS * u} top={height >= 640 && !solved.has(next) && <Next index={next} go={go} />} offset={(two ? Math.floor(ch / 2) : ch) * (ROWS * u + 83)}>
+    <Page title={s.levels} go={go} right={next >= FREE_LEVELS && <Lives onPress={() => go({ name: 'shop', back: { name: 'levels' } })} />} max={two ? COLS * u * 2 + 48 : COLS * u} top={height >= 640 && !solved.has(next) && <Next index={next} go={go} />} offset={start} onScroll={reach}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 48 }}>
-        {chapters.map((c) => (
-          <Chapter key={c} ch={c} u={u} solved={solved} stars={stars} next={next} go={go} />
-        ))}
+        {chapters.map((c) => {
+          const row = Math.floor(c / per);
+          return <Chapter key={c} ch={c} u={u} near={row >= built[0] && row < built[1]} solved={solved} stars={stars} next={next} go={go} />;
+        })}
       </View>
     </Page>
   );

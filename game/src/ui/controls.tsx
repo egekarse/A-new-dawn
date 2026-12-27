@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pressed as answer } from '../feel';
 import { useStrings } from '../i18n';
 import { play } from '../sound';
-import { ART } from './art';
+import { PICTURES } from './pictures';
 import { DayIcon, Icon, type IconName } from './Icon';
 import { Nudge, Snipping } from './juice';
 import { COME, GO, useCalm, useLeaving } from './motion';
@@ -81,7 +81,7 @@ export function Btn({
     >
       <Animated.View style={[styles.btn, { backgroundColor: face }, move]}>
         {!quiet && <View style={[styles.light, { backgroundColor: mix(face, '#FFFFFF', 0.28) }]} />}
-        {icon && <Icon name={icon} size={quiet && icon in ART ? 26 : 20} color={quiet ? undefined : text} />}
+        {icon && <Icon name={icon} size={quiet && icon in PICTURES ? 26 : 20} color={quiet ? undefined : text} />}
         {!iconOnly && (
           <Txt kind="button" color={text} center numberOfLines={2} style={{ flexShrink: 1 }}>
             {label}
@@ -135,7 +135,7 @@ export function IconBtn({
           <Snipping on={!!nudge && !disabled} size={28} />
         ) : (
           <Nudge on={!!nudge && !disabled}>
-            {day ? <DayIcon day={day} size={30} /> : <Icon name={name} size={name in ART ? 28 : 23} />}
+            {day ? <DayIcon day={day} size={30} /> : <Icon name={name} size={name in PICTURES ? 28 : 23} />}
           </Nudge>
         )}
         {badge !== undefined && (
@@ -149,7 +149,7 @@ export function IconBtn({
 }
 
 /** The round button of a help below the tray, with what is left of it on its shoulder. */
-export function HelpBtn({ kind, label, word = label, left, disabled, nudge, active, small, onPress }: { kind: 'undo' | 'hint' | 'restart' | 'scissors'; label: string; /** Below it, where that is not its name. */ word?: string; left?: number; disabled?: boolean; nudge?: boolean; /** In use, as the scissors are until they have cut. */ active?: boolean; /** Without its word, where there is little room. */ small?: boolean; onPress: () => void }) {
+export function HelpBtn({ kind, label, word = label, left, disabled, nudge, active, small, onPress }: { kind: 'undo' | 'hint' | 'scissors'; label: string; /** Below it, where that is not its name. */ word?: string; left?: number; disabled?: boolean; nudge?: boolean; /** In use, as the scissors are until they have cut. */ active?: boolean; /** Without its word, where there is little room. */ small?: boolean; onPress: () => void }) {
   const t = useTheme();
   const [face, edge] = kind === 'scissors' ? [t.card[0]!, edgeOf(t.card[0]!)] : t.help[kind];
   // The scissors are the main tool of the long games.
@@ -175,7 +175,7 @@ export function HelpBtn({ kind, label, word = label, left, disabled, nudge, acti
                 <Snipping on={!!nudge && !disabled} size={d * 0.6} />
               ) : (
                 <Nudge on={!!nudge && !disabled}>
-                  {kind === 'restart' ? <Icon name="restart" size={d * 0.48} color={t.accent} /> : <Icon name={kind} size={d * 0.6} />}
+                  <Icon name={kind} size={d * 0.6} />
                 </Nudge>
               )}
             </View>

@@ -45,10 +45,11 @@ function Bit({ k, b, size }: { k: SharedValue<number>; b: (typeof BITS)[number];
   const w = b.size * size;
   const style = useAnimatedStyle(() => {
     const q = k.value;
+    if (q <= 0 || q >= 1) return { opacity: 0 };
     // Thrown hard, slowed by the air, then falling.
     const out = 1 - Math.pow(1 - q, 3);
     return {
-      opacity: q <= 0 || q >= 1 ? 0 : interpolate(q, [0.6, 1], [1, 0], 'clamp'),
+      opacity: interpolate(q, [0.6, 1], [1, 0], 'clamp'),
       transform: [{ translateX: b.x * size * out }, { translateY: (b.y * out + 2.6 * q * q) * size }, { rotate: `${b.spin * q}deg` }, { scaleY: Math.cos(q * 9 + b.color) * 0.35 + 0.65 }],
     };
   });

@@ -165,9 +165,10 @@ const scraps = (size: number) => {
 function Scrap({ v, s, u, color }: { v: SharedValue<number>; s: ReturnType<typeof scraps>[number]; u: number; color: string }) {
   const style = useAnimatedStyle(() => {
     const k = interpolate(v.value, [MEET_MS, PAIR_MS], [0, 1], 'clamp');
+    if (k <= 0) return { opacity: 0 };
     const out = 1 - (1 - k) * (1 - k);
     return {
-      opacity: k <= 0 ? 0 : 1 - k * k,
+      opacity: 1 - k * k,
       transform: [{ translateX: s.x * s.far * u * out }, { translateY: s.y * s.far * u * out + k * k * u * 0.5 }, { rotate: `${s.spin * k}deg` }, { scale: 1 - k * 0.5 }],
     };
   });

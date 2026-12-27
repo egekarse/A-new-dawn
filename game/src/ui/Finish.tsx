@@ -16,7 +16,9 @@ const STEP_MS = 90;
 export function Drop({ v, g, u, cell, at, color, bright = 0.85 }: { v: SharedValue<number>; g: Pick<Game, 'w'>; u: number; cell: number; at: number; color: string; bright?: number }) {
   const style = useAnimatedStyle(() => {
     const k = interpolate(v.value, [at, at + 300], [0, 1], 'clamp');
-    return { opacity: k <= 0 || k >= 1 ? 0 : bright * (1 - k), transform: [{ scale: 0.5 + 0.5 * Math.min(1, k * 2.4) }] };
+    // What is not seen stays as it is, so that a cheap phone has nothing to do for it.
+    if (k <= 0 || k >= 1) return { opacity: 0 };
+    return { opacity: bright * (1 - k), transform: [{ scale: 0.5 + 0.5 * Math.min(1, k * 2.4) }] };
   });
   return (
     <Animated.View
