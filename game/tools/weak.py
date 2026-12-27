@@ -252,9 +252,9 @@ def chest(name, pack, secs):
 
 if 'chest' in sys.argv:
     for i in (1, 2, 3):
-        part(f'full-set-{i}', lambda: chest(f'full-set-{i}', 'The Full Set', 10))
+        part(f'full-set-{i}', lambda: chest(f'full-set-{i}', 'The Full Set', 12))
     for i in (1, 2):
-        part(f'big-haul-{i}', lambda: chest(f'big-haul-{i}', 'Big Haul', 7))
+        part(f'big-haul-{i}', lambda: chest(f'big-haul-{i}', 'Big Haul', 9))
     sys.exit()
 
 sh(f'am start -W -n {PKG}/.MainActivity')

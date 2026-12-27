@@ -19,7 +19,7 @@ jobs:
     defaults: { run: { working-directory: game } }
     steps:
       - uses: actions/checkout@v4
-        with: { ref: 107562f8faf8d72ab6d7d6ed2b41a48185f04b2f }
+        with: { ref: ce6d49c70ca7c7cedf8a0fc8a646c89c1404271c }
       # A screen that changes each second cannot be read. Until something is bought the clocks tick every fifth second.
       - run: |
           sed -i 's/^    const id = setInterval(() => {$/&\n      if (getData().wallet.freeUntil < Date.now() \&\& Math.floor(Date.now() \/ 1000) % 5) return;/' src/shop/wallet.ts
