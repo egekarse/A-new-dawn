@@ -160,12 +160,9 @@ function Window({ day, onClose }: { day: string; onClose: () => void }) {
           </>
         )}
       </View>
-      <Txt kind="small" center>
-        {r.minutes ? s.rewardTime : s.rewardNote}
-      </Txt>
       <Btn label={!chest ? s.rewardTake : got ? s.carryOn : s.rewardOpen} color={t.card[4]} onPress={take} />
       {/* A chest is opened first, so that everyone sees what the ad would double. */}
-      {!doubled && (chest ? got : !got) && <WatchBtn color={t.card[3]} label={chest ? s.rewardTwice : `${s.rewardTwice}\n${words(twice(r)).join(', ')}`} onEarned={double} />}
+      {!doubled && (chest ? got : !got) && <WatchBtn color={t.card[3]} label={s.rewardTwice} onEarned={double} />}
     </Sheet>
   );
 }
