@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { chapterOf, LEVELS, PER_CHAPTER } from '../data/levels';
+import { lineUnder } from '../data/praise';
 import { coached, debutOf, lessonFor } from '../data/lessons';
 import { useDemo } from '../demo';
 import { levelGame, type Pair } from '../engine/game';
@@ -245,8 +246,8 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const end = useFact('end', () => ({ helped, counted: false, gift: false }));
   if (!won) end.helped = helped;
   const star = !end.helped;
-  /** Picks the line under the cheer: another one with every win, the same as long as it is on screen. */
-  const luck = useMemo(() => (won ? Math.random() : 0), [won]);
+  /** What stands under the cheer: another line with every win, the same as long as it is on screen. The first star after the guided level says once how it is earned. */
+  const under = useMemo(() => ({ luck: won ? Math.random() : 0, tell: won && star && (index > 0 || before) && !getData().seen.includes('star') }), [won, star, index, before]);
   const pairs = useMemo(() => (won ? { pairs: c.game.used.slice(level.u?.length ?? 0), star } : undefined), [won, star, c.game.used, level]);
   const cheer = last ? s.wonLast : whole ? fill(s.chapterDone, { name: s.chapters[ch]! }) : s.won[index % s.won.length]!;
 
@@ -255,7 +256,8 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     update((d) => ({ ...(!d.solved.includes(index) && { solved: [...d.solved, index] }), ...(star && !d.stars.includes(index) && { stars: [...d.stars, index] }) }));
     if (index >= FREE_LEVELS && !end.counted) wallet.finished();
     end.counted = true;
-  }, [won, index, star, end]);
+    if (under.tell) update((d) => (d.seen.includes('star') ? {} : { seen: [...d.seen, 'star'] }));
+  }, [won, index, star, end, under]);
   useEffect(() => {
     if (whole && !end.gift) wallet.addHints(CHAPTER_HINTS);
     end.gift ||= whole;
@@ -310,8 +312,6 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     const id = setTimeout(() => setIdle(true), IDLE_MS);
     return () => clearTimeout(id);
   }, [boardKey, hint, c.hover, won, failed]);
-  /** The star of this level is still to be earned. */
-  const starless = useStore((d) => !d.stars.includes(index));
 
   const askHint = () => {
     const h = hintFor(level, c.game, c.past);
@@ -396,9 +396,9 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
           )}
         </View>
         {won ? (
-          c.settled && (last || star || guided || starless) ? (
+          c.settled ? (
             <Swap id="note">
-              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : star ? s.flawless[Math.floor(luck * s.flawless.length)] : s.forStar}</Txt>
+              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : under.tell ? s.forStar : (star ? s.flawless : s.cleared)[lineUnder({ star, heading: whole ? null : index % s.won.length, luck: under.luck })]}</Txt>
             </Swap>
           ) : null
         ) : level.u?.length && !c.hover?.tooLate ? (
