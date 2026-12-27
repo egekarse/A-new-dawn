@@ -14,14 +14,15 @@ import { useWallet } from '../shop/wallet';
 import { play, ready } from '../sound';
 import { getData } from '../store';
 import type { ArtName } from './art';
-import { Chest, CHEST_MS, inChest } from './Chest';
+import { Chest, CHEST_MS, inChest, leadOf } from './Chest';
 import { clock } from './clock';
 import { Btn, Sheet } from './controls';
 import { cheer, Hints, Lives, SOUND, useBuy, usePrices } from './Goods';
 import { Art } from './Icon';
 import { Pop } from './juice';
+import { Burst } from './Medal';
 import { useCalm } from './motion';
-import { CHEST, SINGLE } from './PackIcon';
+import { CHEST, JOY, SINGLE } from './PackIcon';
 import { Txt } from './text';
 import { till } from './till';
 import { THEME, ThemeContext, useTheme } from './theme';
@@ -45,8 +46,14 @@ const WAIT_MS = 260;
 const SOUND_MS = 170;
 const FLY_MS = 620;
 const GAP_MS = 85;
-/** More than this many of a kind would only be a crowd. The number beside them still arrives in full. */
-const MOST = 5;
+// What the joy of a pack (see PackIcon) decides. Even the fullest has only a few things to move, for slow phones.
+/** So many of a kind fly at most. The number beside them still arrives in full. */
+const MOST = [3, 3, 4, 5] as const;
+/** So many sparks appear, and so far the rays turn, in degrees. */
+const SPARKLE = [3, 4, 6, 8] as const;
+const TURN = [14, 30, 55, 95] as const;
+/** Offcuts that are thrown from the chest. */
+const BITS = [0, 0, 8, 14] as const;
 
 type Spot = { x: number; y: number };
 type Flyer = { art: ArtName; from: Spot; to: 'heart' | 'hint'; size: number; wait: number; bend: number };
@@ -97,6 +104,8 @@ const SPARKS = [
   { x: -0.9, y: 0.12, s: 23, sun: true },
   { x: 0.76, y: 0.34, s: 14, sun: false },
   { x: -0.7, y: 0.42, s: 13, sun: false },
+  { x: 1.02, y: 0.2, s: 16, sun: false },
+  { x: -1.04, y: -0.14, s: 17, sun: false },
 ];
 
 /** The coloured upper half: the chest in rays of light, and sparks once it is open. */
@@ -106,12 +115,18 @@ function Stage({ id, size, open, now, line }: { id: ProductId; size: number; ope
   const kind = CHEST[id];
   const turn = useSharedValue(0);
   const pop = useSharedValue(1);
+  const flash = useSharedValue(0);
+  const joy = JOY[id];
+  /** The lid begins to move. */
+  const from = WAIT_MS + (kind ? leadOf(joy) : 0);
   useEffect(() => {
     if (!open || calm) return;
-    turn.value = withDelay(WAIT_MS, withTiming(1, { duration: 1900, easing: Easing.out(Easing.cubic) }));
+    turn.value = withDelay(from, withTiming(1, { duration: 1900, easing: Easing.out(Easing.cubic) }));
     if (!kind) pop.value = withDelay(WAIT_MS, withSequence(withTiming(0.92, { duration: 90 }), withSpring(1, { duration: 480, dampingRatio: 0.45 })));
-  }, [open, calm, kind, turn, pop]);
-  const rays = useAnimatedStyle(() => ({ opacity: 0.55 + 0.45 * turn.value, transform: [{ rotate: `${turn.value * 30}deg` }] }));
+    if (joy > 1) flash.value = withDelay(from + 250, withTiming(1, { duration: 620, easing: Easing.out(Easing.quad) }));
+  }, [open, calm, kind, turn, pop, flash, from, joy]);
+  const rays = useAnimatedStyle(() => ({ opacity: 0.55 + 0.45 * turn.value, transform: [{ rotate: `${turn.value * TURN[joy]}deg` }] }));
+  const flashed = useAnimatedStyle(() => ({ opacity: flash.value <= 0 ? 0 : 0.6 * (1 - flash.value), transform: [{ scale: 0.35 + (joy > 2 ? 2 : 1.3) * flash.value }] }));
   const popped = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   const middle = 62 + size / 2;
   return (
@@ -121,6 +136,7 @@ function Stage({ id, size, open, now, line }: { id: ProductId; size: number; ope
           <Path d={RAYS} fill="#FFFFFF" fillOpacity={0.2} />
         </Svg>
       </Animated.View>
+      {joy > 1 && <Animated.View style={[{ position: 'absolute', top: middle - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: '#FFFFFF' }, flashed]} />}
       <Txt kind="small" center color={id === 'ultimate' ? '#FFFFFF' : t.print} accessibilityLiveRegion="polite" numberOfLines={1} style={{ position: 'absolute', top: 34, left: 16, right: 16, fontSize: 15, lineHeight: 21 }}>
         {line}
       </Txt>
@@ -130,7 +146,7 @@ function Stage({ id, size, open, now, line }: { id: ProductId; size: number; ope
             <Svg width={size} height={size} viewBox="0 0 128 128" style={StyleSheet.absoluteFill}>
               <Ellipse cx={64} cy={119} rx={56} ry={6} fill={FACE[id][1]} fillOpacity={0.7} />
             </Svg>
-            <Chest kind={kind} size={size} at={WAIT_MS} open={open} now={now} sound={SOUND[id]} soundAt={SOUND_MS} />
+            <Chest kind={kind} size={size} at={WAIT_MS} open={open} now={now} joy={joy} sound={SOUND[id]} soundAt={SOUND_MS} />
           </>
         ) : (
           <Animated.View style={popped}>
@@ -138,8 +154,8 @@ function Stage({ id, size, open, now, line }: { id: ProductId; size: number; ope
           </Animated.View>
         )}
         {open &&
-          SPARKS.map((q, i) => (
-            <Pop key={i} at={calm || now ? 0 : WAIT_MS + (kind ? 420 : 120) + i * 70} style={{ position: 'absolute', left: size / 2 + q.x * size - q.s / 2, top: size / 2 + q.y * size - q.s / 2 }}>
+          SPARKS.slice(0, SPARKLE[joy]).map((q, i) => (
+            <Pop key={i} at={calm || now ? 0 : from + (kind ? 420 : 120) + i * 55} style={{ position: 'absolute', left: size / 2 + q.x * size - q.s / 2, top: size / 2 + q.y * size - q.s / 2 }}>
               <Svg width={q.s} height={q.s} viewBox="0 0 24 24">
                 <Path d={SPARK} fill={q.sun && id !== 'starter' && id !== 'hints_5' ? '#FFE169' : '#FFFFFF'} />
               </Svg>
@@ -199,6 +215,10 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
   /** Where the two counters are now. They grow with what lands in them and push each other aside, and whatever is in the air follows. */
   const heartAt = useSharedValue<Spot>({ x: 0, y: 0 });
   const hintAt = useSharedValue<Spot>({ x: 0, y: 0 });
+  /** Where the offcuts are thrown from. */
+  const [throwAt, setThrowAt] = useState<Spot | null>(null);
+  const joy = JOY[id];
+  const lead = kind ? leadOf(joy) : 0;
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const layer = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<ComponentRef<typeof View>>(null);
@@ -212,6 +232,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     timers.current = [];
     till.put(null);
     setFlyers([]);
+    setThrowAt(null);
     setStep((q) => (q === 'open' ? 'had' : q));
   }, []);
   useEffect(() => {
@@ -241,7 +262,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     const from = (what: 'heart' | 'hint') => ({ x: box.x + (lie[what][0]! / 128) * size, y: box.y + ((lie[what][1]! - (kind ? 12 : 0)) / 128) * size });
     const list: Flyer[] = [];
     const add = (art: ArtName, what: 'heart' | 'hint', n: number, land: (share: number) => Partial<Wallet>) => {
-      const many = Math.min(MOST, n);
+      const many = Math.min(MOST[joy], n);
       for (let i = 1; i <= many; i++) {
         const wait = list.length * GAP_MS;
         list.push({ art, from: from(what), to: what, size: size * 0.34, wait, bend: ((i % 3) - 1) * 44 + (what === 'heart' ? -26 : 18) });
@@ -279,7 +300,12 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     }
     ready('gain');
     setStep('open');
-    later(() => void send(before), kind ? WAIT_MS + CHEST_MS - 90 : WAIT_MS + 240);
+    if (BITS[joy])
+      later(async () => {
+        const [o, c] = await Promise.all([middleOf(layer.current), middleOf(stage.current)]);
+        if (o && c?.w && here.current) setThrowAt({ x: c.x + c.w / 2 - o.x, y: c.y + 62 + size * 0.42 - o.y });
+      }, WAIT_MS);
+    later(() => void send(before), lead + (kind ? WAIT_MS + CHEST_MS - 90 : WAIT_MS + 240));
   });
   const start = async () => {
     till.hold();
@@ -367,6 +393,11 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
               </View>
             </View>
           </ThemeContext.Provider>
+          {throwAt && (
+            <View style={{ position: 'absolute', left: throwAt.x, top: throwAt.y, width: 0, height: 0 }}>
+              <Burst size={joy > 2 ? 104 : 74} delay={lead + 330} n={BITS[joy]} />
+            </View>
+          )}
           {flyers.map((f, i) => (
             <Fly key={i} f={f} aim={f.to === 'heart' ? heartAt : hintAt} />
           ))}

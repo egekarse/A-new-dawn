@@ -10,6 +10,7 @@ import { Btn, Slab } from '../ui/controls';
 import { clock } from '../ui/clock';
 import { Count, Hints, Lives, useCanWatch, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
 import type { ArtName } from '../ui/art';
+import { useTroupe, type Troupe } from '../ui/Chest';
 import { Art, Icon } from '../ui/Icon';
 import { CHEST, PackIcon } from '../ui/PackIcon';
 import { FACE, PackWindow } from '../ui/PackWindow';
@@ -42,8 +43,8 @@ function useCard({ p, price, owned, onOpen }: CardProps) {
 }
 
 /** A pack is a chest on its own colour. The whole card is the button. */
-function Pack(props: CardProps & { turn: number; of: number; still: boolean }) {
-  const { p, price, until, owned, turn, of, still } = props;
+function Pack(props: CardProps & { troupe: Troupe }) {
+  const { p, price, until, owned, troupe } = props;
   const s = useStrings();
   const t = useTheme();
   const press = useCard(props);
@@ -57,7 +58,7 @@ function Pack(props: CardProps & { turn: number; of: number; still: boolean }) {
     <Pressable {...press}>
       <Slab face={face} edge={edge} style={{ padding: 12, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <PackIcon id={p.id} size={tight ? 72 : 90} turn={turn} of={of} still={still} />
+          <PackIcon id={p.id} size={tight ? 72 : 90} troupe={troupe} />
           <View style={{ flex: 1, gap: 7, alignItems: 'flex-start' }}>
             <Txt kind="button" color={ink} numberOfLines={1}>
               {s.packs[p.id]}
@@ -157,6 +158,7 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
   /** Whose window is open. */
   const [look, setLook] = useState<ProductId | null>(null);
   const shut = useCallback(() => setLook(null), []);
+  const troupe = useTroupe(!look);
   const [restored, setRestored] = useState<boolean | null>(null);
   const said = restored === null ? null : restored ? s.restored : s.shopClosed;
   const card = (p: Product): CardProps & { key: string } => ({ key: p.id, p, until: p.id === 'ultimate' && left ? fill(s.offerEnds, { t: clock(left) }) : undefined, price: prices?.[p.id], owned: (p.id === 'ultimate' && w.ultimate) || (p.id === 'no_ads' && w.noAds), onOpen: () => setLook(p.id) });
@@ -182,9 +184,9 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
       >
         <View style={{ gap: 11 }}>
           {asked && !prices && <Txt>{s.shopClosed}</Txt>}
-          {packs.map((p, i) => {
+          {packs.map((p) => {
             const { key, ...c } = card(p);
-            return <Pack key={key} {...c} turn={i} of={packs.length} still={!!look} />;
+            return <Pack key={key} {...c} troupe={troupe} />;
           })}
           <Head>{s.singles}</Head>
           <View style={{ flexDirection: 'row', gap: 10 }}>
