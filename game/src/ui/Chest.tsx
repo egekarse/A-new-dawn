@@ -1,10 +1,12 @@
-/** The chest of the seventh day, which opens by itself. What it holds is in the wallet long before: this only shows it. */
-import { useEffect } from 'react';
+/** The chests: the one of the seventh day and those of the shop. What they hold is in the wallet long before one opens: this only shows it. */
+import { memo, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import { SvgXml } from 'react-native-svg';
 import { feel } from '../feel';
 import { play, ready } from '../sound';
-import type { ArtName } from './art';
+import type { SoundName } from '../soundFiles';
+import { ART, type ArtName } from './art';
 import { Art } from './Icon';
 import { useCalm } from './motion';
 
@@ -12,8 +14,17 @@ import { useCalm } from './motion';
 export const CHEST_MS = 1020;
 /** The chest comes down from its hop. */
 const LAND_MS = 440;
-/** Back to front. The pictures share one square of 128. */
-const LAYERS = ['chest1', 'chest2', 'chest3', 'chest4', 'chest5', 'chest6', 'chest7', 'chest8'] as const satisfies readonly ArtName[];
+/** The daily one is `full` as well. */
+export type ChestKind = 'starter' | 'small' | 'big' | 'full';
+/** Back to front: inner lid, inside, outer lid, heart, second heart, bulb, front, lock. The pictures share one square of 128. Only the full chest has a second heart. */
+const LAYERS: Record<ChestKind, readonly (ArtName | null)[]> = {
+  starter: ['starter1', 'starter2', 'starter3', 'starter4', null, 'starter6', 'starter7', 'starter8'],
+  small: ['small1', 'small2', 'small3', 'starter4', null, 'starter6', 'small7', 'starter8'],
+  big: ['big1', 'big2', 'big3', 'starter4', null, 'starter6', 'big7', 'big8'],
+  full: ['chest1', 'chest2', 'chest3', 'chest4', 'chest5', 'chest6', 'chest7', 'chest8'],
+};
+/** Where the heart and the bulb lie in an open chest, in the square of 128. */
+export const inChest = (kind: ChestKind) => (kind === 'full' ? { heart: [33, 60.4], hint: [64, 55.4] } : { heart: [44, 59.3], hint: [83, 56.6] }) as Record<'heart' | 'hint', [number, number]>;
 
 /** How far a layer is moved, stretched and turned, around which point. */
 type Pose = { x: number; y: number; sx: number; sy: number; cx: number; cy: number; alpha: number; turn: number };
@@ -42,7 +53,7 @@ export function hop(t: number): Pose {
 }
 
 /** One layer, `t` ms after the start. */
-export function pose(layer: number, t: number): Pose {
+export function pose(layer: number, t: number, full = true): Pose {
   'worklet';
   const p: Pose = { x: 0, y: 0, sx: 1, sy: 1, cx: 64, cy: 64, alpha: 1, turn: 0 };
   if (layer === 0 || layer === 2) {
@@ -61,7 +72,7 @@ export function pose(layer: number, t: number): Pose {
     const pop = wave(t, from + 54, from + 192, from + 368);
     const l = wave(t, from + 240, from + 363, from + 492);
     const size = 0.84 + 0.16 * b + 0.056 * pop - 0.018 * l;
-    return { x: 1.8 * side * pop, y: (1 - b) * 41 - 12 * pop + 1.7 * l, sx: size, sy: size, cx: layer === 3 ? 33 : layer === 4 ? 95 : 64, cy: layer === 5 ? 55.4 : 60.4, alpha: part(t, from, from + 58), turn: side * (9 * pop - 2 * l) };
+    return { x: 1.8 * side * pop, y: (1 - b) * 41 - 12 * pop + 1.7 * l, sx: size, sy: size, cx: layer === 3 ? (full ? 33 : 44) : layer === 4 ? 95 : full ? 64 : 83, cy: layer === 5 ? (full ? 55.4 : 56.6) : full ? 60.4 : 59.3, alpha: part(t, from, from + 58), turn: side * (9 * pop - 2 * l) };
   }
   if (layer === 7) return { ...p, y: -6 * wave(t, 27, 111, 175) + 3.3 * wave(t, 124, 201, 305), sy: 1 - 0.084 * wave(t, 127, 195, 274), cy: 83 };
   return p;
@@ -76,35 +87,128 @@ const styled = (p: Pose, size: number) => {
   };
 };
 
-function Layer({ i, t, size }: { i: number; t: SharedValue<number>; size: number }) {
-  const move = useAnimatedStyle(() => styled(pose(i, t.value), size));
+/** How long an open chest in the shop hops, and a shut one rattles. */
+const HOP_MS = 900;
+const RATTLE_MS = 760;
+
+/** A shut chest that would like to open: it rocks on its base. */
+function rattle(t: number): Pose {
+  'worklet';
+  const k = clamp(t / RATTLE_MS);
+  return { x: 0, y: 0, sx: 1, sy: 1, cx: 64, cy: 116, alpha: 1, turn: Math.sin(k * Math.PI * 6) * 2.4 * (1 - k) * part(t, 0, 90) };
+}
+
+/** An open chest in the shop: a small hop, and what is in it is thrown up a little. 0 is the chest, 1 the heart, 2 the bulb, 3 the second heart. */
+function little(what: number, t: number, full: boolean): Pose {
+  'worklet';
+  if (what === 0) {
+    const load = wave(t, 0, 100, 200);
+    const up = wave(t, 100, 240, 420);
+    const land = wave(t, 340, 430, 580);
+    return { x: 0, y: -4 * up, sx: 1 + 0.025 * load - 0.01 * up + 0.014 * land, sy: 1 - 0.045 * load + 0.02 * up - 0.02 * land, cx: 64, cy: 120, alpha: 1, turn: 0 };
+  }
+  const from = 170 + 70 * (what - 1);
+  const up = wave(t, from, from + 180, from + 400);
+  const side = what === 1 ? -1 : 1;
+  return { x: side * up, y: -8 * up, sx: 1 + 0.04 * up, sy: 1 + 0.04 * up, cx: what === 1 ? (full ? 33 : 44) : what === 3 ? 95 : full ? 64 : 83, cy: 58, alpha: 1, turn: side * 8 * up };
+}
+
+/** A clock that runs from 0 to `ms` again and again. Between two rounds it really rests, for the screen readers and the battery. */
+function useRounds(on: boolean, ms: number, first: number, rest: number) {
+  const calm = useCalm();
+  const t = useSharedValue(0);
+  useEffect(() => {
+    if (!on || calm) return;
+    t.value = withDelay(first, withRepeat(withSequence(withTiming(0, { duration: 0 }), withTiming(ms, { duration: ms, easing: Easing.linear }), withDelay(rest, withTiming(ms, { duration: 0 }))), -1));
+    return () => {
+      cancelAnimation(t);
+      t.value = 0;
+    };
+  }, [on, calm, ms, first, rest, t]);
+  return t;
+}
+
+function Layer({ name, i, t, size, full }: { name: ArtName; i: number; t: SharedValue<number>; size: number; full: boolean }) {
+  const move = useAnimatedStyle(() => styled(pose(i, t.value, full), size));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, move]}>
-      <Art name={LAYERS[i]!} size={size} />
+      <Art name={name} size={size} />
     </Animated.View>
   );
 }
 
-/** Opens `at` ms after it is first shown. With less motion it is open from the start. */
-export function Chest({ size, at }: { size: number; at: number }) {
+/**
+ * Opens `at` ms after it is first shown, or after `open` turns true. Until then it is shut and rattles now and then.
+ * With less motion it neither rattles nor moves: it is shut, and then it is open. `now` skips what is left of the way.
+ */
+export function Chest({ size, at, kind = 'full', open = true, now = false, sound = 'chest', soundAt = 0 }: { size: number; at: number; kind?: ChestKind; open?: boolean; now?: boolean; sound?: SoundName; /** The sound begins so many ms after the chest. */ soundAt?: number }) {
   const calm = useCalm();
-  const t = useSharedValue(calm ? CHEST_MS : 0);
+  const t = useSharedValue(calm && open ? CHEST_MS : 0);
+  const shake = useRounds(!open, RATTLE_MS, 900, 2400);
+  const begun = useRef(false);
   useEffect(() => {
-    if (!calm) t.value = withDelay(at, withTiming(CHEST_MS, { duration: CHEST_MS, easing: Easing.linear }));
-    ready('chest');
-    const ids = [setTimeout(() => play('chest'), at), setTimeout(feel.pair, at + LAND_MS)];
-    return () => ids.forEach(clearTimeout);
+    ready(sound);
+  }, [sound]);
+  useEffect(() => {
     // It opens once.
+    if (!open || begun.current) return;
+    begun.current = true;
+    if (calm) t.value = CHEST_MS;
+    else t.value = withDelay(at, withTiming(CHEST_MS, { duration: CHEST_MS, easing: Easing.linear }));
+    const ids = [setTimeout(() => play(sound), at + soundAt), setTimeout(feel.pair, at + LAND_MS)];
+    return () => ids.forEach(clearTimeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [open]);
+  useEffect(() => {
+    if (now) t.value = CHEST_MS;
+  }, [now, t]);
   const move = useAnimatedStyle(() => styled(hop(t.value), size));
+  const rock = useAnimatedStyle(() => styled(rattle(shake.value), size));
   return (
     <View style={{ width: size, height: size, alignSelf: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={[StyleSheet.absoluteFill, move]}>
-        {LAYERS.map((name, i) => (
-          <Layer key={name} i={i} t={t} size={size} />
-        ))}
+      <Animated.View style={[StyleSheet.absoluteFill, rock]}>
+        <Animated.View style={[StyleSheet.absoluteFill, move]}>
+          {LAYERS[kind].map((name, i) => name && <Layer key={name} name={name} i={i} t={t} size={size} full={kind === 'full'} />)}
+        </Animated.View>
       </Animated.View>
     </View>
   );
 }
+
+/** Several layers as one picture, so that a card needs fewer of them. */
+const joined = (kind: ChestKind, at: number[]) =>
+  ART.chest2.slice(0, ART.chest2.indexOf('>') + 1) + at.map((i) => ART[LAYERS[kind][i]!].replace(/^<svg[^>]*>|<\/svg>$/g, '')).join('') + '</svg>';
+const PARTS = Object.fromEntries((Object.keys(LAYERS) as ChestKind[]).map((k) => [k, { back: joined(k, [0, 1]), front: joined(k, [6, 7]) }])) as Record<ChestKind, { back: string; front: string }>;
+
+function Bobbing({ xml, what, t, size, full }: { xml: string; what: number; t: SharedValue<number>; size: number; full: boolean }) {
+  const move = useAnimatedStyle(() => styled(little(what, t.value, full), size));
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, move]}>
+      <SvgXml xml={xml} width={size} height={size} />
+    </Animated.View>
+  );
+}
+
+/** The rest between two hops of the same chest, when four of them take turns. */
+const TURN_MS = 2100;
+
+/** The open chest on a card of the shop. The chests hop one after the other, `turn` says when this one does. */
+export const OpenChest = memo(function OpenChest({ kind, size, turn = 0, of = 1, still }: { kind: ChestKind; size: number; turn?: number; of?: number; still?: boolean }) {
+  const t = useRounds(!still, HOP_MS, 900 + turn * TURN_MS, of * TURN_MS - HOP_MS);
+  const full = kind === 'full';
+  const hopping = useAnimatedStyle(() => styled(little(0, t.value, full), size));
+  const [, , , heart, second, bulb] = LAYERS[kind];
+  return (
+    <Animated.View style={[{ width: size, height: size }, hopping]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={StyleSheet.absoluteFill}>
+        <SvgXml xml={PARTS[kind].back} width={size} height={size} />
+      </View>
+      <Bobbing xml={ART[heart!]} what={1} t={t} size={size} full={full} />
+      {second && <Bobbing xml={ART[second]} what={3} t={t} size={size} full={full} />}
+      <Bobbing xml={ART[bulb!]} what={2} t={t} size={size} full={full} />
+      <View style={StyleSheet.absoluteFill}>
+        <SvgXml xml={PARTS[kind].front} width={size} height={size} />
+      </View>
+    </Animated.View>
+  );
+});

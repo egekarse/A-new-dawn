@@ -121,6 +121,23 @@ it('reports a purchase that was handed out as done, also when the store does not
   expect(await billing.buy('hints_5')).toBe('done');
   expect(w().hints).toBeGreaterThan(5);
 });
+it('says pending while the money is on its way, and hands nothing out', async () => {
+  const { billing, w } = await phone();
+  store.request = async () => store.bought.forEach((f) => f(bought('b', 'big_pack', { purchaseState: 'pending' })));
+  expect(await billing.buy('big_pack')).toBe('pending');
+  store.request = () => Promise.reject({ code: 'deferred-payment' });
+  expect(await billing.buy('big_pack')).toBe('pending');
+  expect(w()).toMatchObject({ lives: 5, hints: 5 });
+});
+it('does not take an older purchase that arrives meanwhile for the one that was asked for', async () => {
+  const { billing, w } = await phone();
+  store.request = async () => store.bought.forEach((f) => f(bought('h', 'hints_5')));
+  const big = billing.buy('big_pack');
+  expect(await Promise.race([big, soon().then(() => 'still waiting')])).toBe('still waiting');
+  expect(w().hints).toBe(10);
+  store.error.forEach((f) => f({ code: 'user-cancelled' }));
+  expect(await big).toBe('cancelled');
+});
 it('listens once, also when Android builds the window again', async () => {
   const { billing } = await phone();
   billing.start();

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { pressed as answer } from '../feel';
 import { fill, useStrings } from '../i18n';
@@ -8,10 +8,11 @@ import { offerLeft, onOffer, type Product, type ProductId } from '../shop/rules'
 import { useWallet, wallet } from '../shop/wallet';
 import { Btn, Slab } from '../ui/controls';
 import { clock } from '../ui/clock';
-import { Count, Hints, Lives, useBuy, useCanWatch, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
+import { Count, Hints, Lives, useCanWatch, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
 import type { ArtName } from '../ui/art';
 import { Art, Icon } from '../ui/Icon';
-import { PackIcon } from '../ui/PackIcon';
+import { CHEST, PackIcon } from '../ui/PackIcon';
+import { FACE, PackWindow } from '../ui/PackWindow';
 import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
 import { TwoAds } from '../ui/TwoAds';
@@ -19,37 +20,34 @@ import { useTheme } from '../ui/theme';
 import type { Go, Route } from './nav';
 import { Page } from './Page';
 
-/** Face and edge of the four packs. */
-const FACE = { ultimate: ['#465AE7', '#3241AD'], big_pack: ['#23C7AC', '#09A18B'], small_pack: ['#FF9DBD', '#D9698F'], starter: ['#FFD153', '#F5B333'] } as const;
-type PackId = keyof typeof FACE;
-const isPack = (id: ProductId): id is PackId => id in FACE;
+const isPack = (id: ProductId) => id in CHEST;
 
-type CardProps = { p: Product; price?: string; /** How long it is still on sale. */ until?: string; owned: boolean; busy: boolean; onBuy: () => void };
+type CardProps = { p: Product; price?: string; /** How long it is still on sale. */ until?: string; owned: boolean; /** Opens the window that shows what is inside. */ onOpen: () => void };
 
 /** What the screen reader says and when it can be pressed, the same for every card. */
-function useCard({ p, price, owned, busy, onBuy }: CardProps) {
+function useCard({ p, price, owned, onOpen }: CardProps) {
   const s = useStrings();
   const what = [p.lives && fill(s.nLives, { n: p.lives }), p.hints && fill(s.nHints, { n: p.hints }), p.hours && fill(s.nHours, { n: p.hours })].filter(Boolean).join(', ');
   return {
-    disabled: owned || busy || !price,
+    disabled: owned || !price,
     onPress: () => {
       answer();
-      onBuy();
+      onOpen();
     },
     accessibilityRole: 'button' as const,
     accessibilityLabel: [s.packs[p.id], s.packNotes[p.id], what, owned ? s.owned : (price ?? '')].filter(Boolean).join('. '),
     accessibilityState: { disabled: owned || !price },
-    style: ({ pressed }: { pressed: boolean }) => ({ opacity: busy ? 0.6 : pressed ? 0.85 : 1, transform: [{ translateY: pressed ? 2 : 0 }] }),
+    style: ({ pressed }: { pressed: boolean }) => ({ opacity: pressed ? 0.85 : 1, transform: [{ translateY: pressed ? 2 : 0 }] }),
   };
 }
 
 /** A pack is a chest on its own colour. The whole card is the button. */
-function Pack(props: CardProps & { p: Product & { id: ProductId } }) {
-  const { p, price, until, owned } = props;
+function Pack(props: CardProps & { turn: number; of: number; still: boolean }) {
+  const { p, price, until, owned, turn, of, still } = props;
   const s = useStrings();
   const t = useTheme();
   const press = useCard(props);
-  const [face, edge] = FACE[p.id as PackId];
+  const [face, edge] = FACE[p.id];
   const best = p.id === 'ultimate';
   const ink = best ? '#FFFFFF' : t.print;
   // On a small phone, or with large type, the chest leaves more room for the words.
@@ -59,7 +57,7 @@ function Pack(props: CardProps & { p: Product & { id: ProductId } }) {
     <Pressable {...press}>
       <Slab face={face} edge={edge} style={{ padding: 12, gap: 10 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <PackIcon id={p.id} size={tight ? 72 : 90} />
+          <PackIcon id={p.id} size={tight ? 72 : 90} turn={turn} of={of} still={still} />
           <View style={{ flex: 1, gap: 7, alignItems: 'flex-start' }}>
             <Txt kind="button" color={ink} numberOfLines={1}>
               {s.packs[p.id]}
@@ -156,11 +154,14 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
   const { w, now } = useWallet();
   const left = offerLeft(w, now);
   const { prices, asked } = usePrices();
-  const { busy, last, buy } = useBuy();
+  /** Whose window is open. */
+  const [look, setLook] = useState<ProductId | null>(null);
+  const shut = useCallback(() => setLook(null), []);
   const [restored, setRestored] = useState<boolean | null>(null);
-  const said = last === 'done' ? s.bought : last === 'failed' ? s.buyFailed : restored === null ? null : restored ? s.restored : s.shopClosed;
-  const card = (p: Product): CardProps & { key: string } => ({ key: p.id, p, until: p.id === 'ultimate' && left ? fill(s.offerEnds, { t: clock(left) }) : undefined, price: prices?.[p.id], owned: (p.id === 'ultimate' && w.ultimate) || (p.id === 'no_ads' && w.noAds), busy: busy === p.id, onBuy: () => buy(p.id) });
+  const said = restored === null ? null : restored ? s.restored : s.shopClosed;
+  const card = (p: Product): CardProps & { key: string } => ({ key: p.id, p, until: p.id === 'ultimate' && left ? fill(s.offerEnds, { t: clock(left) }) : undefined, price: prices?.[p.id], owned: (p.id === 'ultimate' && w.ultimate) || (p.id === 'no_ads' && w.noAds), onOpen: () => setLook(p.id) });
   const all = onOffer(w, now);
+  const packs = all.filter((p) => isPack(p.id));
   const ads = useCanWatch();
   /** What starts the ads for a life, while the card asks. */
   const [ask, setAsk] = useState<(() => void) | null>(null);
@@ -181,9 +182,9 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
       >
         <View style={{ gap: 11 }}>
           {asked && !prices && <Txt>{s.shopClosed}</Txt>}
-          {all.filter((p) => isPack(p.id)).map((p) => {
+          {packs.map((p, i) => {
             const { key, ...c } = card(p);
-            return <Pack key={key} {...c} />;
+            return <Pack key={key} {...c} turn={i} of={packs.length} still={!!look} />;
           })}
           <Head>{s.singles}</Head>
           <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -223,6 +224,7 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
           </View>
         )}
       </Page>
+      <Presence>{look && <PackWindow id={look} onClose={shut} />}</Presence>
       <Presence>{ask && <TwoAds start={ask} close={() => setAsk(null)} />}</Presence>
     </>
   );
