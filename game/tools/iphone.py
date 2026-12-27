@@ -305,6 +305,8 @@ def play(kind, port):
     def daily():
         moves, score, pairs = daily_game(time.strftime('%Y-%m-%d'))
         p.press(r'^Daily\.', 1.5)
+        p.shot('daily-intro')
+        p.press('^Start$', 1)
         screen = p.nodes()
         counting = stone = warned = False
         for slot, kind_, dealt, cells in moves:
