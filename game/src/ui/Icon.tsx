@@ -1,8 +1,9 @@
 /** Signs in one colour, and the painted pictures that stand for the same things. Star, bell, calendar, scissors, cog and copy come from Lucide (ISC licence, lucide.dev). */
 import { memo } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import Svg, { Path, SvgXml } from 'react-native-svg';
 import { ART, type ArtName } from './art';
+import { PICTURES } from './pictures';
 import { FONT, THEME, useTheme } from './theme';
 
 const PRINT = THEME.print;
@@ -41,13 +42,14 @@ export type IconName = keyof typeof SIGNS;
 
 /** A picture from the design files. */
 export const Art = memo(function Art({ name, size }: { name: ArtName; size: number }) {
-  return <SvgXml xml={ART[name]} width={size} height={size} />;
+  // Drawn once on the computer: painting these on the phone holds everything else up.
+  return <Image source={PICTURES[name]} style={{ width: size, height: size }} fadeDuration={0} />;
 });
 
 /** Without a colour a thing that is painted comes as its picture. With one it is a plain sign, for words and buttons in one colour. */
 export const Icon = memo(function Icon({ name, size = 24, color }: { name: IconName; size?: number; color?: string }) {
   const t = useTheme();
-  if (color === undefined && name in ART) return <Art name={name as ArtName} size={size} />;
+  if (color === undefined && name in PICTURES) return <Art name={name as ArtName} size={size} />;
   const { box, line, fill }: Sign = SIGNS[name];
   const ink = color ?? t.ink;
   return (
