@@ -32,7 +32,7 @@ import { Txt } from '../ui/text';
 import { CHAPTER_PAPER, T, useTheme } from '../ui/theme';
 import { useFact, useGame } from '../useGame';
 import type { Go } from './nav';
-import { Scissors, Table, useFrame } from './Table';
+import { Scissors, Table, useFrame, useIdle } from './Table';
 
 /** Three dots under the words of the first level. */
 function Steps({ at }: { at: number }) {
@@ -48,8 +48,6 @@ function Steps({ at }: { at: number }) {
 
 /** The last square of a chapter waits for the seal. */
 const WHOLE_MS = 1250;
-/** Someone who has not moved for this long may want to know that there are hints. */
-const IDLE_MS = 25_000;
 
 /** Takes the place of the empty tray: how far the chapter is, and the way on. The board above stays in view. */
 function Won({ index, rect, isNew, gift, trophies, go }: { index: number; rect: Rect; isNew: boolean; gift: boolean; /** Shapes that were paired for the first time ever. */ trophies: number; go: Go }) {
@@ -307,13 +305,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
 
   const boardKey = c.game.cells.join();
   useEffect(() => setHint(null), [boardKey]);
-  const [idle, setIdle] = useState(false);
-  useEffect(() => {
-    setIdle(false);
-    if (won || failed) return;
-    const id = setTimeout(() => setIdle(true), IDLE_MS);
-    return () => clearTimeout(id);
-  }, [boardKey, hint, c.hover, won, failed]);
+  const idle = useIdle(c, hint);
 
   const askHint = () => {
     const h = hintFor(level, c.game, c.past);
@@ -392,7 +384,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
           {won && c.settled && !whole && !last && <LevelMark n={index + 1} small />}
           {!(won && c.settled) && (beside || (limited && !layout.help)) && (
             <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 8 }}>
-              {beside && <Scissors c={c} now={coach?.do === 'scissors'} />}
+              {beside && <Scissors c={c} now={coach?.do === 'scissors'} quiet={!!taught} />}
               {limited && !layout.help && <Lives onPress={toShop} />}
             </View>
           )}
@@ -435,7 +427,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       </View>
       {layout.tool && !(won && c.settled) && (
         <View style={{ position: 'absolute', left: layout.tool.x, top: layout.tool.y, width: layout.tool.w, height: layout.tool.h, alignItems: 'center', justifyContent: 'center' }}>
-          <Scissors c={c} now={coach?.do === 'scissors'} />
+          <Scissors c={c} now={coach?.do === 'scissors'} quiet={!!taught} />
         </View>
       )}
       <Table c={c} layout={layout} hint={look ? { kind: 'x', cells: start.cells.flatMap((q, i) => (q > 0 ? [i] : [])) } : hint} demo={demo} coach={coach} teach={guided || !!taught} finished={pairs} />
