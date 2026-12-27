@@ -241,9 +241,8 @@ def play(kind, port):
 
     def reminders():
         p.press('^Settings')
-        p.scroll_to('^Offer reminders$')
-        # The heading has the same name as the switch below it.
-        p.tap(*middle(max((n[2:] for n in p.nodes() if n[0] == 'Reminders' and n[4] > n[2]), key=lambda b: b[1])))
+        p.find('^Save to iCloud$')
+        p.press('^Notifications$')
         for _ in range(6):
             time.sleep(2)
             p.shot('ask')
@@ -257,7 +256,6 @@ def play(kind, port):
         time.sleep(2)
         # Only shown once the phone has agreed.
         p.scroll_to('^Send a notification in 10')
-        p.scroll_to('^Save to iCloud$')
         p.shot('reminders')
         p.open()
     check('reminders and iCloud', reminders)

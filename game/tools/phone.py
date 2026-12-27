@@ -472,9 +472,7 @@ def reminders():
     """Agrees to reminders, gets one on the home screen of the phone and opens the game with it."""
     tap(find('^Settings$'))
     time.sleep(1)
-    # The heading has the same name as the switch below it.
-    scroll_to('^Offer reminders$')
-    tap(max((n[2:] for n in nodes() if n[0] == 'Reminders'), key=lambda b: b[1]))
+    tap(find('^Notifications$'))
     time.sleep(1.5)
     shot('ask')
     tap(find('^Allow$'))

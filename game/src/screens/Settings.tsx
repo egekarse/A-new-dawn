@@ -1,33 +1,29 @@
 import Constants from 'expo-constants';
 import { Children, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AppState, Linking, Platform, Pressable, View } from 'react-native';
+import { AppState, Image, Linking, Platform, Pressable, View } from 'react-native';
 import { DEMO } from '../demo';
 import { feel, pressed as answer } from '../feel';
 import { fill, useStrings, turkishHere } from '../i18n';
 import { resetProgress, setSetting, useStore, type Settings } from '../store';
-import { ready } from '../sound';
+import { play, ready } from '../sound';
 import { cloud } from '../cloud/cloud';
+import type { Player } from '../cloud/types';
 import { remind } from '../remind/remind';
 import { ads } from '../shop/ads';
 import { TEST_SHOP } from '../shop/ids';
-import { Btn, Drawer, Toggle } from '../ui/controls';
-import { Icon } from '../ui/Icon';
-import { Logo } from '../ui/Logo';
+import { Btn, Drawer, Slab, Toggle } from '../ui/controls';
+import { Icon, type IconName } from '../ui/Icon';
 import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
-import { useTheme } from '../ui/theme';
+import { edgeOf, useTheme } from '../ui/theme';
 import type { Go } from './nav';
 import { Rules } from '../ui/Rules';
 import { Page } from './Page';
 
 /** The public address, the same as in the privacy text. */
 const MAIL = 'aegeanworks.studio@gmail.com';
-
-const Head = ({ children, first }: { children: string; first?: boolean }) => (
-  <Txt kind="title" accessibilityRole="header" style={{ fontSize: 20, lineHeight: 28, marginTop: first ? 0 : 24, marginBottom: 10 }}>
-    {children}
-  </Txt>
-);
+/** Only for what deletes something. Darker than the red of the pieces. */
+const RED = '#B3202E';
 
 /** Rows that belong together, with a thin line between them. */
 function Group({ children }: { children: ReactNode }) {
@@ -68,8 +64,44 @@ function Flag({ label, note, value, onPick }: { label: string; note?: string; va
   );
 }
 
-/** A row that leads somewhere. */
-function Row({ label, value, onPress }: { label: string; value?: string; onPress: () => void }) {
+/** Sound, music or vibration: a big key, in colour while it is on. */
+function Key({ k, icon, label, color }: { k: 'sound' | 'music' | 'haptics'; icon: IconName; label: string; color: string }) {
+  const t = useTheme();
+  const on = useStore((d) => d.settings[k]);
+  const was = useRef(on);
+  useEffect(() => {
+    if (was.current !== on) play(on ? 'on' : 'off');
+    was.current = on;
+  }, [on]);
+  return (
+    <Pressable
+      onPress={() => {
+        setSetting(k, !on);
+        feel.key();
+      }}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: on }}
+      style={{ flex: 1 }}
+    >
+      {({ pressed }) => (
+        // A key that is off lies lower.
+        <Slab face={on ? color : t.surface} edge={on ? undefined : t.under} deep={pressed ? 1 : on ? 4 : 2} style={{ height: 96, marginTop: pressed ? 3 : on ? 0 : 2, paddingHorizontal: 5, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+          <View style={{ opacity: on ? 1 : 0.6 }}>
+            <Icon name={icon} size={38} color={on ? t.onPaper : t.soft} />
+          </View>
+          {!on && <View style={{ position: 'absolute', top: 31, width: 44, height: 8, borderRadius: 4, borderWidth: 2, borderColor: t.surface, backgroundColor: t.card[1], transform: [{ rotate: '45deg' }] }} />}
+          <Txt kind="small" center color={on ? t.onPaper : t.ink} numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ fontSize: 14.5, lineHeight: 18 }}>
+            {label}
+          </Txt>
+        </Slab>
+      )}
+    </Pressable>
+  );
+}
+
+/** A small key that leads somewhere. Two stand side by side. */
+function Tile({ label, value, onPress }: { label: string; value?: string; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable
@@ -79,23 +111,43 @@ function Row({ label, value, onPress }: { label: string; value?: string; onPress
       }}
       accessibilityRole="button"
       accessibilityLabel={value ? `${label}, ${value}` : label}
-      style={({ pressed }) => ({ minHeight: 58, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}
+      style={{ flexGrow: 1, flexBasis: '46%' }}
     >
-      <Txt kind="button" style={{ flex: 1 }}>
-        {label}
-      </Txt>
-      {value && <Txt kind="small" style={{ fontSize: 16, lineHeight: 21 }}>{value}</Txt>}
-      <Icon name="next" size={19} color={t.ink} />
+      {({ pressed }) => (
+        <Slab face={t.surface} edge={t.under} r={16} deep={pressed ? 0 : 2} style={{ minHeight: 52, marginTop: pressed ? 2 : 0, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Txt kind="button" style={{ flex: 1, fontSize: 16 }}>
+            {label}
+          </Txt>
+          {value && <Txt kind="small" style={{ fontSize: 15 }}>{value}</Txt>}
+          <Icon name="next" size={16} color={t.soft} />
+        </Slab>
+      )}
     </Pressable>
   );
 }
 
-/** Saving to the player's own account. Shown only where there is one to save to. */
-function CloudChoice() {
+/** What cannot be taken back stands in a red frame, with its name on the edge. */
+function Danger({ children }: { children: ReactNode }) {
+  const t = useTheme();
   const s = useStrings();
+  return (
+    <View style={{ marginTop: 14, borderWidth: 2, borderColor: RED, borderRadius: 20, paddingHorizontal: 14, paddingTop: 22, paddingBottom: 14 }}>
+      <View style={{ position: 'absolute', top: -13, left: 0, right: 0, alignItems: 'center' }}>
+        <Txt kind="small" accessibilityRole="header" color={RED} style={{ fontSize: 15, lineHeight: 24, paddingHorizontal: 10, backgroundColor: t.bg }}>
+          {s.danger}
+        </Txt>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{children}</View>
+    </View>
+  );
+}
+
+/** Saving to the player's own account. */
+function useCloud() {
   const on = useStore((d) => d.settings.cloud);
   const [state, setState] = useState(cloud.now);
   const [cleared, setCleared] = useState(false);
+  const [player, setPlayer] = useState<Player | null>(null);
   // The sign-in at the start may still be on its way, and the player can also sign in or out in Google's own app.
   useEffect(() => {
     const off = cloud.watch((q) => {
@@ -108,8 +160,12 @@ function CloudChoice() {
     const app = AppState.addEventListener('change', (q) => q === 'active' && ask());
     return () => (off(), clearInterval(id), app.remove());
   }, []);
-  if (state === 'none') return null;
-  const apple = Platform.OS === 'ios';
+  useEffect(() => {
+    let here = true;
+    setPlayer(null);
+    if (state === 'on') cloud.player((p) => here && setPlayer(p));
+    return () => void (here = false);
+  }, [state]);
   const signIn = async () => {
     if (!(await cloud.signIn())) return;
     setSetting('cloud', true);
@@ -125,22 +181,68 @@ function CloudChoice() {
     setSetting('cloud', false);
     setCleared(await cloud.clear());
   };
+  return { on, state, cleared, player, signIn, set, clear };
+}
+
+/** Shown only where there is an account to save to. */
+function CloudCard({ on, state, cleared, player, signIn, set }: ReturnType<typeof useCloud>) {
+  const s = useStrings();
+  const t = useTheme();
+  if (state === 'none') return null;
+  const apple = Platform.OS === 'ios';
+  const about = apple ? s.cloudAppleNote : s.cloudGoogleNote;
+  if (state === 'on') {
+    const flag = <Flag label={apple ? s.cloudApple : s.cloudGoogle} note={cleared ? s.cloudCleared : on || !apple ? undefined : about} value={on} onPick={set} />;
+    if (!player) return <Group>{flag}</Group>;
+    return (
+      <Slab face={t.raised} edge={edgeOf(t.card[4]!)}>
+        <View accessible accessibilityLabel={`${player.name}, Google Play Games`} style={{ backgroundColor: t.card[4], borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 18, paddingVertical: 14, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+          <View style={{ width: 62, height: 62, borderRadius: 31, borderWidth: 3, borderColor: t.onPaper, backgroundColor: t.card[3], overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+            {player.picture ? (
+              <Image source={{ uri: player.picture }} style={{ width: 56, height: 56 }} />
+            ) : (
+              <Txt kind="title" color={t.onPaper} maxFontSizeMultiplier={1}>
+                {[...player.name][0]!.toUpperCase()}
+              </Txt>
+            )}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Txt kind="title" color={t.onPaper} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} maxFontSizeMultiplier={1.2}>
+              {player.name}
+            </Txt>
+            <Txt kind="small" color={t.onPaper}>
+              Google Play Games
+            </Txt>
+          </View>
+        </View>
+        <View style={{ paddingHorizontal: 18 }}>{flag}</View>
+      </Slab>
+    );
+  }
   return (
-    <View style={{ marginTop: 14 }}>
-      {state === 'out' ? (
-        <>
-          <Btn label={s.cloudSignIn} onPress={signIn} />
-          <Txt kind="small" style={{ marginTop: 8 }}>
-            {s.cloudGoogleNote}
-          </Txt>
-        </>
-      ) : (
-        <Group>
-          <Flag label={apple ? s.cloudApple : s.cloudGoogle} note={cleared ? s.cloudCleared : apple ? s.cloudAppleNote : s.cloudGoogleNote} value={on} onPick={set} />
-        </Group>
+    <Pressable
+      onPress={() => {
+        answer();
+        signIn();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={s.cloudSignIn}
+      accessibilityHint={about}
+    >
+      {({ pressed }) => (
+        <Slab face={t.card[4]!} deep={pressed ? 1 : 3} style={{ marginTop: pressed ? 2 : 0, paddingHorizontal: 18, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Txt kind="button" color={t.onPaper}>
+              {s.cloudSignIn}
+            </Txt>
+            <Txt kind="small" color={t.onPaper}>
+              {about}
+            </Txt>
+          </View>
+          <Icon name="next" size={20} color={t.onPaper} />
+        </Slab>
       )}
-      {state === 'on' && !cleared && <Btn label={s.cloudClear} quiet onPress={clear} style={{ marginTop: 10 }} />}
-    </View>
+    </Pressable>
   );
 }
 
@@ -159,66 +261,59 @@ export function SettingsScreen({ go }: { go: Go }) {
   };
   const [choices, setChoices] = useState<(() => void) | null>(null);
   useEffect(() => void ads.choices().then((f) => setChoices(() => f)), []);
-  const flag = (label: string, k: 'sound' | 'music' | 'haptics' | 'numbers' | 'calm' | 'taps' | 'demo', note?: string) => <Flag label={label} note={note} value={v[k]} onPick={(x) => setSetting(k, x)} />;
+  const flag = (label: string, k: 'numbers' | 'calm' | 'demo', note?: string) => <Flag label={label} note={note} value={v[k]} onPick={(x) => setSetting(k, x)} />;
   const [blocked, setBlocked] = useState(false);
-  const notes = (label: string, k: 'remind' | 'offers', note?: string) => (
-    <Flag
-      label={label}
-      note={note}
-      value={v[k]}
-      onPick={async (x) => {
-        const ok = !x || (await remind.ask());
-        setBlocked(!ok);
-        if (ok) setSetting(k, x);
-        remind.sync();
-      }}
-    />
-  );
+  const notify = async (x: boolean) => {
+    const ok = !x || (await remind.ask());
+    setBlocked(!ok);
+    if (ok) {
+      setSetting('remind', x);
+      // Offers need a yes of their own, which the card of the offer asks for. So this switch only ever turns them off.
+      if (!x) setSetting('offers', false);
+    }
+    remind.sync();
+  };
+  const save = useCloud();
   const [read, setRead] = useState<'how' | 'privacy' | 'lang' | null>(null);
   const langs: [Settings['lang'], string][] = [['system', s.system], ['en', 'English'], ['tr', 'Türkçe']];
   return (
     <>
       <Page title={s.settings} go={go} max={480}>
-        <Head first>{s.soundAnd}</Head>
-        <Group>
-          {flag(s.sound, 'sound')}
-          {flag(s.music, 'music')}
-          {Platform.OS !== 'web' && flag(s.haptics, 'haptics')}
-        </Group>
-        <Head>{s.inGame}</Head>
-        <Group>
-          {flag(s.numbers, 'numbers')}
-          {flag(s.calm, 'calm')}
-          {flag(s.taps, 'taps', s.tapsNote)}
-          {DEMO && (secret || v.demo) && flag(s.demo, 'demo', s.demoNote)}
-        </Group>
-        {remind.can && (
-          <>
-            <Head>{s.remind}</Head>
-            <Group>
-              {notes(s.remind, 'remind', blocked ? s.remindBlocked : s.remindNote)}
-              {notes(s.remindOffers, 'offers')}
-            </Group>
-            {blocked && <Btn label={s.phoneSettings} quiet onPress={() => Linking.openSettings()} style={{ marginTop: 12 }} />}
-            {TEST_SHOP && v.remind && <Btn label={s.remindTry} quiet onPress={remind.sample} style={{ marginTop: 12 }} />}
-          </>
-        )}
-        <CloudChoice />
-        <View style={{ marginTop: 24, marginBottom: 20 }}>
+        <View style={{ gap: 14 }}>
+          <CloudCard {...save} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Key k="sound" icon="sound" label={s.sound} color={t.card[3]!} />
+            <Key k="music" icon="music" label={s.music} color={t.card[5]!} />
+            {Platform.OS !== 'web' && <Key k="haptics" icon="vibration" label={s.haptics} color={t.card[1]!} />}
+          </View>
+          {remind.can && (
+            <>
+              <Group>
+                <Flag label={s.notify} note={blocked ? s.remindBlocked : undefined} value={v.remind || v.offers} onPick={notify} />
+              </Group>
+              {blocked && <Btn label={s.phoneSettings} quiet onPress={() => Linking.openSettings()} />}
+              {TEST_SHOP && v.remind && <Btn label={s.remindTry} quiet onPress={remind.sample} />}
+            </>
+          )}
           <Group>
-            {(v.lang === 'tr' || turkishHere()) && <Row label={s.language} value={langs.find(([k]) => k === v.lang)![1]} onPress={() => setRead('lang')} />}
-            <Row label={s.rules} onPress={() => setRules(true)} />
-            <Row label={s.howTo} onPress={() => setRead('how')} />
-            <Row label={s.privacy} onPress={() => setRead('privacy')} />
+            {flag(s.numbers, 'numbers')}
+            {flag(s.calm, 'calm')}
+            {DEMO && (secret || v.demo) && flag(s.demo, 'demo', s.demoNote)}
           </Group>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            <Tile label={s.howTo} onPress={() => setRead('how')} />
+            <Tile label={s.rules} onPress={() => setRules(true)} />
+            <Tile label={s.privacy} onPress={() => setRead('privacy')} />
+            <Tile label={s.writeUs} onPress={() => Linking.openURL(`mailto:${MAIL}?subject=${encodeURIComponent(`${s.game} ${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version ?? ''})`)}`).catch(() => {})} />
+            {(v.lang === 'tr' || turkishHere()) && <Tile label={s.language} value={langs.find(([k]) => k === v.lang)![1]} onPress={() => setRead('lang')} />}
+            {choices && <Tile label={s.adChoices} onPress={choices} />}
+          </View>
+          <Danger>
+            <Btn label={s.reset} color={RED} onPress={() => setAsk(true)} style={{ flexGrow: 1, flexBasis: '46%' }} />
+            {save.state === 'on' && !save.cleared && <Btn label={s.cloudClear} color={RED} onPress={save.clear} style={{ flexGrow: 1, flexBasis: '46%' }} />}
+          </Danger>
         </View>
-        {choices && <Btn label={s.adChoices} quiet onPress={choices} style={{ marginBottom: 12 }} />}
-        <Btn label={s.writeUs} quiet onPress={() => Linking.openURL(`mailto:${MAIL}?subject=${encodeURIComponent(`${s.game} ${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version ?? ''})`)}`).catch(() => {})} style={{ marginBottom: 12 }} />
-        <Btn label={s.reset} quiet onPress={() => setAsk(true)} />
-        <View style={{ alignItems: 'center', marginTop: 28 }}>
-          <Logo u={9} />
-        </View>
-        <Txt kind="small" center style={{ marginTop: 12 }} suppressHighlighting onPress={DEMO ? knock : undefined}>
+        <Txt kind="small" center style={{ marginTop: 16 }} suppressHighlighting onPress={DEMO ? knock : undefined}>
           {fill('{game} {v}', { game: s.game, v: Constants.expoConfig?.version ?? '' })}
         </Txt>
       </Page>
@@ -253,7 +348,7 @@ export function SettingsScreen({ go }: { go: Go }) {
             <Txt>{s.resetAsk}</Txt>
             <Btn
               label={s.del}
-              color={t.card[1]}
+              color={RED}
               onPress={() => {
                 resetProgress();
                 setAsk(false);

@@ -9,7 +9,7 @@ import { useStore } from '../store';
 import { Board, type Finished } from '../ui/Board';
 import { HelpBtn, IconBtn } from '../ui/controls';
 import { gameLayout } from '../ui/layout';
-import { useTaps } from '../ui/motion';
+import { useReader } from '../ui/motion';
 import { useTheme } from '../ui/theme';
 import { Demo, newMotion, PieceFace, TapHere, TrayPiece, type Motion } from '../ui/Tray';
 import type { useGame } from '../useGame';
@@ -47,7 +47,8 @@ export function Table({ c, layout, hint, demo: shown, coach, teach, finished }: 
   const t = useTheme();
   // Between the two, with some air to a long piece that stands upright.
   const line = tray.y - Math.min(10, (tray.y - board.y - board.h) / 2);
-  const taps = useTaps();
+  // With a screen reader pieces are placed with taps: first the piece, then the cell.
+  const taps = useReader();
   const s = useStrings();
   const said = useRef(c.game.log.length);
   useEffect(() => {

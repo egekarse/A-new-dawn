@@ -7,6 +7,9 @@ import type { Cloud, CloudState } from './types';
 declare class Native extends NativeModule<{ onChange: () => void }> {
   state(): Promise<'on' | 'out' | 'none'>;
   signIn(): Promise<boolean>;
+  /** Android only. */
+  player?(): Promise<string>;
+  picture?(): Promise<string | null>;
   read(): Promise<string>;
   write(text: string): Promise<void>;
   clear(): Promise<void>;
@@ -62,6 +65,13 @@ export const cloud: Cloud = {
     return () => void watchers.delete(f);
   },
   signIn: async () => (native ? native.signIn().catch(() => false) : false),
+  player: async (f) => {
+    const name = await native?.player?.().catch(() => '');
+    if (!name) return;
+    f({ name, picture: null });
+    const picture = await native?.picture?.().catch(() => null);
+    if (picture) f({ name, picture });
+  },
   sync: () => (busy ??= run().catch(() => false).finally(() => (busy = null))),
   clear: async () => {
     if (!native) return false;

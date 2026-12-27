@@ -1,7 +1,6 @@
 import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
 import { Easing, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
-import { useStore } from '../store';
 
 /** True when the phone or the player asked for less motion. */
 export const CalmContext = createContext(false);
@@ -27,13 +26,6 @@ export function useReader() {
     return () => sub.remove();
   }, []);
   return reader;
-}
-
-/** True when pieces are placed with taps: by choice, or because a screen reader is running. */
-export function useTaps() {
-  const chosen = useStore((d) => d.settings.taps);
-  const reader = useReader();
-  return chosen || reader;
 }
 
 /** How things come and go: in a little slower than out. A fade is no movement, so it stays when less motion is asked for. */

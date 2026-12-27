@@ -13,8 +13,6 @@ export type Settings = {
   haptics: boolean;
   numbers: boolean;
   calm: boolean;
-  /** Place pieces with taps instead of dragging. */
-  taps: boolean;
   /** Reminders to play, and word of an offer that ends. Both off until the player agrees. */
   remind: boolean;
   offers: boolean;
@@ -71,7 +69,7 @@ export type Data = {
 
 const FRESH: Data = {
   v: 1,
-  settings: { lang: 'system', sound: true, music: true, haptics: true, numbers: false, calm: false, taps: false, remind: false, offers: false, cloud: true, demo: false },
+  settings: { lang: 'system', sound: true, music: true, haptics: true, numbers: false, calm: false, remind: false, offers: false, cloud: true, demo: false },
   solved: [],
   stars: [],
   album: {},
