@@ -159,6 +159,24 @@ save('pack1', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.8), *tune((0
 save('pack2', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.85), *tune((0.17, 392, 0.5), (0.245, 523.25, 0.55), (0.32, 659.26, 0.6), (0.395, 783.99, 0.65), (0.47, 1046.5, 0.8))), 0.48)
 save('pack3', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, THUD, 0.8), *tune((0.17, 392, 0.5), (0.235, 523.25, 0.55), (0.3, 659.26, 0.6), (0.365, 783.99, 0.65), (0.43, 1046.5, 0.7), (0.495, 1318.5, 0.75)), *tune(*[(0.6 + k * 0.06, f, 0.22) for k, f in enumerate((1568, 2093, 1568, 2093))])), 0.55)
 
+# The fullest pack is a show of its own (src/ui/Show.tsx): it trembles for 1.7 s, bursts, and then each thing in it is shown.
+x = t(1.72)
+up = (x / 1.72) ** 2
+RUMBLE = noise(1.72, 60, 240) * (0.25 + 0.75 * up) * (0.75 + 0.25 * np.sin(2 * np.pi * (9 * x + 5 * x**2)))
+AIR = sum(noise(1.72, lo, lo * 2.6) * np.exp(-(((x / 1.72) - at) ** 2) / 0.03) * g for at, lo, g in ((0.35, 300, 0.12), (0.62, 700, 0.22), (0.85, 1500, 0.34), (1.0, 3000, 0.5)))
+KNOCKS, at = [], 0.46
+gap = 0.19
+while at < 1.6:
+    KNOCKS.append((at, LOCK, 0.18 + 0.5 * (at / 1.7) ** 2))
+    at += gap
+    gap = max(0.055, gap * 0.86)
+save('rise', mix((0, RUMBLE, 0.7), (0, AIR, 0.8), *KNOCKS), 0.42)
+x = t(1.6)
+BLAST = noise(1.6, 900, 9000) * np.exp(-x * 4.2) * np.minimum(1, x / 0.004)
+DEEP = np.sin(2 * np.pi * (52 * x + 26 * (1 - np.exp(-x * 14)) / 1.4)) * np.exp(-x * 5)
+save('pack4', mix((0, LOCK, 0.5), (0.03, CREAK, 0.3), (0.08, BLAST, 0.34), (0.08, DEEP, 0.95), (0.08, THUD, 0.7), *tune((0.1, 261.63, 0.5), (0.1, 392, 0.5), (0.1, 523.25, 0.55), (0.24, 659.26, 0.6), (0.34, 783.99, 0.65), (0.44, 1046.5, 0.75), (0.6, 1318.5, 0.6), (0.6, 1568, 0.45), (0.6, 783.99, 0.4)), *tune(*[(0.74 + k * 0.065, f, 0.2 * 0.93**k) for k, f in enumerate((1568, 2093, 2637, 2093, 1568, 2093, 2637, 3136, 2637, 2093, 2637, 3136))])), 0.68)
+save('reveal', mix((0, sweep(0.16, 500, 2600), 0.35), (0.05, BOX, 0.45), *tune((0.06, 783.99, 0.5), (0.13, 1174.66, 0.6), (0.13, 1568, 0.22))), 0.4)
+
 # The openings have no sound of their own: the music begins with them. This writes the piece once more with a breath before its first bar and the
 # wood of the letters in it, for src/music.ts. The times are read from the code that moves the letters, so after a change there this has to run again.
 ROOT = Path(__file__).parent.parent

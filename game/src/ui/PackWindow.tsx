@@ -14,15 +14,15 @@ import { useWallet } from '../shop/wallet';
 import { play, ready } from '../sound';
 import { getData } from '../store';
 import type { ArtName } from './art';
-import { Chest, CHEST_MS, inChest, leadOf } from './Chest';
+import { Chest, inChest, type Joy } from './Chest';
 import { clock } from './clock';
 import { Btn, Sheet } from './controls';
 import { cheer, Hints, Lives, SOUND, useBuy, usePrices } from './Goods';
 import { Art } from './Icon';
 import { Pop } from './juice';
-import { Burst } from './Medal';
 import { useCalm } from './motion';
 import { CHEST, JOY, SINGLE } from './PackIcon';
+import { GEM_MS, middleOf as middleOfShow, Show, timesOf, type Box, type Gem } from './Show';
 import { Txt } from './text';
 import { till } from './till';
 import { THEME, ThemeContext, useTheme } from './theme';
@@ -42,36 +42,55 @@ const PLATE: Record<ProductId, number> = { ultimate: 5, big_pack: 4, small_pack:
 
 /** The payment sheet is still leaving the screen. */
 const WAIT_MS = 260;
-/** The lock is heard when the lock jumps, and the notes when the hearts come up. */
-const SOUND_MS = 170;
 const FLY_MS = 620;
 const GAP_MS = 85;
-// What the joy of a pack (see PackIcon) decides. Even the fullest has only a few things to move, for slow phones.
+// The show around an opening chest is in Show.tsx. Here is what the joy of a pack (see PackIcon) means for the window.
 /** So many of a kind fly at most. The number beside them still arrives in full. */
-const MOST = [3, 3, 4, 5] as const;
+const MOST = [3, 4, 5, 5] as const;
 /** So many sparks appear, and so far the rays turn, in degrees. */
 const SPARKLE = [3, 4, 6, 8] as const;
 const TURN = [14, 30, 55, 95] as const;
-/** Offcuts that are thrown from the chest. */
-const BITS = [0, 0, 8, 14] as const;
+/** The way up to where they hang in the air. */
+const UP_MS = 520;
 
 type Spot = { x: number; y: number };
-type Flyer = { art: ArtName; from: Spot; to: 'heart' | 'hint'; size: number; wait: number; bend: number };
+type Flyer = {
+  art: ArtName;
+  from: Spot;
+  to: 'heart' | 'hint';
+  size: number;
+  /** When it takes off for the counter. */
+  wait: number;
+  bend: number;
+  /** Before that it leaps out of the chest and hangs in the air. */
+  hang?: Spot & { at: number };
+};
 
 /** Up out of the chest in a bow, and small into the counter. */
 function Fly({ f, aim }: { f: Flyer; aim: SharedValue<Spot> }) {
   const k = useSharedValue(0);
+  const up = useSharedValue(f.hang ? 0 : 1);
   useEffect(() => {
+    if (f.hang) up.value = withDelay(f.hang.at, withTiming(1, { duration: UP_MS, easing: Easing.out(Easing.back(1.5)) }));
     k.value = withDelay(f.wait, withTiming(1, { duration: FLY_MS, easing: Easing.bezier(0.3, 0.1, 0.6, 1) }));
-  }, [k, f]);
+  }, [k, up, f]);
   const move = useAnimatedStyle(() => {
     const q = k.value;
+    const u = up.value;
     const to = aim.value;
-    const over = { x: f.from.x + f.bend, y: to.y + (f.from.y - to.y) * 0.3 };
-    const at = (a: number, b: number, c: number) => (1 - q) * (1 - q) * a + 2 * q * (1 - q) * b + q * q * c;
+    const a = f.hang ?? f.from;
+    const from = { x: f.from.x + (a.x - f.from.x) * u, y: f.from.y + (a.y - f.from.y) * u };
+    const over = { x: from.x + f.bend, y: to.y + (from.y - to.y) * 0.3 };
+    const at = (p: number, b: number, c: number) => (1 - q) * (1 - q) * p + 2 * q * (1 - q) * b + q * q * c;
+    const big = f.hang ? Math.min(1.1, 0.3 + 0.7 * u) : Math.min(1, 0.45 + q * 5);
     return {
-      opacity: q <= 0 || q >= 1 ? 0 : 1,
-      transform: [{ translateX: at(f.from.x, over.x, to.x) - f.size / 2 }, { translateY: at(f.from.y, over.y, to.y) - f.size / 2 }, { rotate: `${f.bend * 0.5 * Math.sin(q * Math.PI)}deg` }, { scale: Math.min(1, 0.45 + q * 5) * (1 + 0.18 * Math.sin(Math.min(1, q * 2.4) * Math.PI) + (24 / f.size - 1) * q * q) }],
+      opacity: q >= 1 || (f.hang ? u <= 0 : q <= 0) ? 0 : 1,
+      transform: [
+        { translateX: at(from.x, over.x, to.x) - f.size / 2 },
+        { translateY: at(from.y, over.y, to.y) - f.size / 2 },
+        { rotate: `${f.bend * 0.5 * Math.sin(q * Math.PI) + (f.hang ? (1 - u) * f.bend * 2 : 0)}deg` },
+        { scale: big * (1 + 0.18 * Math.sin(Math.min(1, q * 2.4) * Math.PI) + (24 / f.size - 1) * q * q) },
+      ],
     };
   });
   return (
@@ -109,24 +128,22 @@ const SPARKS = [
 ];
 
 /** The coloured upper half: the chest in rays of light, and sparks once it is open. */
-function Stage({ id, size, open, now, line }: { id: ProductId; size: number; open: boolean; now: boolean; line: string }) {
+/** `away`: the chest is in the show, and here is only its shadow. */
+function Stage({ id, size, open, now, away, line }: { id: ProductId; size: number; open: boolean; now: boolean; away: boolean; line: string }) {
   const t = useTheme();
   const calm = useCalm();
   const kind = CHEST[id];
   const turn = useSharedValue(0);
   const pop = useSharedValue(1);
-  const flash = useSharedValue(0);
   const joy = JOY[id];
-  /** The lid begins to move. */
-  const from = WAIT_MS + (kind ? leadOf(joy) : 0);
+  /** When the light comes. */
+  const from = kind ? timesOf(joy).light : WAIT_MS;
   useEffect(() => {
     if (!open || calm) return;
     turn.value = withDelay(from, withTiming(1, { duration: 1900, easing: Easing.out(Easing.cubic) }));
     if (!kind) pop.value = withDelay(WAIT_MS, withSequence(withTiming(0.92, { duration: 90 }), withSpring(1, { duration: 480, dampingRatio: 0.45 })));
-    if (joy > 1) flash.value = withDelay(from + 250, withTiming(1, { duration: 620, easing: Easing.out(Easing.quad) }));
-  }, [open, calm, kind, turn, pop, flash, from, joy]);
+  }, [open, calm, kind, turn, pop, from]);
   const rays = useAnimatedStyle(() => ({ opacity: 0.55 + 0.45 * turn.value, transform: [{ rotate: `${turn.value * TURN[joy]}deg` }] }));
-  const flashed = useAnimatedStyle(() => ({ opacity: flash.value <= 0 ? 0 : 0.6 * (1 - flash.value), transform: [{ scale: 0.35 + (joy > 2 ? 2 : 1.3) * flash.value }] }));
   const popped = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   const middle = 62 + size / 2;
   return (
@@ -136,7 +153,6 @@ function Stage({ id, size, open, now, line }: { id: ProductId; size: number; ope
           <Path d={RAYS} fill="#FFFFFF" fillOpacity={0.2} />
         </Svg>
       </Animated.View>
-      {joy > 1 && <Animated.View style={[{ position: 'absolute', top: middle - size / 2, width: size, height: size, borderRadius: size / 2, backgroundColor: '#FFFFFF' }, flashed]} />}
       <Txt kind="small" center color={id === 'ultimate' ? '#FFFFFF' : t.print} accessibilityLiveRegion="polite" numberOfLines={1} style={{ position: 'absolute', top: 34, left: 16, right: 16, fontSize: 15, lineHeight: 21 }}>
         {line}
       </Txt>
@@ -146,7 +162,9 @@ function Stage({ id, size, open, now, line }: { id: ProductId; size: number; ope
             <Svg width={size} height={size} viewBox="0 0 128 128" style={StyleSheet.absoluteFill}>
               <Ellipse cx={64} cy={119} rx={56} ry={6} fill={FACE[id][1]} fillOpacity={0.7} />
             </Svg>
-            <Chest kind={kind} size={size} at={WAIT_MS} open={open} now={now} joy={joy} sound={SOUND[id]} soundAt={SOUND_MS} />
+            <View style={{ opacity: away ? 0 : 1 }}>
+              <Chest kind={kind} size={size} at={0} open={now} now={now} sound={SOUND[id]} />
+            </View>
           </>
         ) : (
           <Animated.View style={popped}>
@@ -155,7 +173,7 @@ function Stage({ id, size, open, now, line }: { id: ProductId; size: number; ope
         )}
         {open &&
           SPARKS.slice(0, SPARKLE[joy]).map((q, i) => (
-            <Pop key={i} at={calm || now ? 0 : from + (kind ? 420 : 120) + i * 55} style={{ position: 'absolute', left: size / 2 + q.x * size - q.s / 2, top: size / 2 + q.y * size - q.s / 2 }}>
+            <Pop key={i} at={calm || now ? 0 : from + 120 + i * 55} style={{ position: 'absolute', left: size / 2 + q.x * size - q.s / 2, top: size / 2 + q.y * size - q.s / 2 }}>
               <Svg width={q.s} height={q.s} viewBox="0 0 24 24">
                 <Path d={SPARK} fill={q.sun && id !== 'starter' && id !== 'hints_5' ? '#FFE169' : '#FFFFFF'} />
               </Svg>
@@ -215,10 +233,19 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
   /** Where the two counters are now. They grow with what lands in them and push each other aside, and whatever is in the air follows. */
   const heartAt = useSharedValue<Spot>({ x: 0, y: 0 });
   const hintAt = useSharedValue<Spot>({ x: 0, y: 0 });
-  /** Where the offcuts are thrown from. */
-  const [throwAt, setThrowAt] = useState<Spot | null>(null);
-  const joy = JOY[id];
-  const lead = kind ? leadOf(joy) : 0;
+  /** The chest is out of the window and opens in front of everything. */
+  const [show, setShow] = useState<{ box: Box; ms: number } | null>(null);
+  const joy: Joy = JOY[id];
+  /** What the fullest chest shows one by one. */
+  const gems: Gem[] =
+    joy === 3
+      ? [
+          { art: 'heart', text: fill(s.plusLives, { n: p.lives ?? 0 }), color: t.card[1]! },
+          { art: 'hint', text: fill(s.plusHints, { n: p.hints ?? 0 }), color: t.card[5]! },
+          { art: 'time', text: fill(s.hours, { n: p.hours ?? 0 }), color: t.card[4]! },
+          { art: 'adfree', text: s.packs.no_ads, color: t.card[3]! },
+        ]
+      : [];
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const layer = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<ComponentRef<typeof View>>(null);
@@ -232,7 +259,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     timers.current = [];
     till.put(null);
     setFlyers([]);
-    setThrowAt(null);
+    setShow(null);
     setStep((q) => (q === 'open' ? 'had' : q));
   }, []);
   useEffect(() => {
@@ -252,20 +279,30 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     hintAt.value = first ? at(h) : withTiming(at(h), { duration: 120 });
     return true;
   };
-  /** Sends the hearts, the bulbs and the hours to the counters, each with its share. */
-  const send = async (before: Wallet) => {
+  /** Opens the chest and sends the hearts, the bulbs and the hours to the counters, each with its share. All of it is planned at once. */
+  const begin = async (before: Wallet) => {
     const [o, c, seen] = await Promise.all([middleOf(layer.current), middleOf(stage.current), look(true)]);
     if (!here.current || !till.now()) return;
     if (!o || !c?.w || !seen) return finish();
-    const box = { x: c.x + c.w / 2 - size / 2 - o.x, y: c.y + 62 - o.y };
+    const box: Box = { x: c.x + c.w / 2 - size / 2 - o.x, y: c.y + 62 - o.y, size };
+    const time = timesOf(joy, gems.length);
+    const high = middleOfShow(o.w, o.h).gem;
     const lie = kind ? inChest(kind) : { heart: [64, 64], hint: [64, 64] };
     const from = (what: 'heart' | 'hint') => ({ x: box.x + (lie[what][0]! / 128) * size, y: box.y + ((lie[what][1]! - (kind ? 12 : 0)) / 128) * size });
+    const fountain = kind && (joy === 1 || joy === 2);
     const list: Flyer[] = [];
     const add = (art: ArtName, what: 'heart' | 'hint', n: number, land: (share: number) => Partial<Wallet>) => {
       const many = Math.min(MOST[joy], n);
+      // The fullest chest has shown each of them large, and from there they leave.
+      const gem = gems.findIndex((g) => g.art === art);
       for (let i = 1; i <= many; i++) {
-        const wait = list.length * GAP_MS;
-        list.push({ art, from: from(what), to: what, size: size * 0.34, wait, bend: ((i % 3) - 1) * 44 + (what === 'heart' ? -26 : 18) });
+        const nth = list.length;
+        const wait = gem >= 0 ? time.gem[gem]! + GEM_MS - 130 + (i - 1) * 70 : (kind ? time.leave + (fountain ? UP_MS + 160 : 0) : WAIT_MS + 240) + nth * GAP_MS;
+        const bend = ((i % 3) - 1) * 44 + (what === 'heart' ? -26 : 18);
+        const wide = Math.min(joy > 1 ? 62 : 56, (o.w - 40) / many);
+        const place = (i - (many + 1) / 2) * wide;
+        const hang = fountain ? { x: box.x + size / 2 + place, y: box.y - size * (what === 'heart' ? (joy > 1 ? 1.02 : 0.72) : joy > 1 ? 0.58 : 0.34) + Math.abs(place) * 0.22, at: time.light + 40 + nth * 45 } : undefined;
+        list.push({ art, from: gem >= 0 ? { x: high.x, y: high.y } : from(what), to: what, size: size * (joy > 1 ? 0.38 : 0.34), wait, bend, hang });
         later(() => {
           const was = till.now();
           if (was) till.put({ ...was, ...land(i / many) });
@@ -278,8 +315,11 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     add('hint', 'hint', p.hints ?? 0, (k) => ({ hints: before.hints + Math.round(p.hints! * k) }));
     if (p.hours) add('time', 'heart', 1, () => ({ freeUntil: getData().wallet.freeUntil }));
     setFlyers(list);
-    later(() => play('gain'), FLY_MS - 60);
-    later(finish, (list.length - 1) * GAP_MS + FLY_MS + 120);
+    const landing = list[0]!.wait + FLY_MS;
+    const end = Math.max(list[list.length - 1]!.wait + FLY_MS, joy === 3 ? time.leave : 0) + (kind ? 340 : 120);
+    if (kind) setShow({ box, ms: end });
+    later(() => play('gain'), landing - 60);
+    later(finish, end + 20);
   };
 
   const { busy, last, buy } = useBuy(() => {
@@ -300,12 +340,8 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     }
     ready('gain');
     setStep('open');
-    if (BITS[joy])
-      later(async () => {
-        const [o, c] = await Promise.all([middleOf(layer.current), middleOf(stage.current)]);
-        if (o && c?.w && here.current) setThrowAt({ x: c.x + c.w / 2 - o.x, y: c.y + 62 + size * 0.42 - o.y });
-      }, WAIT_MS);
-    later(() => void send(before), lead + (kind ? WAIT_MS + CHEST_MS - 90 : WAIT_MS + 240));
+    // The layer in front of the window has to be there first.
+    later(() => void begin(before), 40);
   });
   const start = async () => {
     till.hold();
@@ -330,7 +366,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
       {/* A touch beside the window first brings what is still on its way. */}
       <Sheet title={s.packs[id]} tone={t.card[PLATE[id]]} onClose={step === 'open' ? finish : onClose}>
         <Pressable ref={stage} disabled={step !== 'open'} onPress={finish} accessible={false} style={{ marginHorizontal: -22, marginTop: -44 }}>
-          <Stage id={id} size={size} open={sold} now={step === 'had'} line={line} />
+          <Stage id={id} size={size} open={sold} now={step === 'had'} away={!!show} line={line} />
         </Pressable>
         {(p.lives || p.hints) && (
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
@@ -375,7 +411,8 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
         )}
       </Sheet>
       {step === 'open' && (
-        <View ref={layer} collapsable={false} pointerEvents="none" style={[StyleSheet.absoluteFill, { zIndex: 55 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View ref={layer} collapsable={false} pointerEvents={joy === 3 ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 55 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {show && kind && <Show kind={kind} joy={joy} box={show.box} gems={gems} ms={show.ms} sound={SOUND[id]} />}
           {/* The same place as in the head of a page, so in the shop the counters seem to light up. */}
           <ThemeContext.Provider value={THEME}>
             <View style={{ position: 'absolute', top: inset.top + 10, left: inset.left, right: inset.right, alignItems: 'center' }}>
@@ -393,14 +430,11 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
               </View>
             </View>
           </ThemeContext.Provider>
-          {throwAt && (
-            <View style={{ position: 'absolute', left: throwAt.x, top: throwAt.y, width: 0, height: 0 }}>
-              <Burst size={joy > 2 ? 104 : 74} delay={lead + 330} n={BITS[joy]} />
-            </View>
-          )}
           {flyers.map((f, i) => (
             <Fly key={i} f={f} aim={f.to === 'heart' ? heartAt : hintAt} />
           ))}
+          {/* The show that covers the screen ends at a touch. */}
+          {joy === 3 && <Pressable style={StyleSheet.absoluteFill} onPress={finish} accessible={false} />}
         </View>
       )}
     </>
