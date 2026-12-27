@@ -7,7 +7,7 @@
  * The offcuts, the rays and the rain are a few large pictures (tools/effects.mjs) moved as a whole, so a slow phone has little to do.
  * One clock drives them all.
  */
-import { useEffect } from 'react';
+import { memo, useEffect } from 'react';
 import { Image, StyleSheet, useWindowDimensions, View, type ImageStyle, type StyleProp } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { feel } from '../feel';
@@ -62,6 +62,13 @@ export function timesOf(joy: Joy, gems = 0) {
   const gem = Array.from({ length: joy === 3 ? gems : 0 }, (_, i) => light + 620 + i * NEXT_MS);
   return { open, light, gem, leave: gem.length ? gem[gem.length - 1]! + GEM_MS : light + 480 };
 }
+
+/** Where the chest is while it is open, and how large. One that grows keeps its foot nearly where it is. */
+export const placeOf = (joy: Joy, box: Box, w: number, h: number) => {
+  if (joy === 3) return middleOf(w, h);
+  const size = box.size * GROW[joy];
+  return { x: box.x + box.size / 2, y: box.y + box.size / 2 - (size - box.size) * 0.3, size };
+};
 
 /** Where the big chest stands, and where the gems appear. */
 export const middleOf = (w: number, h: number) => {
@@ -127,17 +134,16 @@ function Shown({ gem, from, t, at, box }: { gem: Gem; from: number; t: SharedVal
 }
 
 /** Draws over everything in the layer it is in. It ends after `ms`. */
-export function Show({ kind, joy, box, gems = [], ms }: { kind: ChestKind; joy: Joy; box: Box; gems?: Gem[]; ms: number }) {
+export const Show = memo(function Show({ kind, joy, box, gems = [], ms, gone }: { kind: ChestKind; joy: Joy; box: Box; gems?: Gem[]; ms: number; /** When the last heart and the last bulb leave the chest. */ gone?: { heart: number; hint: number } }) {
   const { width: w, height: h } = useWindowDimensions();
   const t = useSharedValue(0);
   const { open, light, gem } = timesOf(joy, gems.length);
   const mid = middleOf(w, h);
   const last = joy === 3;
   const home = { x: box.x + box.size / 2, y: box.y + box.size / 2 };
-  const size = last ? mid.size : box.size * GROW[joy];
+  const to = placeOf(joy, box, w, h);
+  const size = to.size;
   const small = box.size / size;
-  /** The middle of the chest while it is open. A chest that grows keeps its foot nearly where it is. */
-  const to = last ? { x: mid.x, y: mid.y } : { x: home.x, y: home.y - (size - box.size) * 0.3 };
   /** The mouth of the chest. */
   const mouth = to.y - size * 0.06;
   const far = Math.hypot(w, h);
@@ -281,7 +287,7 @@ export function Show({ kind, joy, box, gems = [], ms }: { kind: ChestKind; joy: 
       {last && ring(light + 190, far * 0.7, 1000, '#FFE27A')}
       {last && falling(FX.rain1, light + 260, 4300, w * 1.08)}
       <Animated.View style={[{ position: 'absolute', left: home.x - size / 2, top: home.y - size / 2, width: size, height: size }, chest]}>
-        <Chest kind={kind} size={size} at={START_MS + MOVE_MS[joy]} joy={joy} sound={null} />
+        <Chest kind={kind} size={size} at={START_MS + MOVE_MS[joy]} joy={joy} sound={null} gone={gone && { ...gone, clock: t }} />
       </Animated.View>
       {throwing(FX.bits1, joy === 0 ? box.size * 1.7 : joy === 1 ? box.size * 2.1 : far * (last ? 0.62 : 0.52), light, 26, joy > 1 ? 2100 : 1500, joy > 1 ? h * 0.32 : box.size * 0.75)}
       {joy > 0 && throwing(FX.bits2, joy === 1 ? box.size * 2.5 : far * (last ? 0.7 : 0.6), light + 50, -34, joy > 1 ? 2400 : 1700, joy > 1 ? h * 0.36 : box.size * 0.9)}
@@ -291,4 +297,4 @@ export function Show({ kind, joy, box, gems = [], ms }: { kind: ChestKind; joy: 
       {joy > 0 && <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF' }, flash]} />}
     </View>
   );
-}
+});
