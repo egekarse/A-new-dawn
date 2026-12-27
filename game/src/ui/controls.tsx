@@ -50,6 +50,7 @@ export function Btn({
   quiet,
   icon,
   iconOnly,
+  slim,
   style,
 }: {
   label: string;
@@ -60,6 +61,8 @@ export function Btn({
   icon?: IconName;
   /** Shows the icon alone; the label is still read aloud. */
   iconOnly?: boolean;
+  /** Two of them share a row, and their words should stay in one line. */
+  slim?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
@@ -79,11 +82,11 @@ export function Btn({
       onPressOut={() => (down.value = withTiming(0, { duration: 140 }))}
       style={[{ borderRadius: 16, backgroundColor: quiet ? t.under : edgeOf(face), paddingBottom: quiet ? 2 : 3 }, style]}
     >
-      <Animated.View style={[styles.btn, { backgroundColor: face }, move]}>
+      <Animated.View style={[styles.btn, { backgroundColor: face }, slim && { paddingHorizontal: 4 }, move]}>
         {!quiet && <View style={[styles.light, { backgroundColor: mix(face, '#FFFFFF', 0.28) }]} />}
         {icon && <Icon name={icon} size={quiet && icon in PICTURES ? 26 : 20} color={quiet ? undefined : text} />}
         {!iconOnly && (
-          <Txt kind="button" color={text} center numberOfLines={2} style={{ flexShrink: 1 }}>
+          <Txt kind="button" color={text} center numberOfLines={2} style={[{ flexShrink: 1 }, slim && { fontSize: 15.5 }]}>
             {label}
           </Txt>
         )}

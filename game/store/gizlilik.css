@@ -1,1 +1,2 @@
 body{margin:0;background:#FFF6EE;color:#2A1B3D;font:17px/1.6 system-ui,sans-serif}main{max-width:680px;margin:0 auto;padding:32px 20px 64px}h1{font-size:28px;line-height:1.25}h2{font-size:20px;margin:32px 0 8px}a{color:inherit;overflow-wrap:anywhere}section+section{margin-top:56px;border-top:2px solid #E5D8CC;padding-top:24px}mark{background:#FFE08A}
+main:has(section:target) section:not(:target){display:none}main section:target{scroll-margin-top:200px;margin-top:24px;border-top:0;padding-top:0}
