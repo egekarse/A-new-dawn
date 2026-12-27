@@ -14,7 +14,9 @@ export type Part = { n: number; lives: number; hints: number };
 export type Link = { dev: string; epoch: number; parts: Record<string, Part> };
 const KEPT = ['ultimate', 'noAds', 'starter'] as const;
 const LATEST = ['freeUntil', 'since', 'offerAt', 'seen', 'offers', 'lastAd'] as const;
-type Kept = Pick<Wallet, (typeof KEPT)[number] | (typeof LATEST)[number] | 'born' | 'receipts'>;
+/** Missing in copies from before 27 December 2026. */
+type Gifts = Pick<Wallet, 'giftDay' | 'giftRow' | 'giftFrom' | 'gifts'>;
+type Kept = Pick<Wallet, (typeof KEPT)[number] | (typeof LATEST)[number] | 'born' | 'receipts'> & Partial<Gifts>;
 
 export type Save = {
   v: 1;
@@ -49,7 +51,7 @@ const sorted = <T>(o: Record<string, T>): Record<string, T> => Object.fromEntrie
 type Synced = Pick<Data, 'solved' | 'stars' | 'album' | 'best' | 'results' | 'seen' | 'wallet'>;
 
 export function saveOf(d: Synced, link: Link): Save {
-  const { ultimate, noAds, starter, freeUntil, since, offerAt, offers, seen, lastAd, born, receipts } = d.wallet;
+  const { ultimate, noAds, starter, freeUntil, since, offerAt, offers, seen, lastAd, born, receipts, giftDay, giftRow, giftFrom, gifts } = d.wallet;
   return {
     v: 1,
     epoch: link.epoch,
@@ -59,7 +61,7 @@ export function saveOf(d: Synced, link: Link): Save {
     best: d.best,
     results: d.results,
     lessons: [...d.seen].sort(),
-    wallet: { ultimate, noAds, starter, freeUntil, since, offerAt, offers, seen, lastAd, born, receipts: receipts.slice(-50) },
+    wallet: { ultimate, noAds, starter, freeUntil, since, offerAt, offers, seen, lastAd, born, receipts: receipts.slice(-50), giftDay, giftRow, giftFrom, gifts },
     parts: sorted(link.parts),
   };
 }
@@ -72,6 +74,12 @@ export function merge(d: Synced, link: Link, far: Save, now: number): { data: Sy
   for (const [dev, p] of Object.entries(far.parts)) if (!parts[dev] || p.n > parts[dev]!.n) parts[dev] = p;
   const w = d.wallet;
   const joined = { ...w };
+  // The row of gifts goes on from the last one, on whichever phone that was.
+  const [day, row] = [far.wallet.giftDay ?? '', far.wallet.giftRow ?? 0];
+  joined.giftDay = day > w.giftDay ? day : w.giftDay;
+  joined.giftRow = day === w.giftDay ? Math.max(row, w.giftRow) : day > w.giftDay ? row : w.giftRow;
+  joined.gifts = Math.max(w.gifts, far.wallet.gifts ?? 0);
+  joined.giftFrom = [w.giftFrom, far.wallet.giftFrom ?? ''].filter(Boolean).sort()[0] ?? '';
   for (const k of KEPT) joined[k] = w[k] || far.wallet[k];
   // Nothing has happened in the future yet, except to a phone whose clock is ahead. Only free hours end there.
   for (const k of LATEST) joined[k] = Math.max(w[k], k === 'freeUntil' ? (far.wallet[k] ?? 0) : Math.min(far.wallet[k] ?? 0, now));

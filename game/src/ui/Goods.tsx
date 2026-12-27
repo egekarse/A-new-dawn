@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { dayKey } from '../days';
+import { feel, pressed as answer } from '../feel';
 import { fill, useStrings } from '../i18n';
 import { ads } from '../shop/ads';
 import { billing } from '../shop/billing';
@@ -9,21 +10,44 @@ import { canWatch, grown, isFree, LIFE_ADS, MAX_LIVES, nextLife, type ProductId 
 import { stage } from '../shop/testAds';
 import type { Bought } from '../shop/testBilling';
 import { useWallet, wallet } from '../shop/wallet';
+import { play } from '../sound';
+import type { SoundName } from '../soundFiles';
 import { demoOn } from '../demo';
+import { PICTURES } from './pictures';
 import { clock } from './clock';
-import { Btn, IconBtn } from './controls';
+import { Btn, IconBtn, Slab } from './controls';
 import { GiftTime } from './GiftTime';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './text';
+import { useShown } from './till';
 import { useTheme } from './theme';
 
-/** An icon with a number, for hearts, hints and what a pack holds. */
-export function Count({ icon, n, color, size = 20 }: { icon: IconName; n: string | number; color?: string; size?: number }) {
+/** A pack is a chest, and the fuller it is, the more there is to hear. Anything else drops in as one thing. */
+/** What is heard when it is paid and no chest opens. Those with one have more to say: src/ui/Show.tsx. */
+export const SOUND: Record<ProductId, SoundName> = { starter: 'soar1', small_pack: 'soar2', big_pack: 'soar3', ultimate: 'soar4', lives_5: 'soar1', hints_5: 'soar1', no_ads: 'soar1' };
+/** The store or the ad is still leaving the screen. */
+export const cheer = (name: SoundName) =>
+  setTimeout(() => {
+    play(name);
+    feel.pair();
+  }, 250);
+
+/** Hints in the top row, like the lives. */
+export function Hints() {
   const t = useTheme();
-  const heart = icon === 'heart';
+  const { w } = useShown();
+  return (
+    <View style={{ backgroundColor: t.surface, borderRadius: 13, paddingLeft: 9, paddingRight: 13, height: 38, justifyContent: 'center' }}>
+      <Count icon="hint" n={w.hints} />
+    </View>
+  );
+}
+
+/** An icon with a number, for hearts, hints and what a pack holds. */
+export function Count({ icon, n, color, size = 24 }: { icon: IconName; n: string | number; color?: string; size?: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-      <Icon name={icon} size={size} color={color ?? (heart ? t.paper[1]! : t.ink)} solid={heart} />
+      <Icon name={icon} size={size} color={icon in PICTURES ? undefined : color} />
       <Txt kind="button" color={color} style={{ fontVariant: ['tabular-nums'] }}>
         {n}
       </Txt>
@@ -35,7 +59,7 @@ export function Count({ icon, n, color, size = 20 }: { icon: IconName; n: string
 export function Lives({ onPress }: { onPress?: () => void }) {
   const s = useStrings();
   const t = useTheme();
-  const { w, now } = useWallet();
+  const { w, now } = useShown();
   const { lives, extra } = grown(w, now);
   const wait = nextLife(w, now);
   const free = isFree(w, now);
@@ -44,9 +68,12 @@ export function Lives({ onPress }: { onPress?: () => void }) {
   const gift = !free && extra > 0;
   const time = free ? clock(w.freeUntil - now) : wait === null ? null : clock(wait);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.surface, borderRadius: 14, paddingHorizontal: 12, height: 34 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.surface, borderRadius: 13, paddingLeft: 9, paddingRight: 13, height: 38 }}>
       <Pressable
-        onPress={onPress}
+        onPress={() => {
+          answer();
+          onPress?.();
+        }}
         disabled={!onPress}
         hitSlop={{ top: 8, bottom: 8, left: 12, right: gift ? 0 : 12 }}
         accessibilityRole={onPress ? 'button' : undefined}
@@ -65,16 +92,22 @@ export function Lives({ onPress }: { onPress?: () => void }) {
   );
 }
 
-/** A life for two ads. Each is a choice of its own, and it says how many are still to come. */
-export function WatchLife({ quiet }: { quiet?: boolean }) {
+/** A life for two ads, one after the other. The card in the shop only shows the life, so it asks first: `ask` gets what starts the ads. */
+export function WatchLife({ quiet, ask }: { quiet?: boolean; ask?: (start: () => void) => void }) {
   const s = useStrings();
   const { w } = useWallet();
   const more = LIFE_ADS - w.lifeAds;
-  return <WatchBtn label={more === 1 ? s.watchLifeLast : fill(s.watchLife, { n: more })} onEarned={wallet.lifeAd} quiet={quiet} begun={w.lifeAds > 0} />;
+  return <WatchBtn label={more === 1 ? s.watchLifeLast : fill(s.watchLife, { n: more })} onEarned={wallet.lifeAd} times={more} quiet={quiet} tile={ask && { art: 'heart', gain: s.gainLife, ask }} begun={w.lifeAds > 0} />;
+}
+
+/** Whether there is anything left to earn with ads today. */
+export function useCanWatch() {
+  const { w } = useWallet();
+  return demoOn() || w.lifeAds > 0 || canWatch(w, dayKey());
 }
 
 /** An ad by choice. It says what it pays, and only pays when it was watched to the end. */
-export function WatchBtn({ label, onEarned, quiet, begun }: { label: string; onEarned: () => void; quiet?: boolean; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
+export function WatchBtn({ label, onEarned, times = 1, quiet, color, begun, tile }: { label: string; onEarned: () => void; /** So many ads, one after the other. Each one that was watched counts, also when the next does not come. */ times?: number; quiet?: boolean; color?: string; /** Half a row of the shop, with what it brings. */ tile?: { art: 'heart' | 'hint'; gain: string; ask?: (start: () => void) => void }; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const { w } = useWallet();
@@ -89,13 +122,39 @@ export function WatchBtn({ label, onEarned, quiet, begun }: { label: string; onE
   const watch = async () => {
     if (state === 'loading') return;
     setState('loading');
-    const ok = demoOn() || (await ads.show('rewarded', () => here.current));
-    setState(ok ? 'idle' : 'none');
-    if (!ok) return;
-    wallet.watched();
-    onEarned();
+    for (let i = 1; i <= times; i++) {
+      const ok = demoOn() || (await ads.show('rewarded', () => here.current, i < times));
+      // One that was watched is no failure, and the card can finish it later.
+      if (!ok) return setState(i > 1 ? 'idle' : 'none');
+      wallet.watched();
+      onEarned();
+    }
+    cheer('gain');
+    setState('idle');
   };
-  return <Btn label={state === 'loading' ? s.adLoading : state === 'none' ? s.adNone : label} icon="play" color={t.paper[4]} quiet={quiet} onPress={watch} />;
+  const said = state === 'loading' ? s.adLoading : state === 'none' ? s.adNone : null;
+  if (tile)
+    return (
+      <Pressable
+        onPress={() => {
+          answer();
+          if (tile.ask && state !== 'loading') tile.ask(watch);
+          else void watch();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={said ?? label}
+        style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}
+      >
+        <Slab face={t.surface} edge={t.under} r={15} deep={2} style={{ minHeight: 66, paddingHorizontal: 10, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 9 }}>
+          <Icon name="ad" size={24} />
+          {!said && <Icon name={tile.art} size={28} />}
+          <Txt kind={said ? 'small' : 'button'} numberOfLines={2} style={[{ flex: 1 }, !said && { fontSize: 15.5, lineHeight: 21 }]}>
+            {said ?? tile.gain}
+          </Txt>
+        </Slab>
+      </Pressable>
+    );
+  return <Btn label={said ?? label} icon="ad" color={color ?? t.card[4]} quiet={quiet} onPress={watch} />;
 }
 
 /** The prices of the store, asked for once and again when it could not be reached. */
@@ -117,18 +176,23 @@ export function usePrices() {
   return { prices, asked };
 }
 
-/** Buys and reports. Nothing is said when the player simply changed their mind. */
+/** Buys and reports. Nothing is said when the player simply changed their mind. `onDone` takes over what is seen and heard after it. */
 export function useBuy(onDone?: () => void) {
   const [busy, setBusy] = useState<ProductId | null>(null);
   const [last, setLast] = useState<Bought | null>(null);
+  /** Two quick touches come before the screen is drawn again. */
+  const on = useRef(false);
   const buy = async (id: ProductId) => {
-    if (busy) return;
+    if (on.current) return;
+    on.current = true;
     setBusy(id);
     setLast(null);
-    const r = await billing.buy(id);
+    const r = await billing.buy(id).catch((): Bought => 'failed');
+    on.current = false;
     setBusy(null);
     setLast(r);
-    if (r === 'done') onDone?.();
+    if (r === 'done') (onDone ?? (() => cheer(SOUND[id])))();
+    return r;
   };
   return { busy, last, buy };
 }
@@ -148,10 +212,10 @@ export function AdStage() {
   if (!ad) return null;
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 99, backgroundColor: t.ink, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 }]} accessibilityViewIsModal>
-      <Txt kind="title" color={t.bg} center>
+      <Txt kind="title" color={t.onPaper} center>
         {ad.kind === 'rewarded' ? s.adTestReward : s.adTest}
       </Txt>
-      <Txt color={t.bg} center>
+      <Txt color={t.onPaper} center>
         {left > 0 ? left : ' '}
       </Txt>
       <View style={{ position: 'absolute', top: 48, right: 20, opacity: left > 0 && ad.kind === 'interstitial' ? 0 : 1 }}>

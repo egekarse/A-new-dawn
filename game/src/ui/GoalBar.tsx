@@ -32,7 +32,7 @@ export function GoalBar({ score, goal, color, width }: { score: number; goal: nu
   const bar = useAnimatedStyle(() => ({ transform: [{ translateX: (fill.value - 1) * width }] }));
   const all = useAnimatedStyle(() => ({ transform: [{ scaleY: beat.value }] }));
   return (
-    <Animated.View style={[{ width, height: BAR_H, borderRadius: BAR_H / 2, overflow: 'hidden', backgroundColor: t.well }, all]}>
+    <Animated.View style={[{ width, height: BAR_H, borderRadius: BAR_H / 2, overflow: 'hidden', backgroundColor: t.line }, all]}>
       <Animated.View style={[{ width, height: BAR_H, borderRadius: BAR_H / 2, backgroundColor: color }, bar]} />
     </Animated.View>
   );

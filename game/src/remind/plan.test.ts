@@ -3,7 +3,7 @@ import { DAYS, mayAsk, plan, type State } from './plan';
 
 const H = 3_600_000;
 const day = (h: number, m = 0) => new Date(2027, 0, 15, h, m).getTime();
-const S: State = { now: day(8), remind: true, offers: true, streak: 0, playedToday: false, fullAt: null, level: 20, best: 300, missing: 12, offerEnd: null };
+const S: State = { now: day(8), remind: true, offers: true, streak: 0, playedToday: false, reward: null, fullAt: null, level: 20, best: 300, missing: 12, offerEnd: null };
 /** Always the same luck. */
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -30,6 +30,24 @@ it('talks about days in a row only on the day they are at stake', () => {
   const on = (playedToday: boolean) => plan({ ...S, streak: 4, playedToday }, dice(3)).filter((n) => n.key === 'streak').map((n) => new Date(n.at).getDate());
   expect(on(false)).toEqual([15]);
   expect(on(true)).toEqual([16]);
+});
+it('has the reward of the day in place of another reminder, and a friendly call every third day after a day away', () => {
+  const told = (reward: State['reward'], more: Partial<State> = {}) => {
+    const list = plan({ ...S, reward, ...more }, dice(4));
+    const perDay = new Map<number, number>();
+    for (const n of list) perDay.set(new Date(n.at).getDate(), (perDay.get(new Date(n.at).getDate()) ?? 0) + 1);
+    expect(Math.max(...perDay.values())).toBe(2);
+    return list.filter((n) => ['reward', 'chest', 'again'].includes(n.key)).map((n) => [new Date(n.at).getDate(), n.key]);
+  };
+  const later = (from: number) => [0, 3, 6, 9, 12].map((d) => [from + d, 'again']).filter(([d]) => (d as number) < 15 + DAYS);
+  // Today's is taken, tomorrow brings the second one.
+  expect(told({ day: 1, n: 2 })).toEqual([[16, 'reward'], ...later(17)]);
+  expect(told({ day: 1, n: 7 })[0]).toEqual([16, 'chest']);
+  expect(told({ day: 1, n: 1 })).toEqual([[16, 'reward'], ...later(17)]);
+  // Still open in the afternoon: this evening, unless the days in a row of the daily puzzle need that place.
+  expect(told({ day: 0, n: 3 }, { now: day(13) })[0]).toEqual([15, 'reward']);
+  expect(told({ day: 0, n: 3 }, { now: day(13), streak: 5 })[0]).toEqual([16, 'again']);
+  expect(told(null)).toEqual([]);
 });
 it('says that lives are back only once they are', () => {
   const [n, ...more] = plan({ ...S, fullAt: day(23) }, dice(3)).filter((q) => q.key === 'lives');

@@ -165,9 +165,10 @@ const scraps = (size: number) => {
 function Scrap({ v, s, u, color }: { v: SharedValue<number>; s: ReturnType<typeof scraps>[number]; u: number; color: string }) {
   const style = useAnimatedStyle(() => {
     const k = interpolate(v.value, [MEET_MS, PAIR_MS], [0, 1], 'clamp');
+    if (k <= 0) return { opacity: 0 };
     const out = 1 - (1 - k) * (1 - k);
     return {
-      opacity: k <= 0 ? 0 : 1 - k * k,
+      opacity: 1 - k * k,
       transform: [{ translateX: s.x * s.far * u * out }, { translateY: s.y * s.far * u * out + k * k * u * 0.5 }, { rotate: `${s.spin * k}deg` }, { scale: 1 - k * 0.5 }],
     };
   });
@@ -307,7 +308,7 @@ function PairFx({ g, u, pair, delay, label, fresh, last, kick, z }: { g: Game; u
               <Gold icon="trophy" label={label ? `${s.newTrophy}  ${label}` : s.newTrophy} />
             ) : (
               <View style={{ backgroundColor: t.ink, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 }}>
-                <Txt kind="button" color={t.bg} numberOfLines={1}>
+                <Txt kind="button" color={t.onPaper} numberOfLines={1}>
                   {label}
                 </Txt>
               </View>

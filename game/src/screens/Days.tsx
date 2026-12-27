@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
+import { pressed as answer } from '../feel';
 import { FIRST_DAY, goalOf, longDate, monthGrid, monthName, onTime, shift, streakOf, weekday } from '../days';
 import { fill, num, useLang, useStrings } from '../i18n';
-import { giftsHad } from '../shop/rules';
+import { GIFTS, giftsHad, toChest } from '../shop/rules';
 import { useStore } from '../store';
-import { Btn, IconBtn } from '../ui/controls';
+import { Btn, IconBtn, Slab } from '../ui/controls';
 import { Gifts } from '../ui/Gifts';
 import { Glyph } from '../ui/Glyph';
+import { Art } from '../ui/Icon';
 import { outline } from '../ui/outline';
 import { Txt } from '../ui/text';
 import { edgeOf, useTheme } from '../ui/theme';
-import { useShare } from '../useShare';
 import { useToday } from '../useToday';
 import type { Go } from './nav';
 import { Page } from './Page';
@@ -24,12 +25,11 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const { width } = useWindowDimensions();
   const results = useStore((d) => d.results);
   const begun = useStore((d) => d.daily?.day);
-  const { share, copied } = useShare();
   const today = useToday();
   const [open, setOpen] = useState(start ?? today);
   const [month, setMonth] = useState((start ?? today).slice(0, 7));
   const u = Math.floor(Math.min((width - 32) / 7, 62));
-  const color = t.paper[5]!;
+  const color = t.card[5]!;
   const days = monthGrid(`${month}-01`);
   const rows = Math.ceil(days.length / 7);
   const time = onTime(results);
@@ -46,14 +46,43 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
   const shown = of(open);
   const streak = streakOf(results, today);
   const had = giftsHad(streak, time.has(today));
+  /** Days until the next chest. */
+  const chest = time.has(today) ? toChest(GIFTS, (had % GIFTS.length) + 1) + 1 : toChest(GIFTS, had + 1);
   return (
     <Page title={s.daily} go={go} max={7 * u}>
-      <Txt style={{ marginBottom: 14 }}>{streak > 1 ? fill(s.streak, { n: streak }) : s.daysBody}</Txt>
-      {!of(today) && <Btn label={begun === today ? s.goOn : s.playToday} color={color} onPress={() => go({ name: 'daily' })} style={{ marginBottom: 20 }} />}
-      <Gifts done={had} next={of(today) ? null : had} u={u} color={color} />
-      <Txt kind="small" style={{ marginTop: 6, marginBottom: 22 }}>
+      <Slab face={color} style={{ padding: 14, gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+          <Txt kind="title" color={t.onPaper} numberOfLines={1} style={{ flex: 1, fontSize: 20, lineHeight: 27 }}>
+            {streak > 1 ? fill(s.streak, { n: streak }) : s.daily}
+          </Txt>
+          <Txt kind="small" color={t.onPaper}>
+            {chest === 0 ? s.toPuzzleNow : chest === 1 ? s.toPuzzleOne : fill(s.toPuzzle, { n: chest })}
+          </Txt>
+        </View>
+        <Gifts done={had} next={of(today) ? null : had} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+          <Txt kind="small" color={t.onPaper}>
+            {fill(s.giftDay, { n: GIFTS.length })}
+          </Txt>
+          {/* On a narrow phone the pictures say it without words. */}
+          <Art name="heart" size={20} />
+          <Txt kind="small" color={t.onPaper} style={{ marginLeft: -6 }}>
+            {width < 390 ? `+${GIFTS.at(-1)!.lives}` : fill(s.plusLives, { n: GIFTS.at(-1)!.lives })}
+          </Txt>
+          <Art name="hint" size={20} />
+          <Txt kind="small" color={t.onPaper} style={{ marginLeft: -6 }}>
+            {width < 390 ? `+${GIFTS.at(-1)!.hints}` : fill(s.plusHints, { n: GIFTS.at(-1)!.hints })}
+          </Txt>
+          <Art name="time" size={20} />
+          <Txt kind="small" color={t.onPaper} style={{ marginLeft: -6 }}>
+            {fill(s.minShort, { n: GIFTS.at(-1)!.minutes! })}
+          </Txt>
+        </View>
+      </Slab>
+      <Txt kind="small" style={{ marginTop: 10, marginBottom: 14 }}>
         {s.giftBody}
       </Txt>
+      {!of(today) && <Btn label={begun === today ? s.goOn : s.playToday} icon="play" onPress={() => go({ name: 'daily' })} style={{ marginBottom: 18 }} />}
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
         <Txt kind="title" style={{ flex: 1, fontSize: 22, lineHeight: 30 }}>
           {monthName(`${month}-01`, lang)}
@@ -72,7 +101,7 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
       </View>
       <View style={{ width: 7 * u, height: rows * u + 6, marginBottom: 18 }}>
         <Svg width={7 * u} height={rows * u + 6} style={StyleSheet.absoluteFill}>
-          {wells !== '' && <Path d={wells} fill={t.well} />}
+          {wells !== '' && <Path d={wells} fill={t.surface} />}
           {late !== '' && <Path d={late} fill="none" stroke={color} strokeWidth={3} />}
           {paper !== '' && <Path d={paper} fill={edgeOf(color)} transform={`translate(0 ${u * 0.06})`} />}
           {paper !== '' && <Path d={paper} fill={color} />}
@@ -86,7 +115,11 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
             <Pressable
               key={day}
               disabled={!can(day)}
-              onPress={() => (r ? setOpen(day) : go(day === today ? { name: 'daily' } : { name: 'daily', day }))}
+              onPress={() => {
+                answer();
+                if (r) setOpen(day);
+                else go(day === today ? { name: 'daily' } : { name: 'daily', day });
+              }}
               accessibilityRole="button"
               accessibilityLabel={`${longDate(day, lang)}, ${r ? `${num(r.score, lang)}${met(r) ? `, ${s.goalMet}` : ''}${r.late ? `, ${s.dayLate}` : ''}` : s.dayOpen}`}
               accessibilityState={{ disabled: !can(day), selected: !!mark }}
@@ -119,16 +152,13 @@ export function DaysScreen({ start, go }: { start?: string; go: Go }) {
                   <Glyph key={k} shape={k} size={40} cell={11} look="paper" />
                 ))}
               </View>
-              <Btn label={copied ? s.copied : s.share} icon={copied ? 'check' : 'share'} color={t.paper[3]} onPress={() => share(open, shown.score, shown.used!)} />
             </>
           )}
         </View>
       )}
-      {streak > 1 && (
-        <Txt kind="small" style={{ marginTop: 16 }}>
-          {s.daysBody}
-        </Txt>
-      )}
+      <Txt kind="small" style={{ marginTop: 16 }}>
+        {s.daysBody}
+      </Txt>
     </Page>
   );
 }

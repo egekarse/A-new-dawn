@@ -96,6 +96,16 @@ it('joins the stars of two phones, also with a copy from before there were any',
   sync(b, cloud);
   expect([...b.d.stars].sort()).toEqual([0, 1, 2]);
 });
+it('goes on with the row of daily gifts on the other phone', () => {
+  const cloud = { save: null as Save | null };
+  const a = phone('a', { ...none, wallet: { ...NEW_WALLET, giftDay: '2027-01-05', giftRow: 4, giftFrom: '2027-01-02', gifts: 4 } });
+  const b = phone('b', { ...none, wallet: { ...NEW_WALLET, giftDay: '2027-01-03', giftRow: 1, giftFrom: '2027-01-03', gifts: 1 } });
+  for (const p of [a, b, a]) sync(p, cloud);
+  for (const p of [a, b]) expect(p.d.wallet).toMatchObject({ giftDay: '2027-01-05', giftRow: 4, giftFrom: '2027-01-02', gifts: 4 });
+  const { giftDay, giftRow, giftFrom, gifts, ...before } = cloud.save!.wallet;
+  sync(b, { save: { ...cloud.save!, wallet: before } });
+  expect(b.d.wallet).toMatchObject({ giftDay, giftRow, giftFrom, gifts });
+});
 it('leaves strange copies alone', () => {
   expect(parse('')).toBeNull();
   expect(parse('{"v":2}')).toBeNull();

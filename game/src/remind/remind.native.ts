@@ -1,12 +1,14 @@
 /** Puts the plan into the phone's own scheduler. Nothing is sent over the network and there is no push server. */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { nextLevel } from '../data/levels';
-import { dayKey, streakOf } from '../days';
+import { dayKey, shift, streakOf } from '../days';
 import { FAMILIES } from '../engine/game';
 import { fill, num, stringsNow } from '../i18n';
-import { grown, LIFE_MS, MAX_LIVES, offerLeft } from '../shop/rules';
+import { giftDue, giftNow, grown, LIFE_MS, MAX_LIVES, offerLeft } from '../shop/rules';
 import { getData } from '../store';
 import { plan, type Note } from './plan';
+import { NOTHING, say, TEXTS, type Kind, type Said } from './texts';
 import type { Reminders } from './types';
 
 // While the game is open nothing has to call the player back to it.
@@ -18,12 +20,14 @@ function planNow(): Note[] {
   const w = grown(d.wallet, now);
   const next = nextLevel(new Set(d.solved));
   const left = offerLeft(w, now);
+  const day = [0, 1].find((q) => giftDue(w, d.solved.length, shift(dayKey(), q)));
   return plan({
     now,
     remind: d.settings.remind,
     offers: d.settings.offers,
     streak: streakOf(d.results),
     playedToday: d.results.some((r) => r.day === dayKey()),
+    reward: day === undefined ? null : { day, n: giftNow(w, shift(dayKey(), day)) },
     fullAt: w.lives >= MAX_LIVES ? null : w.since + (MAX_LIVES - w.lives) * LIFE_MS,
     level: d.solved.includes(next) ? null : next + 1,
     best: d.best,
@@ -35,11 +39,22 @@ function planNow(): Note[] {
 /** A sample on its way must not be planned away when the player leaves the game to see it. */
 let sampleTill = 0;
 
-async function send(n: Note) {
+/** Which texts were sent, so that none comes twice in a row. Not part of the progress: it belongs to this phone. */
+const SAID = 'tipatip/said';
+
+async function said(): Promise<Said> {
+  try {
+    return { ...NOTHING, ...JSON.parse((await AsyncStorage.getItem(SAID)) ?? '{}') };
+  } catch {
+    return NOTHING;
+  }
+}
+
+async function send(n: Note & { text?: number }) {
   const { s, lang } = stringsNow();
   const end = new Date(Date.now() + offerLeft(getData().wallet, Date.now()));
   const t = [end.getHours(), end.getMinutes()].map((q) => String(q).padStart(2, '0')).join(':');
-  const [title, body] = s.notes[n.key].map((q) => fill(q, { n: num(n.n ?? 0, lang), t }));
+  const [title, body] = n.text === undefined ? s.notes[n.key as Exclude<Note['key'], Kind>].map((q) => fill(q, { n: num(n.n ?? 0, lang), t })) : [TEXTS[n.key as Kind][n.text]![lang]];
   await Notifications.scheduleNotificationAsync({
     content: { title, body, data: { to: n.to } },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: n.at, channelId: n.key === 'offer' ? 'offer' : 'play' },
@@ -54,7 +69,9 @@ async function write() {
   const { s } = stringsNow();
   await Notifications.setNotificationChannelAsync('play', { name: s.remind, importance: Notifications.AndroidImportance.DEFAULT });
   await Notifications.setNotificationChannelAsync('offer', { name: s.remindOffers, importance: Notifications.AndroidImportance.DEFAULT });
-  for (const n of planNow()) await send(n);
+  const next = say(planNow(), await said(), getData().results.length > 0, Date.now());
+  await AsyncStorage.setItem(SAID, JSON.stringify(next.said));
+  for (const n of next.notes) await send(n);
 }
 
 /** One plan is written at a time, and only the newest one that waits. */
@@ -86,7 +103,7 @@ export const remind: Reminders = {
   },
   sample: () => {
     sampleTill = Date.now() + 20_000;
-    send({ at: Date.now() + 10_000, key: 'daily', to: 'daily' });
+    send({ at: Date.now() + 10_000, key: 'daily', to: 'daily', text: 0 });
   },
   onTap: (f) => {
     const open = (r: Notifications.NotificationResponse | null) => {

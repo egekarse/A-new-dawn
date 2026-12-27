@@ -23,7 +23,7 @@ const SHOTS = [
   { id: 'levels', bg: '#F2583E', en: '315 levels, all solvable', tr: '315 bölüm, hepsi çözülebilir', run: async (p, d) => d.open('levels') },
   { id: 'cut', bg: '#8A3DB2', en: 'One cut leaves two twins', tr: 'Tek kesik, iki eş', run: async (p, d) => d.open('levels'), level: 35 },
   { id: 'shapes', bg: '#F7B02A', dark: true, en: '56 shapes to find', tr: 'Bulunacak 56 şekil', run: async (p, d) => d.open('shapes') },
-  { id: 'calm', bg: '#160E19', theme: 'dark', en: 'Light or dark, no internet needed', tr: 'Açık ya da koyu, internet gerekmez', run: async () => {} },
+  { id: 'calm', bg: '#9CC8DB', en: 'No internet needed', tr: 'İnternet gerekmez', run: async () => {} },
 ];
 const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Klasik)\. \d+/, shapes: /^(Trophies|Kupalar)\./ };
 
@@ -45,7 +45,7 @@ const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Klasik)\. \d+/
   const job = async (s, i, lang) => {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 800 }, deviceScaleFactor: 2.5, hasTouch: true, isMobile: true, locale: lang === 'tr' ? 'tr-TR' : 'en-GB' });
     const p = await ctx.newPage();
-    const data = { ...DATA, ...s.data, settings: { theme: s.theme ?? 'light', lang: 'system', sound: false, haptics: false, numbers: false, calm: false } };
+    const data = { ...DATA, ...s.data, settings: { lang: 'system', sound: false, haptics: false, numbers: false, calm: false } };
     if (s.level) data.solved = [...Array(s.level - 1).keys()];
     await p.addInitScript((d) => localStorage.setItem('tipatip/1', d), JSON.stringify(data));
     await p.goto('http://localhost:8155/');

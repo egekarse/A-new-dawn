@@ -1,11 +1,12 @@
 """Plays the installed APK on an Android emulator with real touches, and saves pictures and timings in ./phone.
 
-Needs adb and one running emulator:  python3 tools/phone.py tipatip.apk
+Needs adb and one running emulator whose shell can be root:  python3 tools/phone.py tipatip.apk
+Older APKs named old-<version>.apk beside it are updated to the new one.
 """
-import os, re, subprocess, sys, time
+import glob, json, os, re, sqlite3, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
-from plays import LEVELS, cell_at, daily_game, drop
+from plays import LEVELS, cell_at, daily_game, day_save, drop, holds, kept, old_save, over_save
 
 OUT = 'phone'
 os.makedirs(OUT, exist_ok=True)
@@ -26,10 +27,16 @@ def shot(name):
 
 
 def nodes():
-    """Everything on screen: (label, id, x0, y0, x1, y1)."""
-    for _ in range(4):
+    """Everything on screen: (label, id, x0, y0, x1, y1). Android reads only a screen that rests, and the pieces of Endless on the
+    home screen never do. So a moving screen is read with less motion switched on in the settings of the phone, just for that moment."""
+    for calm in (False, True, True, True):
+        if calm:
+            sh('settings put global transition_animation_scale 0')
+            time.sleep(0.5)
         sh('uiautomator dump /sdcard/ui.xml')
         xml = sh('cat /sdcard/ui.xml')
+        if calm:
+            sh('settings put global transition_animation_scale 1')
         if '<hierarchy' in xml:
             out = []
             for n in ET.fromstring(xml[xml.index('<?xml'):]).iter('node'):
@@ -51,6 +58,17 @@ def find(pattern, by=0, wait=6):
             raise RuntimeError(f'not on screen: {pattern}')
 
 
+def scroll_to(pattern, by=0):
+    """Scrolls a page down until something is well in view, and says where it is."""
+    for _ in range(8):
+        hits = [n[2:] for n in nodes() if re.search(pattern, n[by]) and 300 < n[3] and n[5] < 2100]
+        if hits:
+            return hits[-1]
+        sh('input swipe 540 1600 540 1000 400')
+        time.sleep(0.8)
+    raise RuntimeError(f'not on the page: {pattern}')
+
+
 def tap(box):
     sh(f'input tap {(box[0] + box[2]) // 2} {(box[1] + box[3]) // 2}')
 
@@ -64,6 +82,7 @@ def check(name, f):
         print('FAIL', name, e, flush=True)
         shot('fail-' + re.sub(r'\W+', '-', name))
         # The next check starts on the home screen, wherever this one stopped.
+        sh('cmd statusbar collapse')
         sh(f'am force-stop {PKG}')
         sh(f'am start -W -n {PKG}/.MainActivity')
         time.sleep(3)
@@ -98,17 +117,23 @@ def lesson():
 def past_lesson():
     """What is on screen, after sending away a card that may have come up."""
     try:
-        return nodes()
+        now = nodes()
     except RuntimeError:
         lesson()
         return nodes()
+    card = [n for n in now if n[0] == 'Got it']
+    if not card:
+        return now
+    tap(card[0][2:])
+    time.sleep(0.8)
+    return nodes()
 
 
 def solve(i, density):
     level = LEVELS[i]
     w = level['b'].index('/')
     tray = list(level['p'])
-    # As in src/data/lessons.ts.
+    # As in src/data/lessons.ts. After its card the level leads by the hand.
     if i + 1 in (3, 6, 8, 10, 11):
         lesson()
     for kind, *cells in level['a']:
@@ -126,7 +151,7 @@ def solve(i, density):
 
 
 def daily(density):
-    """Plays today's whole daily game, over its first stone, and shares the result."""
+    """Plays today's whole daily game, over its first stone, and looks it up in the calendar."""
     moves, score, pairs = daily_game(sh('date +%F').strip())
     tap(find(r'^Daily\.'))
     time.sleep(1.5)
@@ -140,12 +165,12 @@ def daily(density):
         else:
             move(screen, 7, density, slot, kind, dealt, cells)
         now = past_lesson()
-        if not warned and any('next pair leaves a stone' in x[0] for x in now):
+        if not warned and any('next match creates an obstacle' in x[0] for x in now):
             # The card about stones comes before the first one, once the pair is gone.
             warned = True
             time.sleep(1.5)
             past_lesson()
-        restarted = any('5 pairs until' in x[0] for x in now)
+        restarted = any('5 matches until' in x[0] for x in now)
         counting |= not restarted
         if counting and restarted and not stone:
             # The counter has started again, so the first stone is down.
@@ -158,18 +183,6 @@ def daily(density):
     find(f'^{pairs}$')
     if not stone:
         raise RuntimeError('no stone')
-    tap(find('^Share$'))
-    time.sleep(3)
-    shot('share')
-    top = sh('dumpsys activity activities | grep -E "ResumedActivity"')
-    print('on top while sharing:', top.strip())
-    text = [n[0] for n in nodes() if 'Twinzle' in n[0] or 'Tıpatıp' in n[0]]
-    print('text offered:', text)
-    if PKG in top:
-        raise RuntimeError('no share sheet')
-    sh('input keyevent BACK')
-    time.sleep(1)
-    find('^Share$')
     find('^Calendar$')
     # Two buttons have this name; the lower one is in the panel.
     tap(max((n[2:] for n in nodes() if n[0] == 'Calendar'), key=lambda b: b[1]))
@@ -211,8 +224,8 @@ if -1 in times:
 
 DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 time.sleep(2)
-check('home', lambda: (find(r'^Play\.'), shot('home')))
-check('open level 1', lambda: (tap(find(r'^Play\.')), time.sleep(1), shot('level-1')))
+check('home', lambda: (find(r'^Classic\.'), shot('home')))
+check('open level 1', lambda: (tap(find(r'^Classic\.')), time.sleep(1), shot('level-1')))
 
 
 def slow_drag():
@@ -246,13 +259,28 @@ print('\n'.join(re.findall(r'(?:Total frames|Janky frames|\d+th percentile|\d+th
 check('back to the list', lambda: (sh('input keyevent BACK'), time.sleep(0.8), find('^Level 14$'), shot('levels')))
 
 
+def rings(box):
+    """Taps this until one more sound is at work than the music. A tap is over by then, so it comes from one of the players that change
+    their sound all the time (src/sound.ts)."""
+    pid = sh(f'pidof {PKG}').strip()
+    at_work = lambda: len(re.findall(rf'u/pid:\d+/{pid} state:started', sh('dumpsys audio')))
+    before = at_work()
+    for _ in range(4):
+        tap(box)
+        time.sleep(0.3)
+        if at_work() > before:
+            return
+        time.sleep(1.2)
+    raise RuntimeError(f'no sound but the {before} from before')
+
+
 def beside_hint():
     """A hint is advice: the other piece can still be taken. Level 14 has two alike, the hint marks the left one."""
     tap(find('^Level 14$'))
     time.sleep(1.5)
     level = LEVELS[13]
     screen = nodes()
-    tap(next(n[2:] for n in screen if n[0].startswith('Hint')))
+    rings(next(n[2:] for n in screen if n[0].startswith('Hint')))
     time.sleep(1)
     # The mark on the board breathes, so from here on places are used that were read before.
     shot('hint')
@@ -283,6 +311,15 @@ check('another piece than the hinted one', beside_hint)
 def back_home():
     """After eight solved levels the menu brings up the phone's own question, with nothing of ours before it."""
     sh('input keyevent BACK')
+    time.sleep(1.5)
+    # The gift of the day goes first. The question waits until the menu comes back once more.
+    find('^Day 1, ')
+    shot('gift')
+    tap(find('^Collect$'))
+    time.sleep(1.5)
+    tap(find(r'^Levels\.'))
+    time.sleep(1)
+    sh('input keyevent BACK')
     time.sleep(2)
     shot('question')
     tap(find("^Don.t allow$"))
@@ -293,8 +330,67 @@ def back_home():
 
 check('the phone asks about reminders, once back at home', back_home)
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
+
+
+def greets():
+    """The music begins with the opening and goes on in the menu: with nobody touching the phone it is heard, and does not stop again."""
+    sh(f'am force-stop {PKG}')
+    sh(f'am start -n {PKG}/.MainActivity')
+    begun, first, at = time.time(), None, 0
+    while first is None or at < first + 8:
+        pid = sh(f'pidof {PKG}').strip()
+        on = bool(pid and re.search(rf'u/pid:\d+/{pid} state:started', sh('dumpsys audio')))
+        at = round(time.time() - begun, 1)
+        if on and first is None:
+            first = at
+            shot('opening')
+        if (first is None and at > 30) or (first is not None and not on):
+            raise RuntimeError(f'heard from {first} s after the start, and not any more at {at} s')
+    print(f'the music begins {first} s after the start of the app and is still heard at {at} s')
+
+
+def plays(yes, wait=8):
+    """Waits until the game makes a sound, or none. With nobody touching it that is the music."""
+    pid = sh(f'pidof {PKG}').strip()
+    for _ in range(wait):
+        state = sh('dumpsys audio')
+        on = re.findall(rf'u/pid:\d+/{pid} state:started.*', state)
+        if bool(on) == yes:
+            return state
+        time.sleep(1)
+    raise RuntimeError(f'music {"missing" if yes else "still there"}: {on} {re.findall("(?i)ringer mode.*", state)[:3]}')
+
+
+def music():
+    """The music plays on the home screen, makes way for a call, and is quiet as soon as the game is out of sight."""
+    plays(True)
+    adb('emu', 'gsm', 'call', '5551234')
+    time.sleep(2)
+    shot('call')
+    state = plays(False)
+    print('sound goes to:', re.findall(r'-- pack: (\S+)', state), 'mode:', re.findall(r'(?i)^.*mode owner.*$|^.*mMode.*$', state, re.M)[:2])
+    adb('emu', 'gsm', 'cancel', '5551234')
+    plays(True, 12)
+    sh('input keyevent HOME')
+    plays(False, 3)
+    # The phone stops the player at once, the game gives the sound back a moment later.
+    for _ in range(3):
+        if PKG not in re.findall(r'-- pack: (\S+)', sh('dumpsys audio')):
+            break
+        time.sleep(1)
+    else:
+        raise RuntimeError('the game still claims the sound')
+    sh(f'am start -W -n {PKG}/.MainActivity')
+    plays(True)
+    find(r'^Endless\.')
+
+
+check('the opening with its music', greets)
+check('music', music)
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
-check('a whole daily game, its stone and sharing it', lambda: daily(DEN))
+check('a whole daily game, its stone and its day in the calendar', lambda: daily(DEN))
+# It lasts 58 seconds, and that game takes longer.
+check('the music goes round', lambda: plays(True))
 
 
 def lives():
@@ -308,24 +404,28 @@ def shop():
     tap(find('^Shop$'))
     time.sleep(2)
     shot('shop')
-    # Lives may already be above five by now: the daily game brings a gift.
+    # Lives may already be above five by now: opening the game and the daily game bring some.
     had = lives()
     if had > 5:
-        tap(find(r'^A gift life stays'))
+        tap(find(r'^Remember to use your bonus lives'))
         # Its clock ticks every second, so the screen is never quiet enough to be read. The picture shows it.
         time.sleep(1.5)
         shot('gift-life')
         sh('input keyevent BACK')
         time.sleep(0.5)
         find('^Shop$')
-    sh('input swipe 540 1800 540 700 300')
-    time.sleep(1)
-    tap(find(r'^5 Lives\. '))
-    find('^Thank you')
-    sh('input swipe 540 700 540 1900 300')
-    time.sleep(1)
+    tap(scroll_to(r'^5 Lives\. '))
+    # The window comes first and nothing is bought by a look. The test shop stands in for the payment sheet of Google.
+    tap(find(r'^Get it · '))
+    tap(find('^Cancel$'))
+    tap(find(r'^Get it · '))
+    tap(find(r'^Pay \(test\)$'))
+    find('^Purchase complete')
+    shot('bought')
+    tap(find('^Continue$'))
+    time.sleep(0.8)
     find(rf'^{had + 5} lives(\. |$)')
-    tap(find('^Watch an ad for a hint$'))
+    tap(scroll_to('^Watch an ad for a hint$'))
     time.sleep(12)
     shot('ad')
     top = sh('dumpsys activity activities | grep -E "ResumedActivity"')
@@ -341,21 +441,59 @@ def shop():
 
 
 check('shop, lives and an ad', shop)
-check('settings', lambda: (tap(find('^Settings$')), time.sleep(1), shot('settings'), sh('input keyevent BACK'), time.sleep(0.8)))
+def keeps_playing():
+    """The small board of the home screen makes a pair every nine seconds and never stops for good."""
+    # The label is on the first square of the card, and the small board covers about two and a half of them each way.
+    x0, y0, x1, y1 = find(r'^Classic\.')
+    side = x1 - x0
+    # A look takes several seconds when the machine is busy, so what counts is how long the board stays as it is, not how many turns are seen.
+    begin, last, looks, moved = time.time(), None, [], [0.0]
+    while time.time() - begin < 80 or (len(looks) < 12 and time.time() - begin < 240):
+        raw = adb('exec-out', 'screencap', raw=True)
+        at = round(time.time() - begin, 1)
+        w = int.from_bytes(raw[:4], 'little')
+        now = [raw[16 + (y * w + x0 + side // 3) * 4:16 + (y * w + x0 + side * 5 // 2) * 4:16] for y in range(y0 + side // 3, y0 + side * 9 // 4, 12)]
+        if last and now != last:
+            moved.append(at)
+        last = now
+        looks.append(at)
+        time.sleep(0.3)
+    print('looked at the board of the home screen at', looks, 'and it had moved at', moved[1:])
+    still = max(b - a for a, b in zip(moved, moved[1:] + looks[-1:]))
+    if still > 30:
+        raise RuntimeError(f'the board of the home screen stood still for {still:.0f} s')
+
+
+check('the home screen keeps playing', keeps_playing)
+
+
+def settings():
+    """The bar of the music, pulled to its left end, stops it. A tap on its sign brings it back."""
+    tap(find('^Settings$'))
+    time.sleep(1)
+    shot('settings')
+    named = [n[2:] for n in nodes() if n[0] == 'Music']
+    # From left to right and down: the sign, the word, the bar.
+    sign, bar = min(named), max(named, key=lambda b: b[3])
+    y = (bar[1] + bar[3]) // 2
+    plays(True)
+    sh(f'input swipe {bar[2] - 40} {y} {bar[0] + 5} {y} 600')
+    plays(False)
+    shot('settings-quiet')
+    tap(sign)
+    plays(True)
+    sh('input keyevent BACK')
+    time.sleep(0.8)
+
+
+check('settings', settings)
 
 
 def reminders():
     """Agrees to reminders, gets one on the home screen of the phone and opens the game with it."""
     tap(find('^Settings$'))
     time.sleep(1)
-    for _ in range(6):
-        if any(n[0] == 'Reminders' and n[5] < 1900 for n in nodes()):
-            break
-        sh('input swipe 540 1700 540 1100 400')
-        time.sleep(0.8)
-    screen = nodes()
-    y = next(n[3] for n in screen if n[0] == 'Reminders')
-    tap(min((n[2:] for n in screen if n[0] == 'On' and n[3] >= y), key=lambda b: b[1]))
+    tap(find('^Notifications$'))
     time.sleep(1.5)
     shot('ask')
     tap(find('^Allow$'))
@@ -364,16 +502,16 @@ def reminders():
     print('reminders planned:', planned)
     if planned < 20:
         raise RuntimeError('too few reminders')
-    tap(find('^Send one in 10'))
+    tap(scroll_to('^Send a notification in 10'))
     sh('input keyevent HOME')
     for _ in range(12):
         time.sleep(5)
-        if 'pieces are ready' in sh('dumpsys notification --noredact'):
+        if 'Your daily puzzle is ready!' in sh('dumpsys notification --noredact'):
             break
     sh('cmd statusbar expand-notifications')
     time.sleep(2)
     shot('reminder')
-    tap(find('pieces are ready'))
+    tap(find('Your daily puzzle is ready!'))
     time.sleep(3)
     shot('reminder-opened')
     find('^Calendar$')
@@ -393,7 +531,7 @@ def ultimate():
     for _ in range(3):
         sh('input swipe 540 1900 540 400 200')
     time.sleep(1)
-    tap(find('^Show the .* offer'))
+    tap(find('^Show The .* offer'))
     # Its countdown changes every second, and the screen can only be read when it stands still. So look at the picture.
     time.sleep(4)
     shot('offer')
@@ -440,6 +578,235 @@ sh('cmd uimode night yes')
 time.sleep(2)
 shot('dark')
 sh('cmd uimode night no')
+
+STORE = f'/data/data/{PKG}/databases/RKStorage'
+
+
+def start(wait=4):
+    sh(f'am start -W -n {PKG}/.MainActivity')
+    time.sleep(wait)
+
+
+def stored(change=None):
+    """The save on the phone, as the app wrote it. `change` puts another one in its place while the app is off."""
+    if change:
+        sh(f'am force-stop {PKG}')
+        time.sleep(1)
+    else:
+        time.sleep(1.5)
+    for f in glob.glob('RKStorage*'):
+        os.remove(f)
+    for end in ('', '-wal', '-journal'):
+        if sh(f'[ -s {STORE}{end} ] && echo yes').strip():
+            open('RKStorage' + end, 'wb').write(adb('exec-out', f'cat {STORE}{end}', raw=True))
+    db = sqlite3.connect('RKStorage')
+    if change:
+        db.execute('create table if not exists catalystLocalStorage (key text primary key, value text not null)')
+        db.execute("insert or replace into catalystLocalStorage values ('tipatip/1', ?)", (json.dumps(change),))
+        db.commit()
+        db.execute('pragma wal_checkpoint(truncate)')
+        db.execute('pragma journal_mode=delete')
+        db.close()
+        adb('push', 'RKStorage', '/data/local/tmp/save')
+        # Written into the file that is there, so that it stays the app's own.
+        sh(f'cat /data/local/tmp/save > {STORE}; rm -f {STORE}-wal {STORE}-shm {STORE}-journal')
+        return change
+    row = db.execute("select value from catalystLocalStorage where key = 'tipatip/1'").fetchone()
+    db.close()
+    return json.loads(row[0])
+
+
+def see_ad(most=100):
+    """Google's test ad, to its end. Its last screen has a cross, which a phone can only sometimes be asked about."""
+    on_top = lambda: 'AdActivity' in sh('dumpsys activity activities | grep ResumedActivity')
+    begin = time.time()
+    while not on_top():
+        if time.time() - begin > 20:
+            raise RuntimeError('no ad came')
+        time.sleep(1)
+    time.sleep(12)
+    shot('ad-double')
+    while on_top():
+        at = time.time() - begin
+        if at > most:
+            raise RuntimeError('the ad does not close')
+        try:
+            seen = nodes()
+        except RuntimeError:
+            seen = []
+        close = [n for n in seen if re.search('(?i)close|dismiss', n[0] + ' ' + n[1]) and n[4] > n[2]]
+        print(f'    the ad at {at:.0f} s:', [n[:2] for n in seen if n[0] or n[1]][:12], flush=True)
+        # Before its end a tap on the cross only asks whether to leave without the reward.
+        if at > 34:
+            if close:
+                tap(close[-1][2:])
+            else:
+                sh('input keyevent BACK')
+        time.sleep(3)
+    time.sleep(2)
+
+
+def doubled():
+    """Day 4 brings two lives, and an ad makes them four."""
+    stored(day_save(sh('date +%F').strip(), 3))
+    start()
+    find('^Day 4, 2 lives', wait=15)
+    time.sleep(1)
+    shot('reward')
+    tap(find('^Watch an ad to double your reward$'))
+    see_ad()
+    shot('doubled')
+    holds(stored(), lives=9, hints=3, giftRow=4)
+    find(r'^Endless\.')
+    # Once a day.
+    sh(f'am force-stop {PKG}')
+    start(6)
+    find(r'^Endless\.')
+    if any(n[0].startswith('Day ') for n in nodes()):
+        raise RuntimeError('the reward came up twice on one day')
+
+
+def puzzle_chests():
+    """The end of a daily puzzle on its third and on its seventh day in a row."""
+    day = sh('date +%F').strip()
+    for row, name, has in ((2, 'small', {'lives': 6, 'hints': 4, 'minutes': (15,)}), (6, 'big', {'lives': 7, 'hints': 5, 'minutes': (30,)})):
+        stored(over_save(day, row))
+        start()
+        tap(find(r'^Daily\.', wait=15))
+        for i in range(4):
+            time.sleep(0.6)
+            shot(f'puzzle-{name}-{i}')
+        time.sleep(9)
+        shot(f'puzzle-{name}')
+        holds(stored(), **has)
+        find('^Puzzle gift: ')
+        sh('input keyevent BACK')
+        time.sleep(1)
+
+
+def big_chest():
+    """Day 7. From here on a clock ticks on the home screen, so the save and the pictures are looked at."""
+    stored(day_save(sh('date +%F').strip(), 6))
+    start()
+    tap(find('^Open the chest$', wait=15))
+    for i in range(4):
+        shot(f'chest-big-{i}')
+    # Its show takes six seconds, longer on a slow machine.
+    time.sleep(9)
+    shot('chest-big')
+    holds(stored(), lives=7, hints=5, giftRow=7, minutes=(15, 30))
+    sh('input keyevent BACK')
+    time.sleep(1.5)
+    shot('chest-big-after')
+
+
+def pack():
+    """The fullest pack that is always there: its window, a look without buying, then a purchase in the test shop."""
+    save = day_save(sh('date +%F').strip(), 3)
+    save['wallet']['giftDay'] = sh('date +%F').strip()
+    stored(save)
+    start()
+    tap(find('^Shop$', wait=15))
+    time.sleep(1.5)
+    tap(scroll_to(r'^Big Haul\. '))
+    time.sleep(4)
+    shot('pack')
+    find(r'^Get it · ')
+    sh('input keyevent BACK')
+    time.sleep(1.5)
+    holds(stored(), lives=5, hints=3)
+    tap(scroll_to(r'^Big Haul\. '))
+    time.sleep(3)
+    tap(find(r'^Get it · '))
+    tap(find(r'^Pay \(test\)$'))
+    find('^Purchase complete')
+    shot('pack-bought')
+    holds(stored(), lives=15, hints=18)
+    tap(find('^Continue$'))
+    time.sleep(1)
+
+
+def old(version):
+    """Someone who played an older version gets this one. Where its APK is at hand the older app itself runs first."""
+    save, apk = old_save(version), os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), f'old-{version}.apk')
+    if os.path.exists(apk):
+        adb('uninstall', PKG)
+        adb('install', apk)
+        sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+        start(8)
+        stored(save)
+        start(8)
+        shot(f'old-{version}-before')
+        sh(f'am force-stop {PKG}')
+        said = adb('install', '-r', sys.argv[1])
+        if 'Success' not in said:
+            raise RuntimeError(f'no update from version {version}: {said}')
+        print(f'    updated from the real version {version}')
+    else:
+        stored(save)
+    start(6)
+    # The first reward comes at once, because more than three levels are solved.
+    find('^Day 1, ', wait=15)
+    shot(f'old-{version}')
+    tap(find('^Collect$'))
+    time.sleep(1.5)
+    find(r'^Levels\. 12 of')
+    now = stored()
+    kept(save, now)
+    holds(now, lives=save['wallet']['lives'] + 1, hints=save['wallet']['hints'])
+    tap(find(r'^Classic\.'))
+    time.sleep(1.5)
+    # The piece that was put down before the update is still on the board.
+    left = [n[1] for n in nodes() if 'piece-' in n[1]]
+    shot(f'old-{version}-level')
+    if len(left) != 1:
+        raise RuntimeError(f'level 13 is not as it was left: {left}')
+    sh('input keyevent BACK')
+    time.sleep(1)
+
+
+def reward_reminder():
+    """Day 4 was taken today, so tomorrow the phone tells of day 5. The clock goes on by a day, and a tap opens that reward."""
+    sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+    day = sh('date +%F').strip()
+    # One of the texts of this kind, by chance.
+    texts = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/remind/texts.ts'), encoding='utf-8').read()
+    rewards = re.findall(r"en: '([^']+)'", texts.split('  reward: [')[1].split('],')[0])
+    save = day_save(day, 4)
+    save['wallet']['giftDay'] = day
+    stored({**save, 'settings': {'remind': True, 'lang': 'en'}})
+    start(8)
+    sh('input keyevent HOME')
+    time.sleep(5)
+    sh('settings put global auto_time 0')
+    # All of the first span is over by then.
+    sh(f"date $(date -d '{day} 14:05:00' +%m%d%H%M%Y.%S)")
+    sh('date @$(($(date +%s) + 86400))')
+    print('    the phone says', sh('date').strip())
+    for _ in range(18):
+        time.sleep(5)
+        said = sh('dumpsys notification --noredact')
+        if any(t in said for t in rewards):
+            break
+    sh('cmd statusbar expand-notifications')
+    time.sleep(2)
+    shot('reward-reminder')
+    tap(find('^(' + '|'.join(map(re.escape, rewards)) + ')$'))
+    time.sleep(4)
+    find('^Day 5, ', wait=15)
+    shot('reward-reminder-opened')
+
+
+rooted = 'root' in adb('root') and (time.sleep(3), adb('wait-for-device'), 'uid=0' in sh('id'))[2]
+print('root:', rooted)
+sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+check('a reward, doubled by an ad', doubled)
+check('the big chest of day 7', big_chest)
+check('the two chests of the daily puzzle', puzzle_chests)
+check('the window of a pack and a purchase', pack)
+for v in (3, 4, 5):
+    check(f'a save of version {v}', lambda v=v: old(v))
+check('a reminder of the reward', reward_reminder)
 
 mem = re.search(r'TOTAL PSS:\s+(\d+)', sh(f'dumpsys meminfo {PKG}'))
 print('memory MB:', int(mem[1]) // 1024 if mem else '?')

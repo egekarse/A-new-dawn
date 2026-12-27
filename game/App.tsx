@@ -1,14 +1,14 @@
-import { Gabarito_500Medium } from '@expo-google-fonts/gabarito/500Medium';
-import { Gabarito_700Bold } from '@expo-google-fonts/gabarito/700Bold';
-import { Gabarito_800ExtraBold } from '@expo-google-fonts/gabarito/800ExtraBold';
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
+import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
+import { DMSans_800ExtraBold } from '@expo-google-fonts/dm-sans/800ExtraBold';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { memo, useCallback, useEffect, useState } from 'react';
-import { AppState, BackHandler, Platform, StyleSheet, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { AppState, BackHandler, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AlbumScreen } from './src/screens/Album';
 import { DaysScreen } from './src/screens/Days';
@@ -19,18 +19,20 @@ import { LongScreen } from './src/screens/Long';
 import { parentOf, type Route } from './src/screens/nav';
 import { ShopScreen } from './src/screens/Shop';
 import { SettingsScreen } from './src/screens/Settings';
-import { prepareSounds } from './src/sound';
-import { flush, load, useStore } from './src/store';
+import { music } from './src/music';
+import { play, prepareSounds } from './src/sound';
+import { gainOf, flush, getData, load, useStore } from './src/store';
 import { billing } from './src/shop/billing';
 import { offer } from './src/shop/offer';
 import { cloud } from './src/cloud/cloud';
 import { remind } from './src/remind/remind';
 import { GiftNote } from './src/ui/GiftTime';
 import { AdStage } from './src/ui/Goods';
+import { PayStage } from './src/ui/PayStage';
 import { Opening } from './src/ui/Opening';
-import { CalmContext, COME, GO } from './src/ui/motion';
+import { CalmContext, COME, GO, useReduced } from './src/ui/motion';
 import { leaveGame } from './src/useGame';
-import { ThemeContext, THEMES } from './src/ui/theme';
+import { ThemeContext, THEME } from './src/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -88,7 +90,7 @@ const Screen = memo(function Screen({ route, way, leaving, first, go, calm }: { 
 });
 
 export default function App() {
-  const [fonts, fontError] = useFonts({ Gabarito_500Medium, Gabarito_700Bold, Gabarito_800ExtraBold });
+  const [fonts, fontError] = useFonts({ DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold });
   const [loaded, setLoaded] = useState(false);
   /** The open screen and, for a moment, the one before it. */
   const [show, setShow] = useState<{ id: number; route: Route; way: Way; before: { id: number; route: Route } | null }>({ id: 0, route: place, way: 'in', before: null });
@@ -98,18 +100,19 @@ export default function App() {
     started = true;
     setOpening(false);
   }, []);
-  const scheme = useColorScheme();
   // Unfolding can change how many pixels a point has. Text and drawings keep the old number, so the screen is built again.
   const { scale } = useWindowDimensions();
   const settings = useStore((d) => d.settings);
-  const reduced = useReducedMotion();
+  const reduced = useReduced();
   const calm = reduced || settings.calm;
-  const theme = THEMES[settings.theme === 'system' ? (scheme === 'dark' ? 'dark' : 'light') : settings.theme];
+  const theme = THEME;
   const ready = loaded && (fonts || !!fontError);
 
   useEffect(() => {
     prepareSounds();
     load().then(() => {
+      music.loud(gainOf(getData().settings.musicLevel));
+      if (opening && getData().settings.music) music.ready();
       setLoaded(true);
       billing.start();
       offer.begun();
@@ -117,6 +120,7 @@ export default function App() {
       cloud.start();
     });
     const app = AppState.addEventListener('change', (s) => {
+      music.away(s !== 'active');
       if (s === 'active') {
         cloud.sync();
         return offer.open();
@@ -128,17 +132,27 @@ export default function App() {
       }
       flush();
     });
+    music.away(AppState.currentState !== 'active');
     return () => app.remove();
   }, []);
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
   useEffect(() => {
+    if (ready && settings.music) music.loud(gainOf(settings.musicLevel));
+  }, [ready, settings.music, settings.musicLevel]);
+  // Not before it is ready: music that is already there goes on while Android builds the window again. The opening starts it by itself.
+  useEffect(() => {
+    if (ready && !opening) music.want(settings.music);
+  }, [ready, opening, settings.music]);
+  useEffect(() => {
     if (Platform.OS === 'web') document.body.style.backgroundColor = theme.bg;
     else SystemUI.setBackgroundColorAsync(theme.bg).catch(() => {});
   }, [theme.bg]);
 
   const go = useCallback((r: Route) => {
+    if (wayTo(place, r) === 'out') play('back');
+    else if (keyOf(place) !== keyOf(r) && ['level', 'endless', 'daily'].includes(r.name)) play('start');
     place = r;
     leaveGame();
     // Whoever comes in through a reminder, or is quicker than the opening, does not see its end over another screen.
@@ -147,7 +161,10 @@ export default function App() {
   }, [opened]);
   useEffect(() => {
     if (!show.before) return;
-    const id = setTimeout(() => setShow((o) => (o.id === show.id ? { ...o, before: null } : o)), GO.duration + 20);
+    const id = setTimeout(() => {
+      setShow((o) => (o.id === show.id ? { ...o, before: null } : o));
+      music.again();
+    }, GO.duration + 20);
     return () => clearTimeout(id);
   }, [show.id, show.before]);
   useEffect(() => (ready ? remind.onTap((to) => go({ name: to })) : undefined), [ready, go]);
@@ -166,7 +183,7 @@ export default function App() {
       <SafeAreaProvider>
         <ThemeContext.Provider value={theme}>
           <CalmContext.Provider value={calm}>
-            <StatusBar style={theme.name === 'light' ? 'dark' : 'light'} />
+            <StatusBar style="dark" />
             <View
               style={{ flex: 1, backgroundColor: theme.bg, overflow: 'hidden' }}
               onStartShouldSetResponderCapture={(e) => {
@@ -177,6 +194,7 @@ export default function App() {
             >
               {ready && <GiftNote />}
               {ready && <AdStage />}
+              {ready && <PayStage />}
               {ready && opening && <Opening onDone={opened} />}
               {ready &&
                 [show.before, show].map((q) => q && <Screen key={`${scale} ${q.id}`} route={q.route} way={show.way} leaving={q.id !== show.id} first={q.id === 0} go={go} calm={calm} />)}

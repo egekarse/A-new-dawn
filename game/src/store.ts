@@ -5,17 +5,17 @@ import type { Link } from './cloud/merge';
 import type { Game } from './engine/game';
 import { repair } from './repair';
 import { NEW_WALLET, type Wallet } from './shop/rules';
-import type { ThemeName } from './ui/theme';
 
 export type Settings = {
-  theme: ThemeName | 'system';
   lang: 'system' | 'en' | 'tr';
   sound: boolean;
+  music: boolean;
+  /** How loud, from 0 to 1. The switches above stay on their own, so that a tap brings the last loudness back. */
+  soundLevel: number;
+  musicLevel: number;
   haptics: boolean;
   numbers: boolean;
   calm: boolean;
-  /** Place pieces with taps instead of dragging. */
-  taps: boolean;
   /** Reminders to play, and word of an offer that ends. Both off until the player agrees. */
   remind: boolean;
   offers: boolean;
@@ -72,7 +72,7 @@ export type Data = {
 
 const FRESH: Data = {
   v: 1,
-  settings: { theme: 'system', lang: 'system', sound: true, haptics: true, numbers: false, calm: false, taps: false, remind: false, offers: false, cloud: true, demo: false },
+  settings: { lang: 'system', sound: true, music: true, soundLevel: 1, musicLevel: 1, haptics: true, numbers: false, calm: false, remind: false, offers: false, cloud: true, demo: false },
   solved: [],
   stars: [],
   album: {},
@@ -123,8 +123,8 @@ export async function load() {
     if (raw) {
       const old = JSON.parse(raw) as Partial<Data>;
       if (old.v === 1) data = repair(old, FRESH);
-      // There was a theme between light and dark until 25 December 2026.
-      if (!['system', 'light', 'dark'].includes(data.settings.theme)) data = { ...data, settings: { ...data.settings, theme: 'dark' } };
+      // Music came on 27 December 2026. Whoever had the sound off does not want it either.
+      if (old.settings?.sound === false && old.settings.music === undefined) data = { ...data, settings: { ...data.settings, music: false } };
     }
   } catch {
     // Unreadable save: start fresh rather than not start at all.
@@ -140,6 +140,9 @@ export function update(change: Partial<Data> | ((d: Data) => Partial<Data>)) {
   listeners.forEach((l) => l());
   timer ??= setTimeout(save, 250);
 }
+
+/** What a player hears of a level: the ear takes half the power for almost as loud. */
+export const gainOf = (level: number) => Math.max(0, Math.min(1, level)) ** 2;
 
 export const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) => update((d) => ({ settings: { ...d.settings, [k]: v } }));
 

@@ -39,7 +39,7 @@ module.exports = ({ config }) => {
   config.extra = { ...config.extra, liveAds: STORE, demo: !STORE };
   config.plugins.push('expo-iap', ['react-native-google-mobile-ads', { androidAppId: ADMOB_APP.android, iosAppId: ADMOB_APP.ios, delayAppMeasurementInit: true }]);
   // Reminders are planned on the phone. There is no push server, so iOS needs no push right.
-  config.plugins.push(['expo-notifications', { icon: './assets/notification-icon.png', color: '#F2583E', enableRemoteNotifications: false }]);
+  config.plugins.push(['expo-notifications', { icon: './assets/notification-icon.png', color: '#FB593D', enableRemoteNotifications: false }]);
   // The ad library opens a Room database at start and finds its class by name. The shrinker removes that constructor, and the app dies.
   config.plugins.push(['expo-build-properties', { android: { extraProguardRules: '-keep class * extends androidx.room.RoomDatabase { <init>(); }' } }]);
   // The empty list of containers is what Xcode writes for the key-value store alone. EAS only turns iCloud on at Apple when it sees this key.

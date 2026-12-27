@@ -22,7 +22,8 @@ vi.mock('expo-iap', () => ({
   requestPurchase: () => store.request(),
 }));
 
-const ad = vi.hoisted(() => ({ shown: [] as string[], load: true }));
+const ad = vi.hoisted(() => ({ shown: [] as string[], load: true, quiet: [] as boolean[] }));
+vi.mock('../music', () => ({ music: { ad: (yes: boolean) => void ad.quiet.push(yes) } }));
 vi.mock('react-native-google-mobile-ads', () => {
   class Ad {
     on = new Map<string, (() => void)[]>();
@@ -66,7 +67,7 @@ async function phone() {
 beforeEach(() => {
   vi.stubGlobal('__DEV__', false);
   Object.assign(store, { os: 'android', owned: [], pending: [], finish: async () => {}, request: async () => {} });
-  Object.assign(ad, { shown: [], load: true });
+  Object.assign(ad, { shown: [], load: true, quiet: [] });
 });
 
 it('hands out what was paid for but never arrived', async () => {
@@ -120,6 +121,23 @@ it('reports a purchase that was handed out as done, also when the store does not
   expect(await billing.buy('hints_5')).toBe('done');
   expect(w().hints).toBeGreaterThan(5);
 });
+it('says pending while the money is on its way, and hands nothing out', async () => {
+  const { billing, w } = await phone();
+  store.request = async () => store.bought.forEach((f) => f(bought('b', 'big_pack', { purchaseState: 'pending' })));
+  expect(await billing.buy('big_pack')).toBe('pending');
+  store.request = () => Promise.reject({ code: 'deferred-payment' });
+  expect(await billing.buy('big_pack')).toBe('pending');
+  expect(w()).toMatchObject({ lives: 5, hints: 5 });
+});
+it('does not take an older purchase that arrives meanwhile for the one that was asked for', async () => {
+  const { billing, w } = await phone();
+  store.request = async () => store.bought.forEach((f) => f(bought('h', 'hints_5')));
+  const big = billing.buy('big_pack');
+  expect(await Promise.race([big, soon().then(() => 'still waiting')])).toBe('still waiting');
+  expect(w().hints).toBe(10);
+  store.error.forEach((f) => f({ code: 'user-cancelled' }));
+  expect(await big).toBe('cancelled');
+});
 it('listens once, also when Android builds the window again', async () => {
   const { billing } = await phone();
   billing.start();
@@ -133,6 +151,8 @@ it('never makes anyone wait for an ad between levels, also when the one at hand 
   ads.prepare();
   await soon();
   expect(await ads.show('interstitial')).toBe(true);
+  // The music stops for it and may come back after it.
+  expect(ad.quiet).toEqual([true, false]);
   const now = Date.now();
   const clock = vi.spyOn(Date, 'now').mockReturnValue(now + 60 * 60_000);
   ad.load = false;
@@ -140,6 +160,7 @@ it('never makes anyone wait for an ad between levels, also when the one at hand 
   clock.mockRestore();
   expect(answer).toBe(false);
   expect(ad.shown).toEqual(['interstitial']);
+  expect(ad.quiet).toHaveLength(2);
 });
 it('does not bring up an ad for someone who has moved on', async () => {
   vi.resetModules();
@@ -147,4 +168,21 @@ it('does not bring up an ad for someone who has moved on', async () => {
   expect(await ads.show('rewarded', () => false)).toBe(false);
   expect(ad.shown).toEqual([]);
   expect(await ads.show('rewarded', () => true)).toBe(true);
+});
+it('plays two ads in a row with the second one loaded meanwhile and no music in between', async () => {
+  vi.resetModules();
+  const { ads } = await import('./ads.native');
+  expect(await ads.show('rewarded', () => true, true)).toBe(true);
+  // From here on nothing more would load.
+  ad.load = false;
+  expect(await ads.show('rewarded', () => true)).toBe(true);
+  expect(ad.shown).toEqual(['rewarded', 'rewarded']);
+  expect(ad.quiet).toEqual([true, true, false]);
+});
+it('brings the music back when the second of two ads does not come up', async () => {
+  vi.resetModules();
+  const { ads } = await import('./ads.native');
+  expect(await ads.show('rewarded', () => true, true)).toBe(true);
+  expect(await ads.show('rewarded', () => false)).toBe(false);
+  expect(ad.quiet.at(-1)).toBe(false);
 });

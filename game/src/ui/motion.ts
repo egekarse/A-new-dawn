@@ -1,15 +1,22 @@
 import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Platform } from 'react-native';
-import { Easing, ReduceMotion } from 'react-native-reanimated';
-import { useStore } from '../store';
+import { Easing, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
 /** True when the phone or the player asked for less motion. */
 export const CalmContext = createContext(false);
 export const useCalm = () => useContext(CalmContext);
 
-/** True when pieces are placed with taps: by choice, or because a screen reader is running. */
-export function useTaps() {
-  const chosen = useStore((d) => d.settings.taps);
+/** True when the phone asks for less motion. Unlike the hook of Reanimated it also hears when that changes while the game is open. */
+export function useReduced() {
+  const [less, setLess] = useState(useReducedMotion());
+  useEffect(() => {
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setLess);
+    return () => sub.remove();
+  }, []);
+  return less;
+}
+
+export function useReader() {
   const [reader, setReader] = useState(false);
   useEffect(() => {
     // On the web this always answers true, so only phones are asked.
@@ -18,7 +25,7 @@ export function useTaps() {
     const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setReader);
     return () => sub.remove();
   }, []);
-  return chosen || reader;
+  return reader;
 }
 
 /** How things come and go: in a little slower than out. A fade is no movement, so it stays when less motion is asked for. */

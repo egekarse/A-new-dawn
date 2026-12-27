@@ -3,7 +3,7 @@ name: Game (Tıpatıp) on an iPhone simulator
 # Standard macOS runners are free for public repositories. If this repository ever becomes private, remove this file.
 on:
   push:
-    paths: ['game/src/**', 'game/assets/**', 'game/App.tsx', 'game/app*', 'game/package*.json', 'game/tools/iphone.py', '.github/workflows/game-iphone.yml', '!game/**/*.test.ts']
+    paths: ['game/src/**', 'game/assets/**', 'game/modules/**', 'game/App.tsx', 'game/app*', 'game/package*.json', 'game/tools/iphone.py', '.github/workflows/game-iphone.yml', '!game/**/*.test.ts']
   workflow_dispatch:
 
 permissions:
@@ -32,7 +32,7 @@ jobs:
         id: built
         with:
           path: game/built
-          key: tipatip-ios-signed-${{ runner.arch }}-${{ hashFiles('game/src/**', 'game/assets/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
+          key: tipatip-ios-signed-${{ runner.arch }}-${{ hashFiles('game/src/**', 'game/assets/**', 'game/modules/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
       # Signed for this machine only, without any account. Without it the simulator refuses notifications and the keychain.
       # One core stays free, because the old Macs twice lost touch with GitHub while building with all of them.
       - name: Build for the simulator

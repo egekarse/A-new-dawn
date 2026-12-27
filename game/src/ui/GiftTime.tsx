@@ -152,13 +152,13 @@ function Note({ spot }: { spot: Spot }) {
       >
         <View style={{ position: 'absolute', left: x - left - 8, [above ? 'bottom' : 'top']: -6, width: 16, height: 16, borderRadius: 4, backgroundColor: t.ink, transform: [{ rotate: '45deg' }] }} />
         <View style={{ backgroundColor: t.ink, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14, gap: 4 }}>
-          <Txt kind="button" color={t.bg}>
+          <Txt kind="button" color={t.onPaper}>
             {s.giftStays}
           </Txt>
-          <Txt kind="small" color={t.bg} style={{ fontVariant: ['tabular-nums'] }}>
+          <Txt kind="small" color={t.onPaper} style={{ fontVariant: ['tabular-nums'] }}>
             {fill(s.giftLeft, { t: clock(Math.max(0, extraUntil - now)) })}
           </Txt>
-          <Txt kind="small" color={t.bg}>
+          <Txt kind="small" color={t.onPaper}>
             {s.giftFirst}
           </Txt>
         </View>

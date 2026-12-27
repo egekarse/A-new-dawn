@@ -1,10 +1,11 @@
 import { useRef, type ComponentRef } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useLang, useStrings, type Lang } from '../i18n';
 import { Blob, PAD } from './Blob';
-import { AT, clock, nameIsAt, settle, stage, TW, useLanding } from './intro';
+import { outline } from './outline';
+import { AT, clock, nameIsAt, stage, TT, TW } from './intro';
 import { useCalm } from './motion';
 import { edgeOf, useTheme } from './theme';
 
@@ -30,39 +31,36 @@ const W: Halves = [
   'M3.555 2.655Q3.555 2.955 3.255 2.955L2.045 2.955Q1.845 2.955 1.845 2.755L1.845 1.14Q1.845 1 1.985 1L2.145 1Q2.305 1 2.305 1.16L2.305 1.92Q2.305 2.05 2.435 2.05L2.55 2.05Q2.68 2.05 2.68 1.92L2.68 .285Q2.68 .045 2.92 .045L3.315 .045Q3.555 .045 3.555 .285Z',
 ];
 
-/** wide: of a path, in squares. paper: the colour, or both colours of the halves. at: when it comes, in ms. from: where from, in squares; without it the opening brings the letter and leaves it here at that moment. */
-export type Part = { x: number; y?: number; look: Cell[] | string | Halves; wide?: number; paper: number | [number, number]; at: number; from?: { x?: number; y?: number; turn?: number }; /** Which way it makes room for the A. */ give?: -1 | 1 };
-type Word = { wide: number; parts: Part[] };
-const under = { y: 2.2 };
-const right = { x: 2.4 };
-/** Where the two Ts of TIPA TIP stand. The opening lands them there. */
-export const TWINS = [0, 8.5] as const;
-const NAMED = TW.end - TW.lead;
+/** wide: of a path, in squares. paper: the colour, or both colours of the halves. */
+export type Part = { x: number; y?: number; look: Cell[] | string | Halves; wide?: number; paper: number | [number, number] };
+/** at: when the opening leaves the name here, in ms. */
+type Word = { wide: number; at: number; parts: Part[] };
 export const WORDS: Record<Lang, Word> = {
-  // TIPA TIP: Turkish for "exactly alike", and a twin itself, so both TIPs look and move exactly alike. The A is wedged in last.
+  // TIPATIP: one word, Turkish for "exactly alike", and its two TIPs are.
   tr: {
-    wide: 13.5,
+    wide: 12.39,
+    at: TT.end - TT.lead,
     parts: [
-      { x: TWINS[0], look: T, paper: 1, at: AT.land, give: -1 },
-      { x: 2, y: 1, look: I, paper: 0, at: AT.letters + 60, from: under, give: -1 },
-      { x: 3, look: P, wide: 2, paper: 4, at: AT.letters + 120, from: right, give: -1 },
-      { x: 4.74, look: A, wide: 3.2, paper: [1, 3], at: AT.a, from: { y: 3.4 } },
-      { x: TWINS[1], look: T, paper: 1, at: AT.land, give: 1 },
-      { x: 10.5, y: 1, look: I, paper: 0, at: AT.letters + 60, from: under, give: 1 },
-      { x: 11.5, look: P, wide: 2, paper: 4, at: AT.letters + 120, from: right, give: 1 },
+      { x: 0, look: T, wide: 3, paper: 1 },
+      { x: 2, y: 1, look: I, wide: 1, paper: 0 },
+      { x: 3, look: P, wide: 2, paper: 4 },
+      { x: 4.74, look: A, wide: 3.2, paper: [1, 3] },
+      { x: 7.39, look: T, wide: 3, paper: 1 },
+      { x: 9.39, y: 1, look: I, wide: 1, paper: 0 },
+      { x: 10.39, look: P, wide: 2, paper: 4 },
     ],
   },
-  // TWINZLE: the whole name comes from the opening, see Twinzle.tsx.
   en: {
     wide: 17.6,
+    at: TW.end - TW.lead,
     parts: [
-      { x: 0, look: T, paper: 1, at: NAMED },
-      { x: 3, look: W, wide: 3.6, paper: [3, 1], at: NAMED },
-      { x: 6.6, look: TALL, wide: 1, paper: 0, at: NAMED },
-      { x: 7.6, look: N, wide: 3, paper: 4, at: NAMED },
-      { x: 10.6, look: Z, wide: 3, paper: 4, at: NAMED },
-      { x: 13.6, look: L, paper: 2, at: NAMED },
-      { x: 15.6, look: E, wide: 2, paper: 5, at: NAMED },
+      { x: 0, look: T, paper: 1 },
+      { x: 3, look: W, wide: 3.6, paper: [3, 3] },
+      { x: 6.6, look: TALL, wide: 1, paper: 0 },
+      { x: 7.6, look: N, wide: 3, paper: 4 },
+      { x: 10.6, look: Z, wide: 3, paper: 3 },
+      { x: 13.6, look: L, paper: 2 },
+      { x: 15.6, look: E, wide: 2, paper: 1 },
     ],
   },
 };
@@ -81,60 +79,52 @@ export function Drawn({ d, wide, u, color, turn = '' }: { d: string; wide: numbe
   );
 }
 
-/** Half of a letter. The halves come from both sides and close up, the way the halves of the icon parted at the start. */
-function Half({ way, d, wide, at, u, color, still }: { way: -1 | 1; d: string; wide: number; at: number; u: number; color: string; still: boolean }) {
-  const come = useAnimatedStyle(() => {
-    const k = still ? 0 : 1 - settle(stage(clock.value, at, 400), 1.1);
-    return { transform: [{ translateX: way * u * 0.9 * k }, { rotate: `${way * 14 * k}deg` }] };
-  });
-  return (
-    <Animated.View style={[{ position: 'absolute', left: 0, top: 0 }, come]}>
-      <Drawn d={d} wide={wide} u={u} color={color} />
-    </Animated.View>
-  );
-}
-
-function Letter({ p, u, intro }: { p: Part; u: number; intro: boolean }) {
+function Letter({ p, u }: { p: Part; u: number }) {
   const t = useTheme();
-  const still = useCalm() || !intro;
-  const carried = !p.from;
-  const wedge = p.look === A;
-  const { look, wide = 2, give, at, from = {} } = p;
+  const { look, wide = 2 } = p;
   const paper = (i: 0 | 1) => t.paper[typeof p.paper === 'number' ? p.paper : p.paper[i]]!;
-  const land = useLanding(intro && !carried, at, { x: (from.x ?? 0) * u, y: (from.y ?? 0) * u, turn: from.turn });
-  // The Ts of TIPA TIP give a little when they land, and all make room for the A.
-  const soft = useAnimatedStyle(() => {
-    if (still) return { opacity: 1, transform: [{ translateX: 0 }, { scaleX: 1 }, { scaleY: 1 }] };
-    const now = clock.value;
-    const hit = give && carried ? Math.sin(Math.PI * stage(now, at, 200)) : wedge ? Math.sin(Math.PI * stage(now, at + 170, 200)) : 0;
-    const room = give ? Math.sin(Math.PI * stage(now, AT.a + 90, 260)) * give * 0.16 * u : 0;
-    // What brings TWINZLE stays above it for a moment, see Twinzle.tsx.
-    const here = !carried ? 1 : give ? (now < at ? 0 : 1) : stage(now, at, 90);
-    return { opacity: here, transform: [{ translateX: room }, { scaleX: 1 + 0.05 * hit }, { scaleY: 1 - 0.09 * hit }] };
-  });
+  const at = { position: 'absolute' as const, left: (p.x - PAD) * u, top: ((p.y ?? 0) - PAD) * u };
+  if (typeof look === 'string' || typeof look[0] === 'string')
+    return (typeof look === 'string' ? [look] : (look as Halves)).map((d, i) => (
+      <View key={i} style={at}>
+        <Drawn d={d} wide={wide} u={u} color={paper(i as 0 | 1)} />
+      </View>
+    ));
   return (
-    <Animated.View style={[{ position: 'absolute', left: (p.x - PAD) * u, top: ((p.y ?? 0) - PAD) * u }, land]}>
-      <Animated.View style={[{ transformOrigin: wedge ? 'top' : 'bottom' }, soft]}>
-        {typeof look === 'string' ? (
-          <Drawn d={look} wide={wide} u={u} color={paper(0)} />
-        ) : typeof look[0] === 'string' ? (
-          <View style={{ width: (wide + 2 * PAD) * u, height: (3 + 2 * PAD) * u }}>
-            <Half way={-1} d={look[0]} wide={wide} at={at} u={u} color={paper(0)} still={still || carried} />
-            <Half way={1} d={look[1] as string} wide={wide} at={at} u={u} color={paper(1)} still={still || carried} />
-          </View>
-        ) : (
-          <Blob cells={look as Cell[]} u={u} color={paper(0)} />
+    <View style={at}>
+      <Blob cells={look as Cell[]} u={u} color={paper(0)} />
+    </View>
+  );
+}
+
+/** How far the white rim goes around the letters, in squares. */
+const RIM = 0.17;
+
+/** One white rim around the whole name. It comes when the letters are in their places. */
+function Rim({ word, u, intro }: { word: Word; u: number; intro: boolean }) {
+  const still = useCalm() || !intro;
+  const come = useAnimatedStyle(() => ({ opacity: still ? 1 : stage(clock.value, AT.end - 520, 220) }));
+  const d = word.parts.map((p): [string, number, number] => [typeof p.look === 'string' ? p.look : typeof p.look[0] === 'string' ? p.look.join('') : outline(p.look as Cell[], 1, 0.045, 0.27, 0.13), p.x, p.y ?? 0]);
+  const pad = RIM + 0.05;
+  return (
+    <Animated.View style={[{ position: 'absolute', left: -pad * u, top: -pad * u }, come]} pointerEvents="none">
+      <Svg width={(word.wide + 2 * pad) * u} height={(LOGO_H + 2 * pad + 0.1) * u} viewBox={`${-pad} ${-pad} ${word.wide + 2 * pad} ${LOGO_H + 2 * pad + 0.1}`}>
+        {[0.09, 0].map((down) =>
+          d.map(([path, x, y]) => <Path key={`${down} ${x}`} d={path} transform={`translate(${x} ${y + down})`} fill="#FFFFFF" stroke="#FFFFFF" strokeWidth={RIM * 2} strokeLinejoin="round" />),
         )}
-      </Animated.View>
+      </Svg>
     </Animated.View>
   );
 }
 
-/** The name of the game: TIPA TIP in Turkish, TWINZLE in every other language. */
+/** The name of the game: TIPATIP in Turkish, TWINZLE in every other language. */
 export function Logo({ u, intro = false }: { u: number; intro?: boolean }) {
   const box = useRef<ComponentRef<typeof View>>(null);
   const word = useWord();
   const { game } = useStrings();
+  const still = useCalm() || !intro;
+  // What brings the name stays above it for a moment, see Joining.tsx.
+  const here = useAnimatedStyle(() => ({ opacity: still ? 1 : stage(clock.value, word.at, 90) }));
   return (
     <View
       ref={box}
@@ -145,9 +135,12 @@ export function Logo({ u, intro = false }: { u: number; intro?: boolean }) {
       accessibilityRole="header"
       accessibilityLabel={game}
     >
-      {word.parts.map((p) => (
-        <Letter key={p.x} p={p} u={u} intro={intro} />
-      ))}
+      <Rim word={word} u={u} intro={intro} />
+      <Animated.View style={[StyleSheet.absoluteFill, here]}>
+        {word.parts.map((p) => (
+          <Letter key={p.x} p={p} u={u} />
+        ))}
+      </Animated.View>
     </View>
   );
 }

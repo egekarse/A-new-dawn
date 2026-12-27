@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withDelay, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { feel } from '../feel';
-import { play } from '../sound';
+import { play, ready } from '../sound';
 import { useCalm } from './motion';
 import { edgeOf, useTheme } from './theme';
 
@@ -45,10 +45,11 @@ function Bit({ k, b, size }: { k: SharedValue<number>; b: (typeof BITS)[number];
   const w = b.size * size;
   const style = useAnimatedStyle(() => {
     const q = k.value;
+    if (q <= 0 || q >= 1) return { opacity: 0 };
     // Thrown hard, slowed by the air, then falling.
     const out = 1 - Math.pow(1 - q, 3);
     return {
-      opacity: q <= 0 || q >= 1 ? 0 : interpolate(q, [0.6, 1], [1, 0], 'clamp'),
+      opacity: interpolate(q, [0.6, 1], [1, 0], 'clamp'),
       transform: [{ translateX: b.x * size * out }, { translateY: (b.y * out + 2.6 * q * q) * size }, { rotate: `${b.spin * q}deg` }, { scaleY: Math.cos(q * 9 + b.color) * 0.35 + 0.65 }],
     };
   });
@@ -79,6 +80,7 @@ export function Medal({ size, color, star, delay }: { size: number; color: strin
   const v = useSharedValue(wait === null ? 1 : 0);
   useEffect(() => {
     if (wait === null) return;
+    ready(star ? 'star' : 'stamp');
     v.value = withDelay(wait, withTiming(1, { duration: STAMP_MS + 200, easing: Easing.linear }));
     const id = setTimeout(() => {
       play(star ? 'star' : 'stamp');

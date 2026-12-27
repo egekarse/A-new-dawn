@@ -5,6 +5,8 @@
  * again after it costs nothing more. Without a life no level can be played. Winning, leaving, Endless and Daily never cost one,
  * and the first chapter is free of all this. Lives come back with time. Hints are earned, watched for or bought.
  */
+import { dateOf, shift } from '../days';
+
 export const MAX_LIVES = 5;
 export const LIFE_MS = 15 * 60_000;
 /** Undos in one attempt at a level. */
@@ -13,21 +15,46 @@ export const UNDOS = 5;
 export const FREE_LEVELS = 15;
 export const CHAPTER_HINTS = 3;
 export const GOAL_HINTS = 1;
-/** What each day in a row brings when its daily game is finished on time. After the seventh day it starts over. */
-export type Gift = { lives: number; hints: number };
-export const GIFTS: readonly Gift[] = [
-  { lives: 1, hints: 0 },
+/** `minutes` without losing lives. */
+export type Gift = { lives: number; hints: number; minutes?: number };
+export type ChestSize = 'small' | 'big';
+/** What each day in a row brings when its daily game is finished on time. After the seventh day it starts over. Two of them come out of a chest. */
+export const GIFTS: readonly (Gift & { chest?: ChestSize })[] = [
   { lives: 0, hints: 1 },
   { lives: 1, hints: 0 },
-  { lives: 0, hints: 1 },
-  { lives: 1, hints: 0 },
-  { lives: 0, hints: 1 },
-  { lives: 2, hints: 2 },
+  { lives: 1, hints: 1, minutes: 15, chest: 'small' },
+  { lives: 0, hints: 2 },
+  { lives: 0, hints: 0, minutes: 15 },
+  { lives: 2, hints: 0 },
+  { lives: 2, hints: 2, minutes: 30, chest: 'big' },
 ];
 /** The gift for the day that made it `streak` days in a row. */
-export const giftOf = (streak: number): Gift => GIFTS[(Math.max(1, streak) - 1) % GIFTS.length]!;
+export const giftOf = (streak: number) => GIFTS[(Math.max(1, streak) - 1) % GIFTS.length]!;
 /** How many of the seven are already had. A full row stays full until the next day is played. */
 export const giftsHad = (streak: number, playedToday: boolean) => (playedToday && streak ? ((streak - 1) % GIFTS.length) + 1 : streak % GIFTS.length);
+
+/** How many days from day `n` of the seven to the next chest. 0: it is that day. */
+export const toChest = (list: readonly { chest?: ChestSize }[], n: number) => Array.from({ length: list.length }, (_, i) => i).find((i) => list[(n - 1 + i) % list.length]!.chest)!;
+
+/**
+ * The rewards for opening the game, whatever is played. `chest`: it comes out of one. `luck`: one of these minutes, by chance.
+ * After the seventh day, or after a day was missed, they start over. An ad by choice doubles the reward of the day, so the best
+ * day is an hour of unlimited lives. The Ultimate pack must stay well above that.
+ */
+export type Reward = Gift & { chest?: ChestSize; luck?: readonly number[] };
+export const REWARDS: readonly Reward[] = [
+  { lives: 1, hints: 0 },
+  { lives: 0, hints: 1 },
+  { lives: 0, hints: 0, minutes: 30 },
+  { lives: 2, hints: 0 },
+  { lives: 0, hints: 2 },
+  { lives: 0, hints: 0, minutes: 30 },
+  { lives: 2, hints: 2, luck: [15, 30], chest: 'big' },
+];
+/** Someone who has only just begun is left to play first. */
+const GIFT_LEVELS = 3;
+/** There were no gifts for opening the game before this day, so a clock that says so is wrong. */
+const GIFTS_BEGAN = '2026-12-27';
 /** A gift life above the five stays this long. It is the first one to be spent. Bought and watched lives never go away. */
 export const GIFT_MS = 24 * 3_600_000;
 const REWARDS_A_DAY = 8;
@@ -36,7 +63,6 @@ export const LIFE_ADS = 2;
 /** An ad between levels needs this many levels and this much time since the last one. */
 const AD_LEVELS = 3;
 const AD_MS = 4 * 60_000;
-const ADS_A_DAY = 8;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 /** The Ultimate pack is only on sale for this long at a time. After that it is really gone until its next turn. */
@@ -68,9 +94,14 @@ export type Wallet = {
   /** How many of the lives above five were gifts, and until when they stay. */
   extra: number;
   extraUntil: number;
+  /** The last day that brought its gift, and how many days in a row that made. */
+  giftDay: string;
+  giftRow: number;
+  /** The first day that brought one, and how many there were in all. */
+  giftFrom: string;
+  gifts: number;
   /** Ads already watched towards the next life. */
   lifeAds: number;
-  ads: number;
   lastAd: number;
   sinceAd: number;
   /** First start of the game, and the last time it was in front. */
@@ -80,7 +111,7 @@ export type Wallet = {
   offers: number;
   offerAt: number;
 };
-export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, extra: 0, extraUntil: 0, lifeAds: 0, ads: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
+export const NEW_WALLET: Wallet = { lives: MAX_LIVES, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, extra: 0, extraUntil: 0, giftDay: '', giftRow: 0, giftFrom: '', gifts: 0, lifeAds: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
 
 export type ProductId = 'ultimate' | 'starter' | 'big_pack' | 'small_pack' | 'no_ads' | 'lives_5' | 'hints_5';
 export type Product = {
@@ -158,7 +189,41 @@ export function addLives(w: Wallet, n: number, now: number): Wallet {
 export function gifted(w: Wallet, gift: Gift, now: number): Wallet {
   const g = addLives(w, gift.lives, now);
   const over = Math.min(gift.lives, Math.max(0, g.lives - MAX_LIVES));
-  return { ...g, hints: g.hints + gift.hints, ...(over && { extra: g.extra + over, extraUntil: now + GIFT_MS }) };
+  return {
+    ...g,
+    hints: g.hints + gift.hints,
+    ...(over && { extra: g.extra + over, extraUntil: now + GIFT_MS }),
+    ...(gift.minutes && { freeUntil: Math.max(now, g.freeUntil) + gift.minutes * 60_000 }),
+  };
+}
+
+const daysFrom = (a: string, b: string) => Math.round((dateOf(b).getTime() - dateOf(a).getTime()) / DAY);
+/**
+ * Whether this day still has a gift to hand out. There are never more gifts than days since the first one, so a clock that is set
+ * ahead only brings them early, and the days until then have none.
+ */
+export function giftDue(w: Wallet, solved: number, day: string): boolean {
+  if (solved < GIFT_LEVELS || day < GIFTS_BEGAN) return false;
+  if (!w.gifts) return true;
+  // The day before the last one: a flight to the west, not a new day.
+  if (day === w.giftDay || day === shift(w.giftDay || day, -1)) return false;
+  return w.gifts <= daysFrom(w.giftFrom, day);
+}
+/** Which of the seven rewards this day brings, from 1. */
+export const giftNow = (w: Wallet, day: string) => (w.giftDay && w.giftDay === shift(day, -1) ? (w.giftRow % REWARDS.length) + 1 : 1);
+/** Takes the reward of the day. `luck` from 0 to 1 decides what a chest holds. */
+export function takeGift(w: Wallet, day: string, now: number, luck: number): { wallet: Wallet; gift: Gift } {
+  const n = giftNow(w, day);
+  const { lives, hints, minutes, luck: some } = REWARDS[n - 1]!;
+  const gift: Gift = { lives, hints, minutes: some ? some[Math.min(some.length - 1, Math.floor(luck * some.length))] : minutes };
+  return { gift, wallet: { ...gifted(w, gift, now), giftDay: day, giftRow: n, giftFrom: w.giftFrom || day, gifts: w.gifts + 1 } };
+}
+export const twice = (g: Gift): Gift => ({ lives: g.lives * 2, hints: g.hints * 2, minutes: g.minutes && g.minutes * 2 });
+/** After a clock that was far ahead has been put right, the gifts go on with the next day instead of waiting for the wrong one. */
+export function giftsHealed(w: Wallet, day: string): Wallet {
+  const far = w.giftDay > shift(day, 1);
+  const from = w.giftFrom > day;
+  return far || from ? { ...w, giftDay: far ? '' : w.giftDay, giftFrom: from ? day : w.giftFrom } : w;
 }
 
 export function grant(w: Wallet, id: string, receipt: string, now: number): Wallet {
@@ -188,7 +253,7 @@ export function regain(w: Wallet, id: string, receipt: string): Wallet {
   return { ...w, ultimate: w.ultimate || p.id === 'ultimate', noAds: w.noAds || p.id === 'no_ads' || p.id === 'ultimate', receipts: [...w.receipts, receipt].slice(-200) };
 }
 
-const today = (w: Wallet, day: string): Wallet => (w.day === day ? w : { ...w, day, rewards: 0, ads: 0 });
+const today = (w: Wallet, day: string): Wallet => (w.day === day ? w : { ...w, day, rewards: 0 });
 export const canWatch = (w: Wallet, day: string) => today(w, day).rewards < REWARDS_A_DAY;
 /** One more ad towards a life. The last one brings it, also on top of the five that grow back by themselves. */
 export const lifeAd = (w: Wallet, now: number): Wallet => (w.lifeAds + 1 < LIFE_ADS ? { ...w, lifeAds: w.lifeAds + 1 } : { ...addLives(w, 1, now), lifeAds: 0 });
@@ -200,8 +265,5 @@ export function watched(w: Wallet, day: string, now: number): Wallet {
 /** Counts a finished level, or a long game as AD_LEVELS at once. */
 export const finished = (w: Wallet, levels = 1): Wallet => ({ ...w, sinceAd: w.sinceAd + levels });
 export const LONG_GAME = AD_LEVELS;
-export const adDue = (w: Wallet, day: string, now: number) => !w.noAds && w.sinceAd >= AD_LEVELS && Math.abs(now - w.lastAd) >= AD_MS && today(w, day).ads < ADS_A_DAY;
-export function adShown(w: Wallet, day: string, now: number): Wallet {
-  const d = today(w, day);
-  return { ...d, ads: d.ads + 1, lastAd: now, sinceAd: 0 };
-}
+export const adDue = (w: Wallet, now: number) => !w.noAds && w.sinceAd >= AD_LEVELS && Math.abs(now - w.lastAd) >= AD_MS;
+export const adShown = (w: Wallet, now: number): Wallet => ({ ...w, lastAd: now, sinceAd: 0 });

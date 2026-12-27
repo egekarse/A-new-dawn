@@ -56,3 +56,10 @@ export const debutOf = (i: number): LessonId | null => (Object.keys(NEEDS) as Le
 /** The first rule of this level that the player has not met yet. */
 export const lessonFor = (i: number, d: Known): LessonId | null =>
   (Object.keys(NEEDS) as LessonId[]).find((id) => id !== 'match' && NEEDS[id]!(LEVELS[i]!, i) && !knows(id, d)) ?? null;
+
+/** Rules the player's own hand learns in the level that brings them. Lives and the stone of the long games are only told. */
+export const coached = (id: LessonId | null): id is LessonId => !!id && id !== 'lives' && id !== 'match' && id !== 'fifth';
+
+const ORDER: readonly LessonId[] = ['match', 'turn', 'mirror', 'once', 'cut', 'bridge', 'lives', 'stone', 'both', 'order', 'layers', 'fifth'];
+/** The cards to look at again: all rules the player has met, or those of one level. */
+export const metRules = (d: Known, level?: number): LessonId[] => ORDER.filter((id) => (level === undefined ? knows(id, d) : id !== 'fifth' && (NEEDS[id]!(LEVELS[level]!, level))));

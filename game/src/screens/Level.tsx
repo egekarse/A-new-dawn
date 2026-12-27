@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { chapterOf, LEVELS, PER_CHAPTER } from '../data/levels';
-import { debutOf, lessonFor } from '../data/lessons';
+import { praise } from '../data/praise';
+import { coached, debutOf, lessonFor } from '../data/lessons';
 import { useDemo } from '../demo';
 import { levelGame, type Pair } from '../engine/game';
+import { coachFor } from '../engine/coach';
 import { hintFor, type Step } from '../engine/hint';
 import { fill, useStrings } from '../i18n';
 import { getData, saveNow, update, useStore, type Attempt } from '../store';
@@ -13,12 +15,14 @@ import { play } from '../sound';
 import { ads } from '../shop/ads';
 import { canSpend, CHAPTER_HINTS, FREE_LEVELS, grown, isFree, MAX_LIVES, nextLife, productOf, UNDOS } from '../shop/rules';
 import { useWallet, wallet } from '../shop/wallet';
-import { Btn, IconBtn, Sheet, Swap } from '../ui/controls';
+import { Btn, HelpBtn, IconBtn, Sheet, Swap } from '../ui/controls';
 import { clock } from '../ui/clock';
 import { Count, Lives, useBuy, usePrices, WatchBtn, WatchLife } from '../ui/Goods';
 import { Glyph } from '../ui/Glyph';
-import { Icon } from '../ui/Icon';
+import { Art, Icon } from '../ui/Icon';
+import { LevelMark } from '../ui/LevelMark';
 import { LessonCard } from '../ui/Lesson';
+import { Rules } from '../ui/Rules';
 import type { Rect } from '../ui/layout';
 import { Gold, Pop } from '../ui/juice';
 import { Burst } from '../ui/Medal';
@@ -28,7 +32,7 @@ import { Txt } from '../ui/text';
 import { CHAPTER_PAPER, T, useTheme } from '../ui/theme';
 import { useFact, useGame } from '../useGame';
 import type { Go } from './nav';
-import { Scissors, Table, useFrame } from './Table';
+import { Scissors, Table, useFrame, useIdle } from './Table';
 
 /** Three dots under the words of the first level. */
 function Steps({ at }: { at: number }) {
@@ -44,8 +48,6 @@ function Steps({ at }: { at: number }) {
 
 /** The last square of a chapter waits for the seal. */
 const WHOLE_MS = 1250;
-/** Someone who has not moved for this long may want to know that there are hints. */
-const IDLE_MS = 25_000;
 
 /** Takes the place of the empty tray: how far the chapter is, and the way on. The board above stays in view. */
 function Won({ index, rect, isNew, gift, trophies, go }: { index: number; rect: Rect; isNew: boolean; gift: boolean; /** Shapes that were paired for the first time ever. */ trophies: number; go: Go }) {
@@ -98,9 +100,9 @@ function Won({ index, rect, isNew, gift, trophies, go }: { index: number; rect: 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Btn label={s.menu} icon="grid" iconOnly quiet onPress={() => go({ name: 'levels' })} />
         {last ? (
-          <Btn label={s.endless} color={t.paper[1]} style={{ flex: 1 }} onPress={on} />
+          <Btn label={s.endless} color={t.card[1]} style={{ flex: 1 }} onPress={on} />
         ) : (
-          <Btn label={s.next} color={t.paper[4]} style={{ flex: 1 }} onPress={on} />
+          <Btn label={s.next} color={t.card[4]} style={{ flex: 1 }} onPress={on} />
         )}
       </View>
     </Animated.View>
@@ -108,7 +110,7 @@ function Won({ index, rect, isNew, gift, trophies, go }: { index: number; rect: 
 }
 
 /** Ways to a life. The first one is to wait or to play something else; paying comes after. */
-function MoreLives({ center, toShop, go }: { center?: boolean; toShop: () => void; go: Go }) {
+function MoreLives({ toShop, go }: { toShop: () => void; go: Go }) {
   const s = useStrings();
   const t = useTheme();
   const { w, now } = useWallet();
@@ -116,9 +118,9 @@ function MoreLives({ center, toShop, go }: { center?: boolean; toShop: () => voi
   const { buy } = useBuy();
   return (
     <>
-      <Txt center={center}>{fill(s.nextLife, { t: clock(nextLife(w, now) ?? 0) })}</Txt>
+      <Txt center>{fill(s.nextLife, { t: clock(nextLife(w, now) ?? 0) })}</Txt>
       <WatchLife />
-      {prices?.lives_5 && <Btn label={`${fill(s.nLives, { n: productOf('lives_5')!.lives! })} · ${prices.lives_5}`} icon="heart" color={t.paper[1]} onPress={() => buy('lives_5')} />}
+      {prices?.lives_5 && <Btn label={`${fill(s.nLives, { n: productOf('lives_5')!.lives! })} · ${prices.lives_5}`} icon="heart" color={t.card[1]} onPress={() => buy('lives_5')} />}
       <Btn label={s.packsAll} icon="shop" quiet onPress={toShop} />
       <Btn label={s.playEndless} quiet onPress={() => go({ name: 'endless' })} />
     </>
@@ -128,12 +130,12 @@ function MoreLives({ center, toShop, go }: { center?: boolean; toShop: () => voi
 /** Stands in front of a level while there is no life to play it with. Goes away by itself when one arrives. */
 function NoLives({ toShop, go }: { toShop: () => void; go: Go }) {
   const s = useStrings();
+  const t = useTheme();
   const { w, now } = useWallet();
   return (
     <Presence>
       {!canSpend(w, now) && (
-        <Sheet onClose={() => go({ name: 'levels' })}>
-          <Txt kind="title">{s.noLives}</Txt>
+        <Sheet title={s.noLives} tone={t.card[1]} art={<Art name="heart" size={92} />} onClose={() => go({ name: 'levels' })}>
           <MoreLives toShop={toShop} go={go} />
         </Sheet>
       )}
@@ -152,7 +154,7 @@ function LifeLost({ left }: { left: number }) {
     v.value = withDelay(T, withSequence(withTiming(1.3, { duration: T }), withTiming(0, { duration: T })));
   }, [v]);
   const style = useAnimatedStyle(() => ({ position: 'absolute', opacity: Math.min(1, v.value), transform: [{ scale: v.value }] }));
-  const heart = <Icon name="heart" size={30} color={t.paper[1]!} solid />;
+  const heart = <Icon name="heart" size={32} />;
   const leaving = <Animated.View style={style}>{heart}</Animated.View>;
   return (
     <View accessible accessibilityLabel={fill(s.livesLeft, { n: left })} style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 }}>
@@ -164,7 +166,7 @@ function LifeLost({ left }: { left: number }) {
       ) : (
         Array.from({ length: MAX_LIVES }, (_, i) => (
           <View key={i}>
-            {i < left ? heart : <Icon name="heart" size={30} color={t.line} />}
+            {i < left ? heart : <Icon name="heart" size={32} color={t.well} />}
             {i === gone && i >= left && leaving}
           </View>
         ))
@@ -177,23 +179,21 @@ function LifeLost({ left }: { left: number }) {
 function GiveUp() {
   const s = useStrings();
   const { w, now } = useWallet();
-  return <Txt>{!isFree(w, now) && grown(w, now).lives === 1 ? `${s.lastLife} ${s.livesBody}` : s.livesBody}</Txt>;
+  return <Txt center>{!isFree(w, now) && grown(w, now).lives === 1 ? `${s.lastLife} ${s.livesBody}` : s.livesBody}</Txt>;
 }
 
 /** The level was not solved. Where lives count, one goes here, and both ways on are paid for with it. */
 function Failed({ title, beside, limited, undo, startOver, toShop, go }: { title: string; beside: { x: number; w: number } | true; limited: boolean; undo: () => void; startOver: () => void; toShop: () => void; go: Go }) {
   const s = useStrings();
+  const t = useTheme();
   const { w, now } = useWallet();
   const costs = limited && !isFree(w, now);
   const none = limited && !canSpend(w, now);
   return (
-    <Sheet beside={beside}>
-      <Txt kind="title" center>
-        {title}
-      </Txt>
+    <Sheet quiet title={title} tone={t.card[1]} beside={beside}>
       {costs && <LifeLost left={grown(w, now).lives} />}
       {none ? (
-        <MoreLives center toShop={toShop} go={go} />
+        <MoreLives toShop={toShop} go={go} />
       ) : (
         <>
           <Txt center>{costs ? s.lifeLost : s.lostBody}</Txt>
@@ -212,14 +212,23 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const start = useMemo(() => levelGame(level), [level]);
   /** The first chapter is for learning: everything in it is free. */
   const unlimited = useDemo();
-  const limited = index >= FREE_LEVELS && !unlimited;
+  /** The rule this level brings to this player. The game takes them by the hand here, so nothing can be lost either. */
+  const taught = useFact('taught', () => {
+    const d = getData();
+    const id = unlimited ? debutOf(index) : d.solved.includes(index) ? null : (lessonFor(index, d) ?? debutOf(index));
+    return coached(id) ? id : null;
+  });
+  const limited = index >= FREE_LEVELS && !unlimited && !taught;
   const [saved] = useState(() => getData().open[index]);
   const c = useGame({ start: saved?.game ?? start, history: saved?.past, undoDepth: 50, label: useCallback((p: Pair, nth: number) => (p.chained ? `×${nth + 1}` : ''), []) });
   const undos = useStore((d) => d.open[index]?.undos ?? UNDOS);
   const hints = useStore((d) => d.wallet.hints);
   const [sheet, setSheet] = useState<'restart' | 'undos' | 'hints' | null>(null);
+  const [rules, setRules] = useState(false);
   const paid = useStore((d) => d.open[index]?.paid);
-  const layout = useFrame(c.game, 92);
+  // With scissors the title needs less room where no rule is explained below it.
+  const layout = useFrame(c.game, level.s && !s.tips[String(index + 1)] && index % 15 && !level.u?.length ? 64 : 84, 92, true, !!level.s);
+  const beside = !!level.s && !layout.tool;
   const last = index === LEVELS.length - 1;
   const [hint, setHint] = useState<Step | null>(null);
   const won = c.state === 'won';
@@ -235,15 +244,20 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const end = useFact('end', () => ({ helped, counted: false, gift: false }));
   if (!won) end.helped = helped;
   const star = !end.helped;
+  /** What stands under the cheer: another line with every win, the same as long as it is on screen. The first star after the guided level says once how it is earned. */
+  const under = useMemo(() => ({ luck: [won ? Math.random() : 0, won ? Math.random() : 0] as const, tell: won && star && (index > 0 || before) && !getData().seen.includes('star') }), [won, star, index, before]);
   const pairs = useMemo(() => (won ? { pairs: c.game.used.slice(level.u?.length ?? 0), star } : undefined), [won, star, c.game.used, level]);
-  const cheer = last ? s.wonLast : whole ? fill(s.chapterDone, { name: s.chapters[ch]! }) : s.won[index % s.won.length]!;
+  const lines = star ? s.flawless : s.cleared;
+  const said = praise({ star, chapter: whole, headings: s.won.length, lines: lines.length, luck: under.luck });
+  const cheer = last ? s.wonLast : whole ? fill(s.chapterDone, { name: s.chapters[ch]! }) : s.won[said.heading]!;
 
   useEffect(() => {
     if (!won) return;
     update((d) => ({ ...(!d.solved.includes(index) && { solved: [...d.solved, index] }), ...(star && !d.stars.includes(index) && { stars: [...d.stars, index] }) }));
     if (index >= FREE_LEVELS && !end.counted) wallet.finished();
     end.counted = true;
-  }, [won, index, star, end]);
+    if (under.tell) update((d) => (d.seen.includes('star') ? {} : { seen: [...d.seen, 'star'] }));
+  }, [won, index, star, end, under]);
   useEffect(() => {
     if (whole && !end.gift) wallet.addHints(CHAPTER_HINTS);
     end.gift ||= whole;
@@ -256,9 +270,9 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       const { [index]: old, ...rest } = d.open;
       const left = old?.undos ?? UNDOS;
       if (won || (!c.past.length && left === UNDOS && !old?.helped)) return old ? { open: rest } : {};
-      return { open: { ...rest, [index]: { game: c.game, past: c.past, undos: left, lost: failed && old?.lost, helped: failed || old?.helped, paid: old?.paid } } };
+      return { open: { ...rest, [index]: { game: c.game, past: c.past, undos: left, lost: failed && old?.lost, helped: (failed && !taught) || old?.helped, paid: old?.paid } } };
     });
-  }, [won, failed, index, c.game, c.past]);
+  }, [won, failed, index, taught, c.game, c.past]);
   // A failure takes its life once, also when the app is closed on it and opened again.
   useEffect(() => {
     if (!limited || !failed || !c.settled || lost) return;
@@ -274,13 +288,13 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     // The life that went with the failure pays for this step.
     if (failed) return c.undo();
     if (limited && undos <= 0) return setSheet('undos');
-    note({ helped: true, undos: limited ? undos - 1 : undos });
+    note({ helped: !taught, undos: limited ? undos - 1 : undos });
     c.undo();
   };
   const startOver = () => {
     if (limited && !failed) wallet.spend();
     setSheet(null);
-    note({ helped: true, undos: UNDOS, paid: undefined });
+    note({ helped: !taught, undos: UNDOS, paid: undefined });
     c.restart(start);
   };
   const moreUndos = () => {
@@ -291,15 +305,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
 
   const boardKey = c.game.cells.join();
   useEffect(() => setHint(null), [boardKey]);
-  const [idle, setIdle] = useState(false);
-  useEffect(() => {
-    setIdle(false);
-    if (won || failed) return;
-    const id = setTimeout(() => setIdle(true), IDLE_MS);
-    return () => clearTimeout(id);
-  }, [boardKey, hint, c.hover, won, failed]);
-  /** The star of this level is still to be earned. */
-  const starless = useStore((d) => !d.stars.includes(index));
+  const idle = useIdle(c, hint);
 
   const askHint = () => {
     const h = hintFor(level, c.game, c.past);
@@ -318,6 +324,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     // The board effect above clears hints, so show this one after it.
     setTimeout(() => {
       setHint(h.step);
+      play('hint');
       if (h.step.kind === 'x') c.setCutting(true);
     }, 30);
   };
@@ -335,40 +342,57 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const demo = index < 2 && !before && fresh && !look ? hintFor(level, start, [])!.step : null;
   const step = look ? 'look' : c.hover?.twin ? 'drop' : c.hover ? 'near' : 'drag';
   const [lesson, setLesson] = useState(() => (unlimited ? debutOf(index) : before ? null : lessonFor(index, getData())));
-  const tip = s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
+  const coach = useMemo(() => (taught && !lesson && !won && !failed && c.settled ? coachFor(level, c.game, c.past, c.cutting) : null), [taught, lesson, won, failed, c.settled, level, c.game, c.past, c.cutting]);
+  const say = !taught || lesson || won ? null : c.hover?.twin ? s.coach.drop : !coach ? null : (coach.do === 'put' && !c.past.some((g) => g.placed < c.game.placed) && s.coach.first[taught]) || s.coach[coach.do];
+  const tip = say ?? s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
   const line = c.early ? s.otherFirst : c.hover?.tooLate ? s.already : c.cutting && !tip ? s.snipHere : guided && fresh ? s.guide[step] : tip;
 
   const toShop = () => go({ name: 'shop', back: { name: 'level', index } });
+  const helps = (small: boolean) => (
+    <>
+      <HelpBtn kind="undo" small={small} label={s.undo} left={limited ? undos : undefined} disabled={!c.past.length || won || (limited && failed)} nudge={coach?.do === 'undo'} onPress={undo} />
+      <HelpBtn kind="hint" small={small} label={s.hint} left={limited ? hints : undefined} disabled={won || (limited && failed)} nudge={!taught && idle && (!limited || hints > 0)} onPress={askHint} />
+    </>
+  );
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', gap: 8 }}>
+      <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <IconBtn name="back" label={s.back} onPress={() => go({ name: 'levels' })} />
         <View style={{ flex: 1 }} />
         <IconBtn name="restart" label={s.restart} disabled={!c.past.length || won || (limited && failed)} onPress={() => (limited ? setSheet('restart') : startOver())} />
-        <IconBtn name="undo" label={s.undo} corner={limited ? undos : undefined} disabled={!c.past.length || won || (limited && failed)} onPress={undo} />
-        <IconBtn name="hint" label={s.hint} corner={limited ? hints : undefined} disabled={won || (limited && failed)} nudge={idle && (!limited || hints > 0)} onPress={askHint} />
-        {!!level.s && <Scissors c={c} />}
+        <IconBtn name="help" label={s.rules} onPress={() => setRules(true)} />
+        {layout.help ? limited && <Lives onPress={toShop} /> : helps(true)}
       </View>
+      {layout.help && !won && <View style={{ position: 'absolute', left: layout.help.x, top: layout.help.y, width: layout.help.w, height: layout.help.h, flexDirection: 'row', justifyContent: 'center', gap: 36 }}>{helps(false)}</View>}
       <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 38, gap: 10 }}>
           {/* The cheer rises in; the number of a new level comes with its screen. */}
           <Swap id={won && c.settled ? 'won' : 'on'} style={{ flexShrink: 1 }}>
-            <Txt kind="title" numberOfLines={1}>{won && c.settled ? cheer : fill(s.level, { n: index + 1 })}</Txt>
+            {won && c.settled ? (
+              // The name of a chapter can be long; then the line is smaller instead of cut off.
+              <Txt kind="title" numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ fontSize: Math.min(28, layout.info.w / (cheer.length * 0.56)), lineHeight: 38 }}>
+                {cheer}
+              </Txt>
+            ) : (
+              <LevelMark n={index + 1} />
+            )}
           </Swap>
-          <Txt kind="small" numberOfLines={1} style={{ flex: 1 }}>
-            {won && c.settled ? (whole || last ? '' : fill(s.level, { n: index + 1 })) : s.chapters[ch]}
+          <Txt kind="small" numberOfLines={1} style={{ flex: 1, fontSize: 16, lineHeight: 21, textAlign: beside || (limited && !layout.help) ? 'left' : 'right' }}>
+            {won && c.settled ? '' : /* No room next to the scissors and the lives. */ beside && limited && !layout.help && layout.head.w < 380 ? '' : s.chapters[ch]}
           </Txt>
-          {limited && !(won && c.settled) && (
-            <View style={{ alignSelf: 'center' }}>
-              <Lives onPress={toShop} />
+          {won && c.settled && !whole && !last && <LevelMark n={index + 1} small />}
+          {!(won && c.settled) && (beside || (limited && !layout.help)) && (
+            <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 8 }}>
+              {beside && <Scissors c={c} now={coach?.do === 'scissors'} quiet={!!taught} />}
+              {limited && !layout.help && <Lives onPress={toShop} />}
             </View>
           )}
         </View>
         {won ? (
-          c.settled && (last || star || guided || starless) ? (
+          c.settled ? (
             <Swap id="note">
-              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : star ? s.inOneGo : s.forStar}</Txt>
+              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : under.tell ? s.forStar : lines[said.line]}</Txt>
             </Swap>
           ) : null
         ) : level.u?.length && !c.hover?.tooLate ? (
@@ -394,30 +418,36 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
             <Steps at={step === 'look' ? 0 : step === 'drop' ? 2 : 1} />
           </>
         ) : line ? (
-          <Txt style={{ marginTop: 2 }} numberOfLines={2}>
-            {line}
-          </Txt>
+          <Swap id={taught ? line : 'tip'}>
+            <Txt style={{ marginTop: 2 }} numberOfLines={2}>
+              {line}
+            </Txt>
+          </Swap>
         ) : null}
       </View>
-      <Table c={c} layout={layout} hint={look ? { kind: 'x', cells: start.cells.flatMap((q, i) => (q > 0 ? [i] : [])) } : hint} demo={demo} teach={guided} finished={pairs} />
-      {won && c.settled && <Won index={index} rect={layout.tray} isNew={!before} gift={whole} trophies={c.newShapes.length} go={go} />}
+      {layout.tool && !(won && c.settled) && (
+        <View style={{ position: 'absolute', left: layout.tool.x, top: layout.tool.y, width: layout.tool.w, height: layout.tool.h, alignItems: 'center', justifyContent: 'center' }}>
+          <Scissors c={c} now={coach?.do === 'scissors'} quiet={!!taught} />
+        </View>
+      )}
+      <Table c={c} layout={layout} hint={look ? { kind: 'x', cells: start.cells.flatMap((q, i) => (q > 0 ? [i] : [])) } : hint} demo={demo} coach={coach} teach={guided || !!taught} finished={pairs} />
+      {won && c.settled && <Won index={index} rect={layout.help && !layout.wide ? { ...layout.tray, h: layout.help.y + layout.help.h - layout.tray.y } : layout.tray} isNew={!before} gift={whole} trophies={c.newShapes.length} go={go} />}
       <Presence>{failed && c.settled && (lost || !limited) && <Failed beside={layout.wide ? layout.head : true} title={c.game.tray.some(Boolean) ? s.lost : s.lostLevel} limited={limited} undo={undo} startOver={startOver} toShop={toShop} go={go} />}</Presence>
+      <Rules open={rules} level={index} onClose={() => setRules(false)} />
       {limited && !lesson && !won && !failed && <NoLives toShop={toShop} go={go} />}
       <Presence>{lesson && <LessonCard id={lesson} key={lesson} onClose={() => setLesson(unlimited ? null : lessonFor(index, getData()))} />}</Presence>
       <Presence>
         {sheet === 'restart' && (
-          <Sheet onClose={() => setSheet(null)}>
-            <Txt kind="title">{s.restartAsk}</Txt>
+          <Sheet title={s.restartAsk} onClose={() => setSheet(null)}>
             <GiveUp />
-            <Btn label={s.restartLife} icon="heart" color={t.paper[1]} onPress={startOver} />
+            <Btn label={s.restartLife} icon="heart" color={t.card[1]} onPress={startOver} />
             <Btn label={s.keepOn} quiet onPress={() => setSheet(null)} />
           </Sheet>
         )}
       </Presence>
       <Presence>
         {sheet === 'undos' && (
-          <Sheet onClose={() => setSheet(null)}>
-            <Txt kind="title">{s.noUndos}</Txt>
+          <Sheet title={s.noUndos} tone={t.card[4]} art={<Icon name="undo" size={84} />} onClose={() => setSheet(null)}>
             <WatchBtn label={fill(s.watchUndos, { n: UNDOS })} onEarned={moreUndos} />
             <Btn label={s.restartLife} icon="heart" onPress={startOver} />
             <Btn label={s.keepOn} quiet onPress={() => setSheet(null)} />
@@ -426,9 +456,8 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       </Presence>
       <Presence>
         {sheet === 'hints' && (
-          <Sheet onClose={() => setSheet(null)}>
-            <Txt kind="title">{s.noHints}</Txt>
-            <Txt>{s.hintsBody}</Txt>
+          <Sheet title={s.noHints} tone={t.card[0]} art={<Icon name="hint" size={92} />} onClose={() => setSheet(null)}>
+            <Txt center>{s.hintsBody}</Txt>
             <WatchBtn
               label={s.watchHint}
               onEarned={() => {

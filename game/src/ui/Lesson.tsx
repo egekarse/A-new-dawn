@@ -9,7 +9,7 @@ import { MAX_LIVES } from '../shop/rules';
 import { update } from '../store';
 import { Blob, bounds, PAD } from './Blob';
 import { Board, delaysOf, type Fx } from './Board';
-import { Btn, Sheet } from './controls';
+import { Btn, Drawer } from './controls';
 import { Icon } from './Icon';
 import { useCalm } from './motion';
 import { Txt } from './text';
@@ -139,8 +139,8 @@ function Play({ scene, label }: { scene: Scene; label: string }) {
         );
       })}
       {tool && (
-        <View style={{ position: 'absolute', left: slotX(n - 1) - 22, top: trayY - 22, width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: cutting ? t.ink : t.line }}>
-          <Icon name="scissors" size={22} color={cutting ? t.bg : t.ink} />
+        <View style={{ position: 'absolute', left: slotX(n - 1) - 22, top: trayY - 22, width: 44, height: 44, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: cutting ? t.card[0] : t.surface }}>
+          <Icon name="scissors" size={27} />
         </View>
       )}
       <Animated.View style={[{ position: 'absolute', left: 0, top: 0, zIndex: 9, width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: t.ink, backgroundColor: 'rgba(255,255,255,0.35)' }, ring]} />
@@ -161,12 +161,12 @@ function Hearts({ label }: { label: string }) {
     <View accessible accessibilityRole="image" accessibilityLabel={label} style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 14 }}>
       {Array.from({ length: MAX_LIVES }, (_, i) =>
         i < MAX_LIVES - 1 ? (
-          <Icon key={i} name="heart" size={36} color={t.paper[1]!} solid />
+          <Icon key={i} name="heart" size={36} />
         ) : (
           <View key={i}>
-            <Icon name="heart" size={36} color={t.line} />
+            <Icon name="heart" size={36} color={t.well} />
             <Animated.View style={style}>
-              <Icon name="heart" size={36} color={t.paper[1]!} solid />
+              <Icon name="heart" size={36} />
             </Animated.View>
           </View>
         ),
@@ -175,27 +175,29 @@ function Hearts({ label }: { label: string }) {
   );
 }
 
-export function LessonCard({ id, onClose }: { id: LessonId; onClose: () => void }) {
+export function LessonCard({ id, again, onClose }: { id: LessonId; /** Looked up by the player. */ again?: boolean; onClose: () => void }) {
   const s = useStrings();
   const t = useTheme();
   const [title, body] = s.lessons[id];
   const done = () => {
-    update((d) => ({ seen: [...d.seen, id] }));
+    if (!again) update((d) => ({ seen: [...d.seen, id] }));
     onClose();
   };
   return (
-    <Sheet onClose={done}>
+    <Drawer onClose={done}>
       <View>
-        <Txt kind="small" center>
-          {s.newRule}
-        </Txt>
+        {!again && (
+          <Txt kind="small" center>
+            {s.newRule}
+          </Txt>
+        )}
         <Txt kind="title" center>
           {title}
         </Txt>
       </View>
       {id === 'lives' ? <Hearts label={body} /> : <Play scene={SCENES[id]} label={body} />}
       <Txt center>{body}</Txt>
-      <Btn label={s.gotIt} color={t.paper[4]} onPress={done} />
-    </Sheet>
+      <Btn label={s.gotIt} color={t.card[4]} onPress={done} />
+    </Drawer>
   );
 }

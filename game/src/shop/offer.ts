@@ -40,6 +40,10 @@ export const offer = {
     change({ seen: Date.now() });
     set(0);
   },
+  /** Today's gift was shown first. The offer has its turn now. */
+  next() {
+    if (opened && opened !== taken) set(Date.now());
+  },
   /** For the test shop: has the offer come up now. */
   preview() {
     asked = true;
