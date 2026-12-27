@@ -3,18 +3,17 @@ import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from '
 import { Pressable, StyleSheet, View } from 'react-native';
 import { fill, useStrings } from '../i18n';
 import type { ChestSize, Gift } from '../shop/rules';
-import type { SoundName } from '../soundFiles';
+import { play, ready } from '../sound';
 import { Chest, type ChestKind, type Joy } from './Chest';
 import { cheer } from './Goods';
 import { useCalm } from './motion';
-import { Show, timesOf, type Box, type Gem } from './Show';
+import { Show, SOAR, timesOf, type Box, type Gem } from './Show';
 import { useTheme } from './theme';
 
 /** The small chest is another one than the big one, inside and out. */
 export const KIND = { small: 'small', big: 'full' } as const satisfies Record<ChestSize, ChestKind>;
 // The big chest is the week's greatest moment: it gets the show of the shop's fullest pack.
 const JOY = { small: 1, big: 3 } as const satisfies Record<ChestSize, Joy>;
-const SOUNDS = { small: 'pack1', big: 'pack4' } as const satisfies Record<ChestSize, SoundName>;
 /** When it is back in its window. The big one has shown three things by then. */
 const endOf = (chest: ChestSize) => timesOf(JOY[chest], 3).leave + 340;
 /** What the small one holds may be named while it opens. */
@@ -34,18 +33,18 @@ export function useGiftChest(what: ChestSize | undefined, gift: Gift | null, siz
   const [show, setShow] = useState<'wait' | Box | null>(null);
   const layer = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<ComponentRef<typeof View>>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
     return () => {
       here.current = false;
-      if (timer.current) clearTimeout(timer.current);
+      timers.current.forEach(clearTimeout);
     };
   }, []);
   if (!what) return { art: null, layer: null, opened, hidden: false, start: () => {}, stop: () => {} };
   const stop = () => {
-    if (timer.current) clearTimeout(timer.current);
+    timers.current.forEach(clearTimeout);
     setShow(null);
   };
   const begin = async () => {
@@ -53,14 +52,17 @@ export function useGiftChest(what: ChestSize | undefined, gift: Gift | null, siz
     if (!here.current) return;
     if (!o || !c?.w) return stop();
     setShow((q) => q && { x: c.x - o.x, y: c.y - o.y, size: c.w });
-    timer.current = setTimeout(stop, endOf(what) + 20);
+    timers.current.push(setTimeout(stop, endOf(what) + 20));
+    // The big one ends on this note by itself, with the last thing it shows.
+    if (what === 'small') timers.current.push(setTimeout(() => play(SOAR[JOY.small]), SMALL_MS));
   };
   const start = () => {
     setOpened(true);
-    if (calm) return void cheer(SOUNDS[what]);
+    if (calm) return void cheer(SOAR[JOY[what]]);
     setShow('wait');
+    ready(SOAR[JOY[what]]);
     // The window has its new height by then, and the layer in front of it is there.
-    timer.current = setTimeout(() => void begin(), 40);
+    timers.current.push(setTimeout(() => void begin(), 40));
   };
   /** What the big chest shows one by one. */
   const gems: Gem[] =
@@ -79,12 +81,12 @@ export function useGiftChest(what: ChestSize | undefined, gift: Gift | null, siz
     stop,
     art: (
       <View ref={stage} collapsable={false} style={{ width: size, height: size, alignSelf: 'center', opacity: show && show !== 'wait' ? 0 : 1 }}>
-        <Chest kind={KIND[what]} size={size} at={0} open={open} now={open} sound={SOUNDS[what]} />
+        <Chest kind={KIND[what]} size={size} at={0} open={open} now={open} sound={null} />
       </View>
     ),
     layer: show && (
       <View ref={layer} collapsable={false} pointerEvents={what === 'big' ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 55 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {show !== 'wait' && <Show kind={KIND[what]} joy={JOY[what]} box={show} gems={gems} ms={endOf(what)} sound={SOUNDS[what]} />}
+        {show !== 'wait' && <Show kind={KIND[what]} joy={JOY[what]} box={show} gems={gems} ms={endOf(what)} />}
         {what === 'big' && <Pressable style={StyleSheet.absoluteFill} onPress={stop} accessible={false} />}
       </View>
     ),
