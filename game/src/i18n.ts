@@ -5,8 +5,8 @@ import type { Kind } from './remind/texts';
 import { getData, useStore } from './store';
 
 /** What the packs are called, here and in every text that names them. */
-const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Match', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'No Ads' };
-const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'İlk Eşleşme', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamsız' };
+const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Match', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'Remove ads' };
+const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'İlk Eşleşme', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamları kaldır' };
 
 const en = {
   play: 'Play',
@@ -90,6 +90,8 @@ const en = {
   giftFirst: 'Bonus lives are used first.',
   writeUs: 'Contact',
   packs: PACKS_EN,
+  /** The same in the window of the pack, before the money. */
+  adFree: 'Play ad-free forever! Optional rewarded ads remain.',
   packNotes: { ultimate: 'Play ad-free forever! Optional rewarded ads remain.', no_ads: 'Play ad-free forever! Optional rewarded ads remain.', starter: 'One-time purchase', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
   offer: 'Limited-time offer',
   offerBuy: 'Get it',
@@ -437,7 +439,8 @@ const tr: typeof en = {
   giftFirst: 'Önce hediye canların kullanılır.',
   writeUs: 'İletişim',
   packs: PACKS_TR,
-  packNotes: { ultimate: 'Sonsuza kadar reklamsız oyna! İsteğe bağlı ödüllü reklamlar kalır.', no_ads: 'Sonsuza kadar reklamsız oyna! İsteğe bağlı ödüllü reklamlar kalır.', starter: 'Tek seferlik satın alma', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
+  adFree: 'Sonsuza kadar reklamsız oyna! İsteğe bağlı ödüllü reklamlar kalır.',
+  packNotes: { ultimate: 'Sonsuza kadar reklamsız oyna! Ödüllü reklamlar isteğe bağlı.', no_ads: 'Sonsuza kadar reklamsız oyna! Ödüllü reklamlar isteğe bağlı.', starter: 'Tek seferlik satın alma', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
   owned: 'Satın alındı',
   offer: 'Sınırlı süreli teklif',
   offerBuy: 'Satın al',
