@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { points } from '../engine/game';
 import { EMPTY_BOARD, sceneOf } from '../engine/scene';
@@ -9,23 +9,36 @@ import { useCalm, useReader } from './motion';
 import { paperFor, useTheme } from './theme';
 
 /**
- * The home screen moves gently. Only the pieces of Endless drift all the time. The board and the calendar take turns, with long rests,
- * and after a while they stay still. With less motion nothing moves.
+ * The home screen moves gently for as long as it is open: the pieces of Endless drift, and every nine seconds the board makes a pair,
+ * which leaves about six seconds of rest. The calendar shakes in a few of these rests and then stays still. With less motion nothing moves.
  */
-const ROUND = 12_000;
-const ROUNDS = 5;
-const TURN = { board: 1700, daily: 8200 };
+const ROUND = 9000;
+const TURN = { board: { at: 1700, every: ROUND, times: Infinity }, daily: { at: 6400, every: 3 * ROUND, times: 5 } };
 /** So long a piece of Endless takes to the place of the next. */
 const STEP = 8000;
 
-function useNowAndThen(at: number, wait: number, play: (round: number) => void) {
+function useNowAndThen({ at, every, times }: { at: number; every: number; times: number }, wait: number, play: () => void) {
   const calm = useCalm();
   useEffect(() => {
     if (calm) return;
-    const ids = Array.from({ length: ROUNDS }, (_, i) => setTimeout(play, wait + at + i * ROUND, i));
-    return () => ids.forEach(clearTimeout);
+    let id: ReturnType<typeof setTimeout>;
+    let done = 0;
+    const next = () => {
+      play();
+      if (++done < times) id = setTimeout(next, every);
+    };
+    id = setTimeout(next, wait + at);
+    // Nothing plays while the game is out of sight. Back again, it goes on after a moment.
+    const app = AppState.addEventListener('change', (s) => {
+      clearTimeout(id);
+      if (s === 'active' && done < times) id = setTimeout(next, done ? at : wait + at);
+    });
+    return () => {
+      clearTimeout(id);
+      app.remove();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calm, at, wait]);
+  }, [calm, at, every, times, wait]);
 }
 
 const FLY = 720;
@@ -53,7 +66,13 @@ export function Scene({ size, wait }: { size: number; /** Until the opening is o
   const [ids] = useState(() => new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => () => ids.forEach(clearTimeout), [ids]);
   useNowAndThen(TURN.board, wait, () => {
-    const later = (ms: number, f: () => void) => void ids.add(setTimeout(f, ms));
+    const later = (ms: number, f: () => void) => {
+      const id = setTimeout(() => {
+        ids.delete(id);
+        f();
+      }, ms);
+      ids.add(id);
+    };
     v.value = 0;
     setAct('fly');
     v.value = withTiming(1, { duration: FLY, easing: Easing.inOut(Easing.cubic) });

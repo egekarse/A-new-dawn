@@ -423,6 +423,26 @@ def shop():
 
 
 check('shop, lives and an ad', shop)
+def keeps_playing():
+    """The small board of the home screen makes a pair every nine seconds and never stops for good."""
+    x0, y0, x1, y1 = find(r'^Classic\.')
+    begin, last, turns = time.time(), None, []
+    while time.time() - begin < 80:
+        raw = adb('exec-out', 'screencap', raw=True)
+        w = int.from_bytes(raw[:4], 'little')
+        # Without its edges, and without the name and the button below.
+        rows = range(y0 + (y1 - y0) // 10, y0 + (y1 - y0) // 2, 12)
+        now = [raw[16 + (y * w + x0 + 60) * 4:16 + (y * w + x1 - 60) * 4:16] for y in rows]
+        if last and now != last and (not turns or time.time() - begin - turns[-1] > 5):
+            turns.append(round(time.time() - begin, 1))
+        last = now
+        time.sleep(0.3)
+    print('the board of the home screen plays at', turns)
+    if len(turns) < 6 or turns[-1] < 62:
+        raise RuntimeError('the board of the home screen stopped')
+
+
+check('the home screen keeps playing', keeps_playing)
 check('settings', lambda: (tap(find('^Settings$')), time.sleep(1), shot('settings'), sh('input keyevent BACK'), time.sleep(0.8)))
 
 
