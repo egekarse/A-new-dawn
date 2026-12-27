@@ -1,11 +1,12 @@
 """Plays the installed APK on an Android emulator with real touches, and saves pictures and timings in ./phone.
 
-Needs adb and one running emulator:  python3 tools/phone.py tipatip.apk
+Needs adb and one running emulator whose shell can be root:  python3 tools/phone.py tipatip.apk
+Older APKs named old-<version>.apk beside it are updated to the new one.
 """
-import os, re, subprocess, sys, time
+import glob, json, os, re, sqlite3, subprocess, sys, time
 import xml.etree.ElementTree as ET
 
-from plays import LEVELS, cell_at, daily_game, drop
+from plays import LEVELS, cell_at, daily_game, day_save, drop, holds, kept, old_save
 
 OUT = 'phone'
 os.makedirs(OUT, exist_ok=True)
@@ -558,6 +559,191 @@ sh('cmd uimode night yes')
 time.sleep(2)
 shot('dark')
 sh('cmd uimode night no')
+
+STORE = f'/data/data/{PKG}/databases/RKStorage'
+
+
+def start(wait=4):
+    sh(f'am start -W -n {PKG}/.MainActivity')
+    time.sleep(wait)
+
+
+def stored(change=None):
+    """The save on the phone, as the app wrote it. `change` puts another one in its place while the app is off."""
+    if change:
+        sh(f'am force-stop {PKG}')
+        time.sleep(1)
+    else:
+        time.sleep(1.5)
+    for f in glob.glob('RKStorage*'):
+        os.remove(f)
+    for end in ('', '-wal', '-journal'):
+        if sh(f'[ -s {STORE}{end} ] && echo yes').strip():
+            open('RKStorage' + end, 'wb').write(adb('exec-out', f'cat {STORE}{end}', raw=True))
+    db = sqlite3.connect('RKStorage')
+    if change:
+        db.execute('create table if not exists catalystLocalStorage (key text primary key, value text not null)')
+        db.execute("insert or replace into catalystLocalStorage values ('tipatip/1', ?)", (json.dumps(change),))
+        db.commit()
+        db.execute('pragma wal_checkpoint(truncate)')
+        db.execute('pragma journal_mode=delete')
+        db.close()
+        adb('push', 'RKStorage', '/data/local/tmp/save')
+        # Written into the file that is there, so that it stays the app's own.
+        sh(f'cat /data/local/tmp/save > {STORE}; rm -f {STORE}-wal {STORE}-shm {STORE}-journal')
+        return change
+    row = db.execute("select value from catalystLocalStorage where key = 'tipatip/1'").fetchone()
+    db.close()
+    return json.loads(row[0])
+
+
+def see_ad(most=100):
+    """Google's test ad, to its end. Its last screen has a cross, which a phone can only sometimes be asked about."""
+    on_top = lambda: 'AdActivity' in sh('dumpsys activity activities | grep ResumedActivity')
+    begin = time.time()
+    while not on_top():
+        if time.time() - begin > 20:
+            raise RuntimeError('no ad came')
+        time.sleep(1)
+    time.sleep(12)
+    shot('ad-double')
+    while on_top():
+        at = time.time() - begin
+        if at > most:
+            raise RuntimeError('the ad does not close')
+        try:
+            seen = nodes()
+        except RuntimeError:
+            seen = []
+        close = [n for n in seen if re.search('(?i)close|dismiss', n[0] + ' ' + n[1]) and n[4] > n[2]]
+        print(f'    the ad at {at:.0f} s:', [n[:2] for n in seen if n[0] or n[1]][:12], flush=True)
+        # Before its end a tap on the cross only asks whether to leave without the reward.
+        if at > 34:
+            if close:
+                tap(close[-1][2:])
+            else:
+                sh('input keyevent BACK')
+        time.sleep(3)
+    time.sleep(2)
+
+
+def small_chest():
+    """Day 4: opens the chest, then an ad doubles it."""
+    stored(day_save(sh('date +%F').strip(), 3))
+    start()
+    find('^Day 4, ', wait=15)
+    time.sleep(1)
+    shot('reward')
+    tap(find('^Open the chest$'))
+    time.sleep(3)
+    shot('chest-small')
+    find('^1 life$')
+    find('^1 hint$')
+    holds(stored(), lives=6, hints=4, giftRow=4)
+    tap(find('^Watch an ad to double your reward$'))
+    see_ad()
+    shot('doubled')
+    holds(stored(), lives=7, hints=5, giftRow=4)
+    find('^2 lives$')
+    tap(find('^Continue$'))
+    time.sleep(1)
+    find(r'^Endless\.')
+    # Once a day.
+    sh(f'am force-stop {PKG}')
+    start(6)
+    find(r'^Endless\.')
+    if any(n[0].startswith('Day ') for n in nodes()):
+        raise RuntimeError('the reward came up twice on one day')
+
+
+def big_chest():
+    """Day 7. From here on a clock ticks on the home screen, so the save and the pictures are looked at."""
+    stored(day_save(sh('date +%F').strip(), 6))
+    start()
+    tap(find('^Open the chest$', wait=15))
+    for i in range(4):
+        shot(f'chest-big-{i}')
+    time.sleep(3)
+    shot('chest-big')
+    holds(stored(), lives=7, hints=5, giftRow=7, minutes=(15, 30))
+    sh('input keyevent BACK')
+    time.sleep(1.5)
+    shot('chest-big-after')
+
+
+def pack():
+    """The fullest pack that is always there: its window, a look without buying, then a purchase in the test shop."""
+    save = day_save(sh('date +%F').strip(), 3)
+    save['wallet']['giftDay'] = sh('date +%F').strip()
+    stored(save)
+    start()
+    tap(find('^Shop$', wait=15))
+    time.sleep(1.5)
+    tap(scroll_to(r'^Big Haul\. '))
+    time.sleep(4)
+    shot('pack')
+    find(r'^Get it · ')
+    sh('input keyevent BACK')
+    time.sleep(1.5)
+    holds(stored(), lives=5, hints=3)
+    tap(scroll_to(r'^Big Haul\. '))
+    time.sleep(3)
+    tap(find(r'^Get it · '))
+    tap(find(r'^Pay \(test\)$'))
+    find('^Purchase complete')
+    shot('pack-bought')
+    holds(stored(), lives=15, hints=18)
+    tap(find('^Continue$'))
+    time.sleep(1)
+
+
+def old(version):
+    """Someone who played an older version gets this one. Where its APK is at hand the older app itself runs first."""
+    save, apk = old_save(version), os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), f'old-{version}.apk')
+    if os.path.exists(apk):
+        adb('uninstall', PKG)
+        adb('install', apk)
+        sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+        start(8)
+        stored(save)
+        start(8)
+        shot(f'old-{version}-before')
+        sh(f'am force-stop {PKG}')
+        said = adb('install', '-r', sys.argv[1])
+        if 'Success' not in said:
+            raise RuntimeError(f'no update from version {version}: {said}')
+        print(f'    updated from the real version {version}')
+    else:
+        stored(save)
+    start(6)
+    # The first reward comes at once, because more than three levels are solved.
+    find('^Day 1, ', wait=15)
+    shot(f'old-{version}')
+    tap(find('^Collect$'))
+    time.sleep(1.5)
+    find(r'^Levels\. 12 of')
+    now = stored()
+    kept(save, now)
+    holds(now, lives=save['wallet']['lives'] + 1, hints=save['wallet']['hints'])
+    tap(find(r'^Classic\.'))
+    time.sleep(1.5)
+    # The piece that was put down before the update is still on the board.
+    left = [n[1] for n in nodes() if 'piece-' in n[1]]
+    shot(f'old-{version}-level')
+    if len(left) != 1:
+        raise RuntimeError(f'level 13 is not as it was left: {left}')
+    sh('input keyevent BACK')
+    time.sleep(1)
+
+
+rooted = 'root' in adb('root') and (time.sleep(3), adb('wait-for-device'), 'uid=0' in sh('id'))[2]
+print('root:', rooted)
+sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
+check('a small chest, doubled by an ad', small_chest)
+check('the big chest of day 7', big_chest)
+check('the window of a pack and a purchase', pack)
+for v in (3, 4, 5):
+    check(f'a save of version {v}', lambda v=v: old(v))
 
 mem = re.search(r'TOTAL PSS:\s+(\d+)', sh(f'dumpsys meminfo {PKG}'))
 print('memory MB:', int(mem[1]) // 1024 if mem else '?')

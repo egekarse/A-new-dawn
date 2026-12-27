@@ -3,10 +3,10 @@
 Needs a Mac and WebDriverAgent built for testing (see .github/workflows/game-iphone.yml):
     python3 tools/iphone.py built/*.app ../driver/out iPhone iPad
 """
-import glob, json, os, re, subprocess, sys, time
+import glob, hashlib, json, os, re, subprocess, sys, time
 import urllib.error, urllib.request
 
-from plays import LEVELS, cell_at, daily_game, drop
+from plays import LEVELS, cell_at, daily_game, day_save, drop, holds, kept, old_save
 
 APP, DRIVER, KINDS = sys.argv[1], sys.argv[2], sys.argv[3:]
 PKG = 'com.aegeanworks.tipatip'
@@ -84,6 +84,47 @@ class Phone:
         self.call('POST', self.session + '/appium/settings', {'settings': {'waitForIdleTimeout': 0, 'animationCoolOffTimeout': 0}})
         time.sleep(3)
         self.settle()
+
+    def stored(self, change=None):
+        """The save on the phone, as the app wrote it. `change` puts another one in its place while the app is off."""
+        if change:
+            simctl('terminate', self.id, PKG)
+        time.sleep(1.5)
+        at = os.path.join(simctl('get_app_container', self.id, PKG, 'data').stdout.strip(), 'Library/Application Support', PKG, 'RCTAsyncLocalStorage_V1')
+        key, manifest = 'tipatip/1', os.path.join(at, 'manifest.json')
+        big = os.path.join(at, hashlib.md5(key.encode()).hexdigest())
+        if change:
+            all_ = json.load(open(manifest))
+            # Long values have a file of their own.
+            all_[key] = None
+            json.dump(change, open(big, 'w'))
+            json.dump(all_, open(manifest, 'w'))
+            return change
+        short = json.load(open(manifest)).get(key)
+        return json.loads(short) if short else json.load(open(big))
+
+    def see_ad(self, most=150):
+        """Google's test ad, to its end, and away with it."""
+        begin = time.time()
+        home = lambda seen: any(re.search('^(Continue|Collect)$', n[0]) and n[4] > n[2] for n in seen)
+        while home(self.nodes()):
+            if time.time() - begin > 30:
+                raise RuntimeError('no ad came')
+            time.sleep(1)
+        time.sleep(12)
+        self.shot('ad-double')
+        while True:
+            seen, at = self.nodes(), time.time() - begin
+            if home(seen):
+                return
+            if at > most:
+                raise RuntimeError('the ad does not close')
+            print(f'    the ad at {at:.0f} s:', [n[:2] for n in seen if n[0]][:12], flush=True)
+            close = [n for n in seen if re.search('(?i)close|dismiss', n[0] + ' ' + n[1]) and n[4] > n[2]]
+            # Before its end a tap on the cross only asks whether to leave without the reward.
+            if at > 40 and close:
+                self.tap(*middle(close[-1][2:]))
+            time.sleep(3)
 
     def settle(self):
         """Waits until the buttons of the home screen have kept their places for longer than the opening leaves them alone. Until then they are on their way, and the app is still busy starting."""
@@ -305,6 +346,74 @@ def play(kind, port):
             p.press('^Home$' if name == 'Endless' else '^Back$')
     check('endless, shapes and settings', pages)
 
+    def rewards():
+        """A chest that an ad doubles, and the big one."""
+        day = time.strftime('%Y-%m-%d')
+        p.stored(day_save(day, 3))
+        p.open()
+        p.find('^Day 4, ', wait=20)
+        p.shot('reward')
+        p.press('^Open the chest$', 3)
+        p.find('^1 life$')
+        p.shot('chest-small')
+        holds(p.stored(), lives=6, hints=4, giftRow=4)
+        p.press('^Watch an ad to double your reward$', 0)
+        p.see_ad()
+        p.shot('doubled')
+        holds(p.stored(), lives=7, hints=5, giftRow=4)
+        p.press('^Continue$')
+        p.stored(day_save(day, 6))
+        p.open()
+        p.press('^Open the chest$', 0)
+        for i in range(3):
+            p.shot(f'chest-big-{i}')
+        time.sleep(3)
+        p.shot('chest-big')
+        holds(p.stored(), lives=7, hints=5, giftRow=7, minutes=(15, 30))
+        p.press('^Continue$')
+
+    def pack():
+        """The window of the fullest pack, a look without buying, then a purchase in the test shop."""
+        save = day_save(time.strftime('%Y-%m-%d'), 3)
+        save['wallet']['giftDay'] = time.strftime('%Y-%m-%d')
+        p.stored(save)
+        p.open()
+        p.press('^Shop$', 1.5)
+        p.scroll_to(r'^Big Haul\. ')
+        p.press(r'^Big Haul\. ', 4)
+        p.shot('pack')
+        # The veil has the same name as the cross.
+        p.tap(*middle(min((n[2:] for n in p.nodes() if n[0] == 'Close' and n[4] > n[2]), key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))))
+        time.sleep(1.5)
+        holds(p.stored(), lives=5, hints=3)
+        p.press(r'^Big Haul\. ', 3)
+        p.press('^Get it · ')
+        p.press(r'^Pay \(test\)$')
+        p.find('^Purchase complete')
+        p.shot('pack-bought')
+        holds(p.stored(), lives=15, hints=18)
+        p.press('^Continue$')
+
+    def old(version):
+        """Someone who played an older version gets this one."""
+        save = p.stored(old_save(version))
+        p.open()
+        # The first reward comes at once, because more than three levels are solved.
+        p.find('^Day 1, ', wait=20)
+        p.press('^Collect$', 1.5)
+        p.find(r'^Levels\. 12 of')
+        p.shot(f'old-{version}')
+        now = p.stored()
+        kept(save, now)
+        holds(now, lives=save['wallet']['lives'] + 1, hints=save['wallet']['hints'])
+        p.press(r'^Classic\.', 1.5)
+        # The piece that was put down before the update is still on the board.
+        left = {n[1] for n in p.nodes() if n[1].startswith('piece-')}
+        p.shot(f'old-{version}-level')
+        if len(left) != 1:
+            raise RuntimeError(f'level 13 is not as it was left: {left}')
+        p.press('^Home$|^Back$')
+
     def turkish():
         simctl('ui', p.id, 'appearance', 'dark')
         p.open('-AppleLanguages', '(tr)', '-AppleLocale', 'tr_TR')
@@ -322,6 +431,11 @@ def play(kind, port):
             check('a whole daily game, its stone and its day in the calendar', daily)
         else:
             print('skip', 'the daily game, because this Mac is slow', flush=True)
+
+    check('a chest doubled by an ad, and the big chest', rewards)
+    check('the window of a pack and a purchase', pack)
+    for v in (3, 4, 5):
+        check(f'a save of version {v}', lambda v=v: old(v))
 
     p.driver.terminate()
     log = simctl('spawn', p.id, 'log', 'show', '--last', '20m', '--style', 'compact', '--predicate', 'subsystem == "com.facebook.react.log"').stdout

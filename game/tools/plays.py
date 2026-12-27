@@ -1,5 +1,5 @@
 """What the two phone tests share: the levels, how to turn and drop a piece, and the moves of a whole daily game."""
-import json, os, shutil, subprocess, tempfile
+import datetime, json, os, shutil, subprocess, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LEVELS = json.load(open(os.path.join(HERE, '../src/data/levels.json')))
@@ -55,3 +55,36 @@ def daily_game(day):
         straight = len({c % 7 for c in cells}) == 1 or len({c // 7 for c in cells}) == 1
         moves.append((slot, {1: '1', 2: '2', 3: 'I' if straight else 'L'}[len(cells)], dealt, cells))
     return (moves, *map(int, end.split()[1:]))
+
+
+def old_save(version):
+    """What this version of the app left on a device: 12 solved levels, level 13 half done and an Endless game. Made by playing that version in a browser (the hints were raised to 7)."""
+    return json.load(open(os.path.join(HERE, 'old-saves', f'{version}.json')))
+
+
+def day_save(day, row):
+    """Someone who took `row` rewards in a row, the last one on the day before `day`."""
+    now, d = int(time.time() * 1000), datetime.date.fromisoformat(day)
+    before = lambda n: (d - datetime.timedelta(n)).isoformat()
+    wallet = {'lives': 5, 'hints': 3, 'born': now - 9 * 86400000, 'seen': now, 'giftDay': before(1), 'giftRow': row, 'giftFrom': before(row), 'gifts': row}
+    return {'v': 1, 'solved': list(range(30)), 'asks': 9, 'askedAt': now, 'wallet': wallet}
+
+
+def holds(save, **what):
+    """Compares things in the wallet of a save. minutes: of unlimited lives, some of which may be over already."""
+    w = save['wallet']
+    has = {**w, 'minutes': (w.get('freeUntil', 0) / 1000 - time.time()) / 60}
+    for k, v in what.items():
+        if not (any(m - 4 < has[k] <= m + 0.2 for m in v) if k == 'minutes' else has[k] == v):
+            raise RuntimeError(f'{k} should be {v} and is {has[k]}')
+
+
+def kept(old, new):
+    """Everything an old save held must still be there after the update."""
+    for k in ('solved', 'best', 'album'):
+        if old[k] != new[k]:
+            raise RuntimeError(f'{k} was {old[k]} and is {new[k]}')
+    if new['open']['12']['game']['cells'] != old['open']['12']['game']['cells'] or new['endless']['cells'] != old['endless']['cells']:
+        raise RuntimeError('a game that was begun has changed')
+    if not set(old['seen']) <= set(new['seen']):
+        raise RuntimeError(f'the cards seen were {old["seen"]} and are {new["seen"]}')
