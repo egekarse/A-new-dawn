@@ -178,7 +178,7 @@ export function Closing({ join, i, p, cut, at, b, goal }: { join: Join; i: numbe
 }
 
 /** Lies over the first screen exactly where the start picture was, and runs the opening of a name. children: the letters after the first. */
-export function Joining({ join, sound, beats, onDone, children }: { join: Join; sound: 'tipatip' | 'twinzle'; /** What the hand feels after the first two have met, and when. */ beats: readonly (readonly [number, () => void])[]; onDone: () => void; children: (b: number, goal: Goal | null) => ReactNode }) {
+export function Joining({ join, beats, onDone, children }: { join: Join; /** What the hand feels after the first two have met, and when. */ beats: readonly (readonly [number, () => void])[]; onDone: () => void; children: (b: number, goal: Goal | null) => ReactNode }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
   const { wide, time } = join;
@@ -194,7 +194,7 @@ export function Joining({ join, sound, beats, onDone, children }: { join: Join; 
       if (begun) return;
       begun = true;
       setOn(true);
-      leave = run({ sound, lead: time.lead, beats: [[time.meet, feel.drop], ...beats], end: time.end + 400, onDone });
+      leave = run({ lead: time.lead, beats: [[time.meet, feel.drop], ...beats], end: time.end + 400, onDone });
     };
     const stop = whenNamed((name) =>
       box.current?.measureInWindow((x, y, w, h) => {
@@ -210,7 +210,7 @@ export function Joining({ join, sound, beats, onDone, children }: { join: Join; 
       clearTimeout(late);
       leave();
     };
-  }, [onDone, sound, beats, time]);
+  }, [onDone, beats, time]);
   const paper = useAnimatedStyle(() => ({ opacity: 1 - stage(clock.value + time.lead, time.lift + 100, 300) }));
   return (
     <View ref={box} collapsable={false} style={[StyleSheet.absoluteFill, { zIndex: 90, alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">

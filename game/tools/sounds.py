@@ -42,15 +42,19 @@ def mix(*parts):
     return out
 
 
+def write(path, y, rate):
+    with tempfile.NamedTemporaryFile(suffix='.wav') as f:
+        with wave.open(f.name, 'wb') as w:
+            w.setnchannels(y.ndim); w.setsampwidth(2); w.setframerate(SR)
+            w.writeframes((y * 32767).astype('<i2').tobytes())
+        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f.name, '-b:a', f'{rate}k', str(path)], check=True)
+
+
 def save(name, y, peak=0.7):
     y = y / np.abs(y).max() * peak
     fade = int(SR * 0.02)
     y[-fade:] *= np.linspace(1, 0, fade)
-    with tempfile.NamedTemporaryFile(suffix='.wav') as f:
-        with wave.open(f.name, 'wb') as w:
-            w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
-            w.writeframes((y * 32767).astype('<i2').tobytes())
-        subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', f.name, '-b:a', '96k', str(OUT / f'{name}.mp3')], check=True)
+    write(OUT / f'{name}.mp3', y, 96)
 
 
 OUT.mkdir(parents=True, exist_ok=True)
@@ -155,52 +159,98 @@ save('pack1', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.8), *tune((0
 save('pack2', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.85), *tune((0.17, 392, 0.5), (0.245, 523.25, 0.55), (0.32, 659.26, 0.6), (0.395, 783.99, 0.65), (0.47, 1046.5, 0.8))), 0.48)
 save('pack3', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, THUD, 0.8), *tune((0.17, 392, 0.5), (0.235, 523.25, 0.55), (0.3, 659.26, 0.6), (0.365, 783.99, 0.65), (0.43, 1046.5, 0.7), (0.495, 1318.5, 0.75)), *tune(*[(0.6 + k * 0.06, f, 0.22) for k, f in enumerate((1568, 2093, 1568, 2093))])), 0.55)
 
-# The two openings, each written over the movement of its letters. The times are read from the code that moves them, so after a change there this has to run again.
-INTRO = (Path(__file__).parent.parent / 'src' / 'ui' / 'intro.ts').read_text()
+# The openings have no sound of their own: the music begins with them. This writes the piece once more with a breath before its first bar and the
+# wood of the letters in it, for src/music.ts. The times are read from the code that moves the letters, so after a change there this has to run again.
+ROOT = Path(__file__).parent.parent
+INTRO = (ROOT / 'src' / 'ui' / 'intro.ts').read_text()
 moments = lambda name: {k: int(v) / 1000 for k, v in re.findall(r'(\w+): (\d+)', re.search(rf'const {name} = {{(.*?)}}', INTRO)[1])}
-AT, TW = moments('AT'), moments('TW')
+AT, TW, MUSIC = map(moments, ('AT', 'TW', 'MUSIC'))
+PIECE = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', str(ROOT / 'assets/music/tune.mp3'), '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout, '<f4').astype(float).reshape(-1, 2)
+# In that file: the first note, where the beat of its percussion begins, and a sixteenth.
+FIRST, BEAT, STEP = 0.0865, 0.098, 0.15
 
 
-def glow(freq, sec=1.1):
-    """A note without its mallet: it swells and stays for a while."""
-    x = t(sec)
-    y = np.sin(2 * np.pi * freq * UP * x) + 0.18 * np.sin(4 * np.pi * freq * UP * x) * np.exp(-x * 4)
-    return y * np.minimum(1, x / 0.05) * np.exp(-x * 2.6) * np.minimum(1, (sec - x) / (sec * 0.45))
+def band(y, lo, hi=20000):
+    """What lies between lo and hi, with soft edges."""
+    hz = np.fft.rfftfreq(len(y), 1 / SR)
+    keep = 1 / np.sqrt((1 + (lo / np.maximum(hz, 1)) ** 4) * (1 + (hz / hi) ** 4))
+    return np.fft.irfft((np.fft.rfft(y, axis=0).T * keep).T, len(y), axis=0)
 
 
-def letter(at, freq, gain, wood=0.25, under=()):
-    """A letter is whole: its note, the wood it is made of, and what sounds below the heavy ones."""
-    return [*tune((at, freq, gain), (at, freq * 2, gain * 0.14)), (at, BOX if wood > 0.5 else block(293.7), wood), *[(at, glow(f, 0.55), 0.17) for f in under]]
+def room(low, high, sec, seed, pre=0.006, spread=0.034, early=0.5):
+    """How a room answers, left and right: its walls one by one, then all of it. low and high: seconds until it is silent again at 200 Hz and at 6 kHz."""
+    r, x = np.random.default_rng(seed), t(sec)
+    hz, out = np.fft.rfftfreq(len(x), 1 / SR), np.zeros((len(x), 2))
+    for c in 125 * 2 ** np.arange(0, 7.01, 0.5):
+        last = low * (high / low) ** np.clip(np.log2(c / 200) / np.log2(30), 0, 1)
+        for side in (0, 1):
+            out[:, side] += np.fft.irfft(np.fft.rfft(r.standard_normal(len(x))) * np.exp(-((np.log2(np.maximum(hz, 1) / c) / 0.35) ** 2)), len(x)) * 10 ** (-3 * x / last) * c**-0.25
+    out *= np.clip((x - pre) / 0.02, 0, 1)[:, None]
+    out /= np.sqrt((out**2).sum(0).mean())
+    for _ in range(11):
+        at = pre + spread * r.random() ** 0.8
+        g, p = early * (1 - (at - pre) / (spread * 1.5)) * r.uniform(0.5, 1) * r.choice((-1, 1)) * 0.245, r.uniform(-0.9, 0.9)
+        out[int(at * SR)] += g * (1 - p), g * (1 + p)
+    return out
 
 
-def opening(at, *parts):
-    """Both end alike: one chord with a note for each piece of the menu, and a glint for the rim of the name. It is gone a second
-    later, because the music waits until nothing is heard."""
-    chord = tune(*[(at + k * 0.07, f, g) for k, (f, g) in enumerate(((392, 0.52), (493.88, 0.54), (587.33, 0.58), (987.77, 0.68)))], soft=0.6)
-    warm = [(at + d, glow(f), g) for d, f, g in ((0, 196, 0.26), (0, 293.66, 0.22), (0.07, 493.88, 0.13), (0.14, 587.33, 0.1))]
-    glint = [(at + d, ring(f, 0.75, 0.4), g) for d, f, g in ((0.3, 1174.66, 0.15), (0.38, 1567.98, 0.12))]
-    y = mix(*parts, (at, BOX, 0.45), *chord, *warm, *glint)[: int(SR * (at + 1.05))]
-    fade = int(SR * 0.3)
-    y[-fade:] *= np.linspace(1, 0, fade)
-    return y
+def answer(y, walls):
+    """The room alone, without what is heard in it."""
+    n = len(y) + len(walls)
+    return np.fft.irfft(np.fft.rfft(y, n, axis=0) * np.fft.rfft(walls, n, axis=0), n, axis=0)[: len(y)]
 
 
-# TWINZLE: every letter is two halves that meet, so each has its note, and the seven climb one octave. The Z is the N on its side: the same note again.
-# A piece of the menu is in its place 167 ms after it began to move.
-save('twinzle', opening(
-    TW['lead'] + AT['menu'] + 0.167,
-    (TW['lean'], sweep(TW['meet'] - TW['lean'], 500, 1900), 0.16), (TW['meet'], tick(0.08, 1200, 4200, 45), 0.22),
-    *letter(TW['meet'], 392, 0.8, 0.8, (196, 392)), *letter(TW['w'], 440, 0.48), *letter(TW['i'], 493.88, 0.52), *letter(TW['n'], 587.33, 0.75, 0.4),
-    (TW['tip'], sweep(TW['z'] - TW['tip'], 420, 1300), 0.12),
-    *letter(TW['z'], 587.33, 0.75, 0.8, (261.63, 392)), *letter(TW['l'], 659.26, 0.52), *letter(TW['e'], 783.99, 0.8, 0.4),
-    (TW['lift'], sweep(TW['rise'] + 0.04, 480, 2400), 0.18),
-), 0.55)
-# TIPA TIP: the T pops apart and there are two, so there are two equal notes. Then the name lands the way it is said, in three beats, and the menu is the fourth.
-beat = lambda k: AT['land'] + k * 0.146
-save('tipatip', opening(
-    beat(3),
-    (AT['part'] - 0.13, sweep(0.15, 700, 380), 0.12), (AT['part'], knock(440, -190, 0.09, 42, 60), 0.6),
-    *letter(AT['part'], 392, 0.62, 0, (196,)), *letter(AT['part'] + 0.225, 493.88, 0.5), *letter(AT['part'] + 0.31, 493.88, 0.62),
-    (AT['fly'], sweep(AT['land'] - AT['fly'], 480, 2400), 0.18),
-    *letter(beat(0), 587.33, 0.75, 0.8, (261.63, 392)), *letter(beat(1), 659.26, 0.56, 0.3), *letter(beat(2), 783.99, 0.8, 0.7),
-), 0.5)
+def wood(hz, body, touch, snap, r):
+    """A small piece of wood is hit. body: how much the table under it sounds. touch: how long the two touch, a short touch is a bright one."""
+    x = t(0.3)
+    y = np.zeros(len(x))
+    for k, q in enumerate((1, 1.58, 2.31, 2.92, 3.86, 4.7, 5.9, 7.2, 8.9, 10.7)):
+        f = hz * q * (1 + r.normal(0, 0.02))
+        if f > 13000:
+            break
+        y += 10 ** (-0.155 * k) * (1 + 0.22 * r.normal()) / np.sqrt(1 + (f * touch * 1.15) ** 4) * np.sin(2 * np.pi * f * x + r.uniform(-0.4, 0.4)) * np.exp(-98 * x * (f / 1000) ** 0.72)
+    for f, g, last in ((131, 0.8, 0.17), (197, 1, 0.14), (288, 0.75, 0.11), (423, 0.5, 0.085)):
+        f *= 1 + r.normal(0, 0.03)
+        y += body * g * knock(f, f * 0.06, 0.3, 6.91 / last, 90)
+    n = int(SR * 0.004)
+    y[:n] += snap * band(r.standard_normal(n + 200), 2200, 9000)[200:] * np.exp(-t(0.004)[:n] / 0.0007)
+    return y * np.minimum(1, x / 0.00025)
+
+
+def opening(first, letters):
+    """first: the wood of the first two halves, together with the first note. letters: when the halves of each meet, then its pitch, how loud, and
+    where from left (-1) to right (1). Each comes with the nearest half step of the beat, never more than 26 ms from its picture."""
+    r, begin = np.random.default_rng(4), MUSIC['at']
+    n, m = SR * 3, int(SR * (begin + FIRST))
+    y, bus = np.zeros((n, 2)), np.zeros((n, 2))
+
+    def hit(at, hz, gain, pan, body, touch=0.00026):
+        # The other half a moment later, from the other side. On its own side each is louder, and a little earlier.
+        for late, up, long, snap, g, p in ((0, 1, touch, 0.25, gain, pan), (0.0035, 1.083, touch * 1.3, 0.15, gain * 0.6, -pan)):
+            z = wood(hz * up, body, long, snap, r)
+            for side, share in enumerate((np.cos, np.sin)):
+                i = round(SR * (at + late)) + int(SR * 0.00035 * max(0, -p if side else p))
+                bus[i : i + len(z), side] += z * g * 2**0.5 * share((p + 1) * np.pi / 4)
+
+    hit(begin + FIRST, *first, 0.5, 0.0004)
+    for at, hz, gain, pan in letters:
+        hit(begin + BEAT + round((at - begin - BEAT) / STEP * 2) / 2 * STEP, hz, gain, pan, 0.35 if gain > 0.22 else 0.12)
+    # A breath in: the first chord backwards.
+    one = np.zeros((SR, 2))
+    k = int(SR * 0.45)
+    one[:k] = PIECE[int(SR * FIRST) :][:k] * np.minimum(1, np.linspace(9, 0, k))[:, None]
+    breath = band((answer(one, room(1.1, 0.45, 1.4, 6, 0.01, 0.04, 0.2))[:m][::-1].T * np.linspace(0, 1, m) ** 1.6 * np.minimum(1, np.linspace(m / SR / 0.004, 0, m))).T, 220)
+    y[:m] = breath / np.abs(breath).max() * 0.17
+    y += 0.8 * (bus + 0.22 * answer(band(bus, 180, 7000), room(0.5, 0.22, 0.575, 5)))
+    i = int(SR * begin)
+    whole = np.concatenate((np.zeros((i, 2)), PIECE))
+    whole[:n] += (y.T * np.minimum(1, np.linspace(9, 0, n))).T
+    return whole
+
+
+# TWINZLE, and the four pieces of the menu, each in its place 167 ms after it began to move. The N comes down as the Z. TIPATIP moves to the same beat: TIP, its
+# twin with the N and the Z, and the A with the E.
+LETTERS = [(TW['w'], 988, 0.15, -0.35), (TW['i'], 1319, 0.18, -0.05), (TW['n'], 1109, 0.24, 0.25), (TW['z'], 740, 0.27, 0.3), (TW['l'], 1175, 0.18, 0.5), (TW['e'], 880, 0.25, 0.6)]
+MENU = [(TW['lead'] + AT['menu'] + 0.07 * k + 0.167, *w) for k, w in enumerate(((1319, 0.09, -0.3), (1109, 0.11, 0.3), (1319, 0.13, -0.2), (988, 0.2, 0.1)))]
+y = opening((740, 0.34, 0), LETTERS + MENU)
+write(ROOT / 'assets/music/opening.mp3', y, 160)

@@ -27,11 +27,7 @@ export function prepareSounds() {
 /** Everything is loaded already. */
 export function ready(_: SoundName) {}
 
-/** Nothing sounds before the first touch, so no picture has to wait. */
-export function together(_: SoundName, go: (from: number) => void) {
-  go(0);
-  return () => {};
-}
+export const ruled = () => true;
 
 export function play(name: SoundName) {
   const buffer = buffers.get(name);

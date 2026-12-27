@@ -21,14 +21,14 @@ import { ShopScreen } from './src/screens/Shop';
 import { SettingsScreen } from './src/screens/Settings';
 import { music } from './src/music';
 import { play, prepareSounds } from './src/sound';
-import { flush, load, useStore } from './src/store';
+import { flush, getData, load, useStore } from './src/store';
 import { billing } from './src/shop/billing';
 import { offer } from './src/shop/offer';
 import { cloud } from './src/cloud/cloud';
 import { remind } from './src/remind/remind';
 import { GiftNote } from './src/ui/GiftTime';
 import { AdStage } from './src/ui/Goods';
-import { loadOpening, Opening } from './src/ui/Opening';
+import { Opening } from './src/ui/Opening';
 import { CalmContext, COME, GO } from './src/ui/motion';
 import { leaveGame } from './src/useGame';
 import { ThemeContext, THEME } from './src/ui/theme';
@@ -110,7 +110,7 @@ export default function App() {
   useEffect(() => {
     prepareSounds();
     load().then(() => {
-      if (opening) loadOpening();
+      if (opening && getData().settings.music) music.ready();
       setLoaded(true);
       billing.start();
       offer.begun();
@@ -136,9 +136,9 @@ export default function App() {
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
-  // Not before it is ready: music that is already there goes on while Android builds the window again.
+  // Not before it is ready: music that is already there goes on while Android builds the window again. The opening starts it by itself.
   useEffect(() => {
-    if (ready) music.want(!opening && settings.music);
+    if (ready && !opening) music.want(settings.music);
   }, [ready, opening, settings.music]);
   useEffect(() => {
     if (Platform.OS === 'web') document.body.style.backgroundColor = theme.bg;

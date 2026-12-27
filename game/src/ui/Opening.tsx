@@ -1,9 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { stringsNow, useLang } from '../i18n';
-import { music } from '../music';
-import { ready } from '../sound';
+import { useLang } from '../i18n';
 import { Blob, PAD } from './Blob';
 import { U } from './Joining';
 import { MARK_H, MARK_L, MARK_R, MARK_W } from './mark';
@@ -12,12 +10,7 @@ import { useTheme } from './theme';
 import { Tipatip } from './Tipatip';
 import { Twinzle } from './Twinzle';
 
-/** Loads the sound that belongs to the name. Not over what the player listens to: it is a small piece of music. */
-export function loadOpening() {
-  if (music.alone()) ready(stringsNow().lang === 'tr' ? 'tipatip' : 'twinzle');
-}
-
-/** Lies over the first screen exactly where the start picture was. Each name has its own way to open, and its own sound. With less motion the mark only fades, without a sound. */
+/** Lies over the first screen exactly where the start picture was. Each name has its own way to open, to the same first bar of the music. With less motion the mark only fades, and the music comes later. */
 export function Opening({ onDone }: { onDone: () => void }) {
   const calm = useCalm();
   const Name = useLang() === 'tr' ? Tipatip : Twinzle;

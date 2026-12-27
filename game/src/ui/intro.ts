@@ -5,24 +5,25 @@
  * phone. What both names share is in Joining.tsx, the rest in Tipatip.tsx and Twinzle.tsx.
  */
 import { Easing, makeMutable, useAnimatedStyle, withTiming } from 'react-native-reanimated';
-import { together } from '../sound';
-import type { SoundName } from '../soundFiles';
+import { music } from '../music';
 import { useCalm } from './motion';
 
-/** When the menu comes and when all is over, in ms. tools/sounds.py reads the times here and writes the sounds of both openings to them, so run it after a change. */
+/** When the menu comes and when all is over, in ms. The music begins with the opening: tools/sounds.py reads the times here and puts the wood of the letters into its first bar, so run it after a change. */
 export const AT = { menu: 1100, end: 1850 };
 /** TWINZLE, counted from its own start: it needs `lead` ms more before the menu comes. The times of the letters are when their halves meet. */
 export const TW = { lead: 370, lean: 160, meet: 370, open: 410, w: 640, i: 720, n: 800, tip: 860, z: 1110, l: 1180, e: 1250, lift: 1300, rise: 380, wave: 8, end: 1740 };
-/** TIPATIP, the same way. At `part` the finished TIP parts into two, which stand still at `two`. The halves of the A meet between them. */
-export const TT = { lead: 370, lean: 160, meet: 370, open: 410, i: 620, p: 730, part: 820, two: 1120, a: 1220, lift: 1300, rise: 380, wave: 8, end: 1740 };
+/** TIPATIP, the same way and to the same beat. At `part` the finished TIP parts into two, which stand still at `two`. The halves of the A meet between them. */
+export const TT = { lead: 370, lean: 160, meet: 370, open: 410, i: 650, p: 730, part: 820, two: 1120, a: 1250, lift: 1300, rise: 380, wave: 8, end: 1740 };
+/** Only for tools/sounds.py: when the music begins in both. Its first note comes 86 ms later, with the meeting of the first two halves, and its beat goes on in steps of 75 ms. */
+export const MUSIC = { at: 268 };
 /** Far below zero until an opening starts it, so that nothing has begun. */
 export const clock = makeMutable(-1000);
-type Run = { sound: SoundName; /** How much longer the name takes before the menu comes. The clock starts that much below zero. */ lead?: number; /** What the hand feels, and when. */ beats: readonly (readonly [number, () => void])[]; end: number; onDone: () => void };
-/** Runs an opening: its sound, its clock and its beats, all from the same moment on. What comes back is for whoever leaves before the end. */
-export function run({ sound, lead = 0, beats, end, onDone }: Run) {
+type Run = { /** How much longer the name takes before the menu comes. The clock starts that much below zero. */ lead?: number; /** What the hand feels, and when. */ beats: readonly (readonly [number, () => void])[]; end: number; onDone: () => void };
+/** Runs an opening: the music, its clock and its beats, all from the same moment on. What comes back is for whoever leaves before the end. */
+export function run({ lead = 0, beats, end, onDone }: Run) {
   const ids: ReturnType<typeof setTimeout>[] = [];
   let over = false;
-  const hush = together(sound, (from) => {
+  const leave = music.open((from) => {
     clock.value = from - lead;
     clock.value = withTiming(AT.end, { duration: AT.end + lead - from, easing: Easing.linear });
     const last = () => {
@@ -33,8 +34,7 @@ export function run({ sound, lead = 0, beats, end, onDone }: Run) {
   });
   return () => {
     ids.forEach(clearTimeout);
-    // The last notes may die away over the menu, but not over another screen.
-    if (!over) hush();
+    if (!over) leave();
   };
 }
 

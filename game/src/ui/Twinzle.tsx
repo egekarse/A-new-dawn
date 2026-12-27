@@ -81,7 +81,7 @@ function Tipping({ i, b, goal }: { i: number; b: number; goal: Goal | null }) {
  */
 export function Twinzle({ onDone }: { onDone: () => void }) {
   return (
-    <Joining join={JOIN} sound="twinzle" beats={BEATS} onDone={onDone}>
+    <Joining join={JOIN} beats={BEATS} onDone={onDone}>
       {(b, goal) => (
         <>
           <Closing join={JOIN} i={3} p={N} cut={CUTS.n} at={TW.n} b={b} goal={goal} />

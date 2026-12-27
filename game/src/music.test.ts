@@ -1,10 +1,13 @@
 /** The music on a made-up phone, second by second. */
 import { beforeEach, expect, it, vi } from 'vitest';
 
-type Player = { loop: boolean; volume: number; playing: boolean; gone: boolean; play: () => void; pause: () => void; remove: () => void };
-const phone = vi.hoisted(() => ({ others: false, silent: false, claimed: false, say: (_: { others: boolean }) => {}, players: [] as unknown[] }));
+type Player = { piece: string; loop: boolean; volume: number; playing: boolean; gone: boolean; end: () => void };
+/** loads and lag: ms until the piece is there, and from the call until it is heard. */
+const FRESH = { others: false, silent: false, claimed: false, loads: 0, lag: 0 };
+const phone = vi.hoisted(() => ({ others: false, silent: false, claimed: false, loads: 0, lag: 0, say: (_: { others: boolean }) => {}, players: [] as unknown[] }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
-vi.mock('./soundFiles', () => ({ TUNE: 1 }));
+vi.mock('./soundFiles', () => ({ TUNE: 'plain', OPENING: 'with wood' }));
+vi.mock('./sound', () => ({ ruled: () => true }));
 vi.mock('expo', () => ({
   requireOptionalNativeModule: () => ({
     free: () => !phone.others,
@@ -14,8 +17,29 @@ vi.mock('expo', () => ({
   }),
 }));
 vi.mock('expo-audio', () => ({
-  createAudioPlayer: () => {
-    const p: Player = { loop: false, volume: 1, playing: false, gone: false, play: () => void (p.playing = !phone.silent), pause: () => void (p.playing = false), remove: () => void (p.gone = true) };
+  createAudioPlayer: (piece: string) => {
+    const there = Date.now() + phone.loads;
+    let begins = 0;
+    const p = {
+      piece,
+      loop: false,
+      volume: 1,
+      playing: false,
+      gone: false,
+      end: () => {},
+      get isLoaded() {
+        return Date.now() >= there;
+      },
+      get currentTime() {
+        return p.playing ? Math.max(0, Date.now() - begins) / 1000 : 0;
+      },
+      play: () => void ([p.playing, begins] = [!phone.silent, Date.now() + phone.lag]),
+      pause: () => void (p.playing = false),
+      // In a browser the next piece starts as loud as it can.
+      replace: (next: string) => void ([p.piece, p.volume] = [next, 1]),
+      remove: () => void (p.gone = true),
+      addListener: (_: string, f: (s: { didJustFinish: boolean }) => void) => void (p.end = () => ((p.playing = false), f({ didJustFinish: true }))),
+    };
     phone.players.push(p);
     return p;
   },
@@ -24,12 +48,16 @@ vi.mock('expo-audio', () => ({
 const pass = (s: number) => vi.advanceTimersByTime(s * 1000);
 /** How loud the music is right now. */
 const heard = () => (phone.players as Player[]).reduce((n, p) => n + (p.playing && !p.gone ? p.volume : 0), 0);
+const only = () => {
+  expect(phone.players).toHaveLength(1);
+  return phone.players[0] as Player;
+};
 let music: typeof import('./music').music;
 
 beforeEach(async () => {
   vi.useFakeTimers();
   vi.resetModules();
-  Object.assign(phone, { others: false, silent: false, claimed: false, players: [] });
+  Object.assign(phone, FRESH, { players: [] });
   ({ music } = await import('./music'));
 });
 
@@ -129,4 +157,83 @@ it('fades out and lets go of its player when it is switched off, also when it is
   music.want(true);
   pass(5);
   expect(heard()).toBe(0.45);
+});
+
+/** The opening on a phone like this: how many ms after the call its picture begins, and at which place. */
+function opening(like: Partial<typeof FRESH> = {}) {
+  Object.assign(phone, like);
+  music.ready();
+  const asked = Date.now();
+  const picture = { after: -1, from: -1, leave: () => {} };
+  picture.leave = music.open((from) => Object.assign(picture, { after: Date.now() - asked, from }));
+  return picture;
+}
+it.each([[0, 0], [40, 90], [150, 250]])('starts the opening where the music is by then: %i ms to load, %i ms until it is heard', (loads, lag) => {
+  const picture = opening({ loads, lag });
+  pass(1);
+  // It is seen 25 ms later, and is as far as the music is then.
+  const begun = picture.after + 25 - picture.from;
+  expect(begun).toBeGreaterThanOrEqual(loads + lag);
+  expect(begun).toBeLessThanOrEqual(loads + lag + 12);
+  expect(only().piece).toBe('with wood');
+  expect(heard()).toBe(0.9);
+  expect(phone.claimed).toBe(true);
+});
+it('steps back after the opening, and goes round without the wood of its letters', () => {
+  opening();
+  pass(2.1);
+  expect(heard()).toBe(0.9);
+  music.want(true);
+  pass(3);
+  expect(heard()).toBe(0.45);
+  expect(only().loop).toBe(false);
+  only().end();
+  expect(only()).toMatchObject({ piece: 'plain', loop: true });
+  expect(heard()).toBe(0.45);
+});
+it('steps back at once for whoever is quicker than the opening', () => {
+  const picture = opening();
+  pass(0.9);
+  picture.leave();
+  music.want(true);
+  pass(0.4);
+  expect(heard()).toBe(0.45);
+  pass(5);
+  expect(heard()).toBe(0.45);
+  expect(only().piece).toBe('with wood');
+});
+it('comes in as always, without the wood, when the opening ran without it', () => {
+  // It loads too slowly, somebody leaves before it is there, or the player wants less motion.
+  for (const come of [() => opening({ loads: 400 }), () => opening({ loads: 100 }).leave(), () => music.ready()]) {
+    come();
+    pass(1);
+    expect(heard()).toBe(0);
+    music.want(true);
+    pass(3);
+    expect(only()).toMatchObject({ piece: 'plain', loop: true });
+    expect(heard()).toBe(0.45);
+    music.want(false);
+    pass(1);
+    phone.players = [];
+  }
+});
+it.each([['others play', { others: true }, 0], ['the phone is on silent', { silent: true }, 12], ['it does not load', { loads: 1e6 }, 312], ['the phone never says where it is', { lag: 1e6 }, 312]])('does not keep the opening waiting when %s', (_, like, most) => {
+  const picture = opening(like);
+  pass(1);
+  expect(picture.from).toBe(0);
+  expect(picture.after).toBeGreaterThanOrEqual(0);
+  expect(picture.after).toBeLessThanOrEqual(most);
+});
+it('is quiet at once when the game goes out of sight during the opening, and comes back after it', () => {
+  opening();
+  pass(1);
+  music.away(true);
+  expect(heard()).toBe(0);
+  pass(5);
+  expect(heard()).toBe(0);
+  music.away(false);
+  music.want(true);
+  pass(3);
+  expect(heard()).toBe(0.45);
+  only();
 });

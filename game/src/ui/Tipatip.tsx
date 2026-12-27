@@ -66,7 +66,7 @@ function Twin({ i, p, b, goal }: { i: number; p: Part; b: number; goal: Goal | n
  */
 export function Tipatip({ onDone }: { onDone: () => void }) {
   return (
-    <Joining join={JOIN} sound="tipatip" beats={BEATS} onDone={onDone}>
+    <Joining join={JOIN} beats={BEATS} onDone={onDone}>
       {(b, goal) => (
         <>
           <Twin i={6} p={P2} b={b} goal={goal} />

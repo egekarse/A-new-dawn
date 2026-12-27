@@ -36,12 +36,12 @@ export const SOUNDS = {
   pack1: require('../assets/sounds/pack1.mp3'),
   pack2: require('../assets/sounds/pack2.mp3'),
   pack3: require('../assets/sounds/pack3.mp3'),
-  twinzle: require('../assets/sounds/twinzle.mp3'),
-  tipatip: require('../assets/sounds/tipatip.mp3'),
 } as const satisfies Record<string, number>;
 
 /** The music. Where it comes from: assets/music/README.md. */
 export const TUNE: number = require('../assets/music/tune.mp3');
+/** The same with the wood of the letters in its first bar, for the opening and the first round. */
+export const OPENING: number = require('../assets/music/opening.mp3');
 
 export type SoundName = keyof typeof SOUNDS;
 export const pairSound = (size: number) => `pair${Math.min(size, 8)}` as SoundName;
