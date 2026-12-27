@@ -211,12 +211,12 @@ save('pack4', mix((0, RUMBLE, 0.4), (0, AIR, 0.6), *KNOCKS, (0.5, swell(1.25, [G
 for i, steps in enumerate(([B4, D5, E5], [E5, G5, A5], [A5, B5, D6]), 1):
     save(f'reveal{i}', mix((0, sweep(0.16, 600 + 200 * i, 2600 + 500 * i), 0.3), (0.03, bump(196 * 2 ** (i / 6)), 0.35), *climb(0.05, 0.07, steps, 0.45, 0.75)), 0.42 + 0.03 * i)
 # And now it flies into the counters. It lands 0.62 s after it has left, one thing every 0.085 s, and the last and highest is the loudest.
-WAY = lambda hi: (0.02, sweep(0.62, 300, hi), 0.34)
+WAY = lambda hi: (0.02, sweep(0.62, 640, hi), 0.34)
 GLITTER = lambda at, g: [(at + 0.05 + i * 0.05, ring(LADDER[k], 1.1), g * (0.75 + 0.25 * i)) for i, k in enumerate((G6, B6, D7))]
-save('soar1', mix(WAY(750), *climb(0.6, 0.11, [D5, E5, G5, A5, B5, D6, E6], 0.35, 0.7), (1.385, ring(LADDER[G6], 1.1), 0.75)), 0.42)
-save('soar2', mix(WAY(750), *climb(0.6, 0.11, [E5, G5, A5, B5, D6, E6], 0.35, 0.7), (1.27, ring(LADDER[G6], 1.2), 0.75), (1.385, ring(LADDER[B6], 1.2), 0.7)), 0.5)
+save('soar1', mix(WAY(900), *climb(0.6, 0.11, [D5, E5, G5, A5, B5, D6, E6], 0.35, 0.7), (1.385, ring(LADDER[G6], 1.1), 0.75)), 0.42)
+save('soar2', mix(WAY(900), *climb(0.6, 0.11, [E5, G5, A5, B5, D6, E6], 0.35, 0.7), (1.27, ring(LADDER[G6], 1.2), 0.75), (1.385, ring(LADDER[B6], 1.2), 0.7)), 0.5)
 # Out of the big chest they wind their way up: 1.25 s for each, 25 of them, 0.07 s apart. Every note comes twice, like twins.
-save('soar3', mix((0.02, sweep(1.25, 200, 750), 0.34), (1.3, swell(1.6, [D5, G5, B5], 0.12), 0.35), *climb(1.23, 0.125, [E5, E5, G5, G5, A5, A5, B5, B5, D6, D6, E6, E6], 0.35, 0.75), (2.75, ring(LADDER[G6], 1.3), 0.85), *GLITTER(2.86, 0.55)), 0.58)
+save('soar3', mix((0.02, sweep(1.25, 640, 900), 0.34), (1.3, swell(1.6, [D5, G5, B5], 0.12), 0.35), *climb(1.23, 0.125, [E5, E5, G5, G5, A5, A5, B5, B5, D6, D6, E6, E6], 0.35, 0.75), (2.75, ring(LADDER[G6], 1.3), 0.85), *GLITTER(2.86, 0.55)), 0.58)
 # The last thing of the fullest chest, and the end of the show, all in one breath up.
 save('soar4', mix((0, sweep(0.16, 1400, 4600), 0.3), (0.1, swell(1.0, [G5, B5, D6], 0.12), 0.5), (0.35, sweep(0.6, 900, 6000), 0.4), *climb(0.05, 0.3, [D6, E6, G6], 0.4, 0.75), (0.95, bump(784), 0.4), (0.95, ring(LADDER[B6], 1.6), 0.9), (0.95, ring(LADDER[G6], 1.6), 0.4), *GLITTER(0.97, 0.5)), 0.66)
 
