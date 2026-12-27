@@ -26,6 +26,7 @@ import { MEET_MS } from '../ui/Board';
 import { Art } from '../ui/Icon';
 import { Climb, Gold, Pop } from '../ui/juice';
 import { Burst } from '../ui/Medal';
+import { useHover } from '../ui/hover';
 import { Presence } from '../ui/motion';
 import { Txt } from '../ui/text';
 import { useTheme } from '../ui/theme';
@@ -139,6 +140,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** Whether a finished game got where it was meant to. Such an end does not sound like a defeat. */
   const great = (g: Game) => (daily ? goal !== null && g.score >= goal : record.best > 0 && g.score > record.best);
   const c = useGame({ start, undoDepth: 1, label, onChange, ending: (g) => (great(g) ? 'win' : 'over') });
+  /** A shape in the making that cannot pair any more. */
+  const late = useHover(c.hover, (h) => (h?.tooLate ? h.key : null));
   const layout = useFrame(c.game, 96, 150, true);
   /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
   const joins = useFact('joins', () => !results.some((r) => r.day === day));
@@ -246,9 +249,9 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       )}
       <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', height: 52 }}>
-          {c.hover?.tooLate ? (
+          {late !== null ? (
             <>
-              <Glyph shape={c.hover.key} size={48} cell={16} look="used" />
+              <Glyph shape={late} size={48} cell={16} look="used" />
               <Txt style={{ flex: 1, marginLeft: 12 }} numberOfLines={2}>
                 {s.already}
               </Txt>

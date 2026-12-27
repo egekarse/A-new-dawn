@@ -17,15 +17,23 @@ def turned(p, n):
     return norm(p)
 
 
-def drop(board, w, density, kind, dealt, cells):
-    """How often to turn a piece, and where the finger lets it go. dealt: the turns it already has."""
+# GAP and GAIN in src/ui/Tray.tsx.
+GAP, GAIN = 32, 1.4
+
+
+def finger(start, x, y, density):
+    """Where a finger that touched down at start has to go, so that the middle of the piece's lower edge comes to x, y. The piece runs ahead of it."""
+    return start[0] + (x - start[0]) / GAIN, start[1] + (y + GAP * density - start[1]) / GAIN
+
+
+def drop(board, w, density, kind, dealt, cells, start):
+    """How often to turn a piece, and where the finger lets it go. dealt: the turns it already has. start: where the finger takes it."""
     u = (board[2] - board[0]) / w
     at = [(c % w, c // w) for c in cells]
     turns = next(r for r in range(4) if turned(PIECES[kind], dealt + r) == norm(at))
     x0, y0 = min(x for x, _ in at), min(y for _, y in at)
     pw, ph = (max(x for x, _ in at) - x0 + 1) * u, (max(y for _, y in at) - y0 + 1) * u
-    # The piece floats above the finger, so the finger ends lower.
-    return turns, board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph + 20 * density
+    return (turns, *finger(start, board[0] + x0 * u + pw / 2, board[1] + y0 * u + ph, density))
 
 
 def cell_at(board, w, cell):

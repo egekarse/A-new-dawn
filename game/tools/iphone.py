@@ -192,7 +192,7 @@ class Phone:
 
     def move(self, screen, w, slot, kind, dealt, cells):
         piece, board = middle(box(screen, f'piece-{slot}')), box(screen, 'board')
-        turns, x, y = drop(board, w, 1, kind, dealt, cells)
+        turns, x, y = drop(board, w, 1, kind, dealt, cells, piece)
         for _ in range(turns):
             self.tap(*piece)
             time.sleep(0.3)

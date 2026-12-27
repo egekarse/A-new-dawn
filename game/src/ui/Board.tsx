@@ -22,6 +22,7 @@ import { shapeKey } from '../engine/shape';
 import { fill, useStrings } from '../i18n';
 import { Blob, bounds, PAD, type Look } from './Blob';
 import { Drop, Finish } from './Finish';
+import { newHover, useHover, type Hover } from './hover';
 import { Gold } from './juice';
 import { useCalm } from './motion';
 import { outline } from './outline';
@@ -349,8 +350,9 @@ function Ring({ g, u, cells, color, still }: { g: Game; u: number; cells: number
 }
 
 /** Every cell as a button, for playing with taps or a screen reader. */
-function Cells({ g, u, hover, onCell }: { g: Game; u: number; hover: Preview | null; onCell: (cell: number) => void }) {
+function Cells({ g, u, live, onCell }: { g: Game; u: number; live: Hover; onCell: (cell: number) => void }) {
   const s = useStrings();
+  const hover = useHover(live, (p) => p);
   const what = g.cells.map((c) => (c === STONE ? s.stone : s.empty));
   let n = 0;
   for (const cells of blobsOf(g).values()) {
@@ -374,10 +376,30 @@ function Cells({ g, u, hover, onCell }: { g: Game; u: number; hover: Preview | n
   );
 }
 
+/** What the piece in the air would make, and the hint that steps back for it. */
+function Aimed({ g, u, live, fixed, hint, teach }: { g: Game; u: number; live: Hover; fixed: Preview | null; hint: number[] | null; teach?: boolean }) {
+  const t = useTheme();
+  const hover = useHover(live, (p) => p) ?? fixed;
+  if (!hover) return hint && <Ring g={g} u={u} cells={hint} color={t.ink} />;
+  return (
+    <>
+      <Paper g={g} u={u} cells={hover.blob} look={hover.used ? 'used' : 'ghost'} color={paperFor(t, hover.blob.length)} />
+      {hover.stone != null && <StoneMark g={g} u={u} cell={hover.stone} />}
+      {/* The shape in the making is outlined wherever it is held, so that the outline never gives a match away. */}
+      {!hover.used && <Ring g={g} u={u} cells={hover.blob} color={t.ink} still={!teach || !hover.twin} />}
+      {teach && hover.twin && <Ring g={g} u={u} cells={hover.twin} color={t.ink} />}
+    </>
+  );
+}
+
+/** For a board that nobody plays on. */
+const NOBODY = newHover();
+
 export function Board({
   g,
   u,
-  hover,
+  hover = null,
+  live = NOBODY,
   hint,
   cutting,
   numbers,
@@ -389,7 +411,10 @@ export function Board({
 }: {
   g: Game;
   u: number;
-  hover: Preview | null;
+  /** A preview that stands still, in a picture of the game. */
+  hover?: Preview | null;
+  /** The preview of the piece in the air. */
+  live?: Hover;
   hint: number[] | null;
   cutting: boolean;
   numbers: boolean;
@@ -440,12 +465,7 @@ export function Board({
             <Path d={grid} fill="none" stroke={t.onPaper} strokeWidth={2} strokeDasharray="4 4" />
           </Svg>
         )}
-        {hover && <Paper g={g} u={u} cells={hover.blob} look={hover.used ? 'used' : 'ghost'} color={paperFor(t, hover.blob.length)} />}
-        {hover?.stone != null && <StoneMark g={g} u={u} cell={hover.stone} />}
-        {/* The shape in the making is outlined wherever it is held, so that the outline never gives a match away. */}
-        {hover && !hover.used && <Ring g={g} u={u} cells={hover.blob} color={t.ink} still={!teach || !hover.twin} />}
-        {teach && hover?.twin && <Ring g={g} u={u} cells={hover.twin} color={t.ink} />}
-        {hint && !hover && <Ring g={g} u={u} cells={hint} color={t.ink} />}
+        <Aimed g={g} u={u} live={live} fixed={hover} hint={hint} teach={teach} />
         {finished && <Finish g={g} u={u} shapes={finished.pairs} star={finished.star} from={last?.b[0] ?? 0} delay={last ? last.delay + MEET_MS : null} />}
         {/* What comes out from under a pair lies below it until it has left. */}
         {fx.map((f, i) =>
@@ -456,7 +476,7 @@ export function Board({
           ) : null,
         )}
         </Animated.View>
-        {onCell && <Cells g={g} u={u} hover={hover} onCell={onCell} />}
+        {onCell && <Cells g={g} u={u} live={live} onCell={onCell} />}
       </View>
     </GestureDetector>
   );
