@@ -50,6 +50,11 @@ const BACK_MS = 420;
 /** How much larger the chest gets. The last one is measured by the screen instead. */
 const GROW = [1.12, 1.24, 1.6, 0] as const;
 
+/** From the first shake to the light, all in one sound, and what is heard while things fly to the counters. Every one climbs (tools/sounds.py). */
+const BURST = ['pack1', 'pack2', 'pack3', 'pack4'] as const satisfies readonly SoundName[];
+export const SOAR = ['soar1', 'soar2', 'soar3', 'soar4'] as const satisfies readonly SoundName[];
+const REVEAL = ['reveal1', 'reveal2', 'reveal3'] as const satisfies readonly SoundName[];
+
 /** All the times of a show, in ms from its start: the light, when what is in the chest takes off for the counters, and each gem. */
 export function timesOf(joy: Joy, gems = 0) {
   const open = START_MS + MOVE_MS[joy] + leadOf(joy);
@@ -122,7 +127,7 @@ function Shown({ gem, from, t, at, box }: { gem: Gem; from: number; t: SharedVal
 }
 
 /** Draws over everything in the layer it is in. It ends after `ms`. */
-export function Show({ kind, joy, box, gems = [], ms, sound }: { kind: ChestKind; joy: Joy; box: Box; gems?: Gem[]; ms: number; sound: SoundName }) {
+export function Show({ kind, joy, box, gems = [], ms }: { kind: ChestKind; joy: Joy; box: Box; gems?: Gem[]; ms: number }) {
   const { width: w, height: h } = useWindowDimensions();
   const t = useSharedValue(0);
   const { open, light, gem } = timesOf(joy, gems.length);
@@ -140,19 +145,21 @@ export function Show({ kind, joy, box, gems = [], ms, sound }: { kind: ChestKind
 
   useEffect(() => {
     t.value = withTiming(ms, { duration: ms, easing: Easing.linear });
-    if (joy) ready(sound);
+    ready(BURST[joy]);
+    ready(SOAR[joy]);
     const ids: ReturnType<typeof setTimeout>[] = [];
     const later = (f: () => void, at: number) => void ids.push(setTimeout(f, at));
+    later(() => play(BURST[joy]), START_MS);
     if (last) {
-      later(() => play('rise'), START_MS);
       // Quicker and quicker, until it bursts.
       for (let at = START_MS + MOVE_MS[3], gap = 190; at < light - 60; at += gap, gap = Math.max(55, gap * 0.86)) later(feel.tick, at);
     }
     // One knock, then more of them, the fuller it was.
     for (let i = 1; i <= joy; i++) later(() => feel.meet(joy > 1 ? 4 : 2), light + 190 + i * 150);
-    gem.forEach((at) =>
+    // Always higher than the one before, and the last one ends the show.
+    gem.forEach((at, i) =>
       later(() => {
-        play('reveal');
+        play(i === gem.length - 1 ? 'soar4' : REVEAL[Math.max(0, i + 4 - gem.length)]!);
         feel.meet(2);
       }, at),
     );
@@ -274,7 +281,7 @@ export function Show({ kind, joy, box, gems = [], ms, sound }: { kind: ChestKind
       {last && ring(light + 190, far * 0.7, 1000, '#FFE27A')}
       {last && falling(FX.rain1, light + 260, 4300, w * 1.08)}
       <Animated.View style={[{ position: 'absolute', left: home.x - size / 2, top: home.y - size / 2, width: size, height: size }, chest]}>
-        <Chest kind={kind} size={size} at={START_MS + MOVE_MS[joy]} joy={joy} sound={sound} soundAt={170} />
+        <Chest kind={kind} size={size} at={START_MS + MOVE_MS[joy]} joy={joy} sound={null} />
       </Animated.View>
       {throwing(FX.bits1, joy === 0 ? box.size * 1.7 : joy === 1 ? box.size * 2.1 : far * (last ? 0.62 : 0.52), light, 26, joy > 1 ? 2100 : 1500, joy > 1 ? h * 0.32 : box.size * 0.75)}
       {joy > 0 && throwing(FX.bits2, joy === 1 ? box.size * 2.5 : far * (last ? 0.7 : 0.6), light + 50, -34, joy > 1 ? 2400 : 1700, joy > 1 ? h * 0.36 : box.size * 0.9)}

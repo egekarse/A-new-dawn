@@ -163,7 +163,7 @@ function Layer({ name, i, t, size, full }: { name: ArtName; i: number; t: Shared
  * With a `joy` it shakes first, so it opens `leadOf(joy)` ms later. What else happens around it is in Show.tsx.
  * With less motion it neither rattles nor moves: it is shut, and then it is open. `now` skips what is left of the way.
  */
-export function Chest({ size, at, kind = 'full', open = true, now = false, joy, sound = 'chest', soundAt = 0 }: { size: number; at: number; joy?: Joy; kind?: ChestKind; open?: boolean; now?: boolean; sound?: SoundName; /** The sound begins so many ms after the chest. */ soundAt?: number }) {
+export function Chest({ size, at, kind = 'full', open = true, now = false, joy, sound = 'chest' }: { size: number; at: number; joy?: Joy; kind?: ChestKind; open?: boolean; now?: boolean; /** null: whoever shows it makes the sound. */ sound?: SoundName | null }) {
   const calm = useCalm();
   const t = useSharedValue(calm && open ? CHEST_MS : 0);
   const shake = useRounds(!open, RATTLE_MS, 900, 2400);
@@ -172,7 +172,7 @@ export function Chest({ size, at, kind = 'full', open = true, now = false, joy, 
   const leap = joy === undefined ? 1 : LEAP[joy];
   const begun = useRef(false);
   useEffect(() => {
-    ready(sound);
+    if (sound) ready(sound);
   }, [sound]);
   useEffect(() => {
     // It opens once.
@@ -185,11 +185,11 @@ export function Chest({ size, at, kind = 'full', open = true, now = false, joy, 
       if (wait) lead.value = withDelay(at, withTiming(wait, { duration: wait, easing: Easing.linear }));
       t.value = withDelay(at + wait, withTiming(CHEST_MS, { duration: CHEST_MS, easing: Easing.linear }));
     }
-    const ids = [setTimeout(() => play(sound), at + wait + soundAt), setTimeout(joy && joy > 1 ? () => feel.meet(4) : feel.pair, at + wait + LAND_MS)];
+    const ids = [setTimeout(() => sound && play(sound), at + wait), setTimeout(joy && joy > 1 ? () => feel.meet(4) : feel.pair, at + wait + LAND_MS)];
     for (let i = 0; i < (calm || joy === undefined ? 0 : SHAKES[joy]); i++)
       ids.push(
         setTimeout(() => {
-          play('drop');
+          if (sound) play('drop');
           feel.drop();
         }, at + i * SHAKE_MS),
       );

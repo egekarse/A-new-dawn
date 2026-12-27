@@ -22,7 +22,7 @@ import { Art } from './Icon';
 import { Pop } from './juice';
 import { useCalm } from './motion';
 import { CHEST, JOY, SINGLE } from './PackIcon';
-import { GEM_MS, middleOf as middleOfShow, Show, timesOf, type Box, type Gem } from './Show';
+import { GEM_MS, middleOf as middleOfShow, Show, SOAR, timesOf, type Box, type Gem } from './Show';
 import { Txt } from './text';
 import { till } from './till';
 import { THEME, ThemeContext, useTheme } from './theme';
@@ -163,7 +163,7 @@ function Stage({ id, size, open, now, away, line }: { id: ProductId; size: numbe
               <Ellipse cx={64} cy={119} rx={56} ry={6} fill={FACE[id][1]} fillOpacity={0.7} />
             </Svg>
             <View style={{ opacity: away ? 0 : 1 }}>
-              <Chest kind={kind} size={size} at={0} open={now} now={now} sound={SOUND[id]} />
+              <Chest kind={kind} size={size} at={0} open={now} now={now} sound={null} />
             </View>
           </>
         ) : (
@@ -315,10 +315,10 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     add('hint', 'hint', p.hints ?? 0, (k) => ({ hints: before.hints + Math.round(p.hints! * k) }));
     if (p.hours) add('time', 'heart', 1, () => ({ freeUntil: getData().wallet.freeUntil }));
     setFlyers(list);
-    const landing = list[0]!.wait + FLY_MS;
     const end = Math.max(list[list.length - 1]!.wait + FLY_MS, joy === 3 ? time.leave : 0) + (kind ? 340 : 120);
     if (kind) setShow({ box, ms: end });
-    later(() => play('gain'), landing - 60);
+    // The fullest chest has its sounds with what it shows.
+    if (joy < 3) later(() => play(SOAR[joy]), list[0]!.wait);
     later(finish, end + 20);
   };
 
@@ -338,7 +338,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
       if (!kind || calm) cheer(SOUND[id]);
       return setStep('had');
     }
-    ready('gain');
+    ready(SOAR[joy]);
     setStep('open');
     // The layer in front of the window has to be there first.
     later(() => void begin(before), 40);
@@ -412,7 +412,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
       </Sheet>
       {step === 'open' && (
         <View ref={layer} collapsable={false} pointerEvents={joy === 3 ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 55 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {show && kind && <Show kind={kind} joy={joy} box={show.box} gems={gems} ms={show.ms} sound={SOUND[id]} />}
+          {show && kind && <Show kind={kind} joy={joy} box={show.box} gems={gems} ms={show.ms} />}
           {/* The same place as in the head of a page, so in the shop the counters seem to light up. */}
           <ThemeContext.Provider value={THEME}>
             <View style={{ position: 'absolute', top: inset.top + 10, left: inset.left, right: inset.right, alignItems: 'center' }}>
