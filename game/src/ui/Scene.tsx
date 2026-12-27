@@ -5,7 +5,7 @@ import { points } from '../engine/game';
 import { EMPTY_BOARD, sceneOf } from '../engine/scene';
 import { Blob, bounds, PAD } from './Blob';
 import { Board, PAIR_MS, type Fx } from './Board';
-import { useCalm } from './motion';
+import { useCalm, useReader } from './motion';
 import { paperFor, useTheme } from './theme';
 
 /**
@@ -90,15 +90,16 @@ export function Scene({ size, wait }: { size: number; /** Until the opening is o
 
 /** The arm of Endless: its pieces drift down very slowly and without end, fade out below and in again above. */
 export function Drift({ height, n, wait, piece }: { height: number; n: number; wait: number; piece: (i: number) => ReactNode }) {
-  const calm = useCalm();
+  // Android tells a screen reader about every frame, so with one the pieces stand still.
+  const still = [useCalm(), useReader()].some(Boolean);
   const v = useSharedValue(0);
   useEffect(() => {
     // After n steps every piece is back where it was.
-    if (!calm) v.value = withDelay(wait + 2000, withRepeat(withTiming(n, { duration: n * STEP, easing: Easing.linear }), -1));
+    const from = v.value;
+    if (!still) v.value = withDelay(wait + 2000, withRepeat(withTiming(from + n, { duration: n * STEP, easing: Easing.linear }), -1));
     return () => cancelAnimation(v);
-  }, [calm, n, wait, v]);
+  }, [still, n, wait, v]);
   return (
-    // Hidden from screen readers: Android would tell them about every frame.
     <View style={{ height, alignSelf: 'stretch' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden>
       {Array.from({ length: n }, (_, i) => (
         <Drifting key={i} v={v} i={i} n={n} height={height}>

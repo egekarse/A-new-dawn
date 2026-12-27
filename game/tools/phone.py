@@ -26,11 +26,16 @@ def shot(name):
 
 
 def nodes():
-    """Everything on screen: (label, id, x0, y0, x1, y1). Android reads only a screen that rests. `--compressed` leaves out what is
-    hidden from screen readers, so that may move, like the pieces of Endless on the home screen."""
-    for _ in range(4):
-        sh('uiautomator dump --compressed /sdcard/ui.xml')
+    """Everything on screen: (label, id, x0, y0, x1, y1). Android reads only a screen that rests, and the pieces of Endless on the
+    home screen never do. So a moving screen is read with less motion switched on in the settings of the phone, just for that moment."""
+    for calm in (False, True, True, True):
+        if calm:
+            sh('settings put global transition_animation_scale 0')
+            time.sleep(0.5)
+        sh('uiautomator dump /sdcard/ui.xml')
         xml = sh('cat /sdcard/ui.xml')
+        if calm:
+            sh('settings put global transition_animation_scale 1')
         if '<hierarchy' in xml:
             out = []
             for n in ET.fromstring(xml[xml.index('<?xml'):]).iter('node'):
@@ -110,10 +115,16 @@ def lesson():
 def past_lesson():
     """What is on screen, after sending away a card that may have come up."""
     try:
-        return nodes()
+        now = nodes()
     except RuntimeError:
         lesson()
         return nodes()
+    card = [n for n in now if n[0] == 'Got it']
+    if not card:
+        return now
+    tap(card[0][2:])
+    time.sleep(0.8)
+    return nodes()
 
 
 def solve(i, density):
@@ -350,8 +361,13 @@ def music():
     adb('emu', 'gsm', 'cancel', '5551234')
     plays(True, 12)
     sh('input keyevent HOME')
-    state = plays(False, 3)
-    if PKG in re.findall(r'-- pack: (\S+)', state):
+    plays(False, 3)
+    # The phone stops the player at once, the game gives the sound back a moment later.
+    for _ in range(3):
+        if PKG not in re.findall(r'-- pack: (\S+)', sh('dumpsys audio')):
+            break
+        time.sleep(1)
+    else:
         raise RuntimeError('the game still claims the sound')
     sh(f'am start -W -n {PKG}/.MainActivity')
     plays(True)

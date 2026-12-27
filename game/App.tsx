@@ -8,7 +8,7 @@ import * as SystemUI from 'expo-system-ui';
 import { memo, useCallback, useEffect, useState } from 'react';
 import { AppState, BackHandler, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AlbumScreen } from './src/screens/Album';
 import { DaysScreen } from './src/screens/Days';
@@ -29,7 +29,7 @@ import { remind } from './src/remind/remind';
 import { GiftNote } from './src/ui/GiftTime';
 import { AdStage } from './src/ui/Goods';
 import { Opening } from './src/ui/Opening';
-import { CalmContext, COME, GO } from './src/ui/motion';
+import { CalmContext, COME, GO, useReduced } from './src/ui/motion';
 import { leaveGame } from './src/useGame';
 import { ThemeContext, THEME } from './src/ui/theme';
 
@@ -102,7 +102,7 @@ export default function App() {
   // Unfolding can change how many pixels a point has. Text and drawings keep the old number, so the screen is built again.
   const { scale } = useWindowDimensions();
   const settings = useStore((d) => d.settings);
-  const reduced = useReducedMotion();
+  const reduced = useReduced();
   const calm = reduced || settings.calm;
   const theme = THEME;
   const ready = loaded && (fonts || !!fontError);
