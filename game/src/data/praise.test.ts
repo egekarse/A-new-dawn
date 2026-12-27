@@ -1,18 +1,23 @@
 import { expect, test } from 'vitest';
-import { lineUnder } from './praise';
+import { praise } from './praise';
 
-const all = (star: boolean, heading: number | null) => [...new Set(Array.from({ length: 60 }, (_, i) => lineUnder({ star, heading, luck: i / 60 })))].sort();
+const all = (star: boolean, chapter = false) => {
+  const found = new Set<string>();
+  for (let a = 0; a < 60; a++) for (let b = 0; b < 60; b++) {
+    const { heading, line } = praise({ star, chapter, headings: 6, lines: star ? 6 : 5, luck: [a / 60, b / 60] });
+    found.add(`${heading} ${line}`);
+  }
+  return found;
+};
 
-test('every line gets its turn', () => {
-  for (const star of [true, false]) expect([...new Set([null, 0, 1, 2, 3, 4].flatMap((h) => all(star, h)))].sort()).toEqual([0, 1, 2, 3, 4, 5]);
+test('every heading and every line come up', () => {
+  expect(all(true).size).toBe(35);
+  expect(all(false).size).toBe(30);
 });
 
 test('a line never repeats its heading', () => {
-  // Perfect match! / Solved without hints!, Star earned!
-  expect(all(true, 0)).toEqual([0, 4]);
-  expect(all(true, 4)).not.toContain(2);
-  expect(all(false, 0)).toEqual([0, 1, 3, 4, 5]);
-  // Harikasın! / not Harika!
-  expect(all(false, 3)).toEqual([0, 1, 2, 3, 5]);
-  expect(all(false, null)).toEqual([0, 3, 4, 5]);
+  // Muhteşem! / Mükemmel çözüm!
+  expect(all(true).has('1 2')).toBe(false);
+  // Matched shapes: Complete! / Level complete!, All matched!
+  expect(new Set([...all(false, true)].map((k) => k.split(' ')[1]))).toEqual(new Set(['0', '3', '4']));
 });

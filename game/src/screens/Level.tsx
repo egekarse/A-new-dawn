@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { chapterOf, LEVELS, PER_CHAPTER } from '../data/levels';
-import { lineUnder } from '../data/praise';
+import { praise } from '../data/praise';
 import { coached, debutOf, lessonFor } from '../data/lessons';
 import { useDemo } from '../demo';
 import { levelGame, type Pair } from '../engine/game';
@@ -247,9 +247,11 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   if (!won) end.helped = helped;
   const star = !end.helped;
   /** What stands under the cheer: another line with every win, the same as long as it is on screen. The first star after the guided level says once how it is earned. */
-  const under = useMemo(() => ({ luck: won ? Math.random() : 0, tell: won && star && (index > 0 || before) && !getData().seen.includes('star') }), [won, star, index, before]);
+  const under = useMemo(() => ({ luck: [won ? Math.random() : 0, won ? Math.random() : 0] as const, tell: won && star && (index > 0 || before) && !getData().seen.includes('star') }), [won, star, index, before]);
   const pairs = useMemo(() => (won ? { pairs: c.game.used.slice(level.u?.length ?? 0), star } : undefined), [won, star, c.game.used, level]);
-  const cheer = last ? s.wonLast : whole ? fill(s.chapterDone, { name: s.chapters[ch]! }) : s.won[index % s.won.length]!;
+  const lines = star ? s.flawless : s.cleared;
+  const said = praise({ star, chapter: whole, headings: s.won.length, lines: lines.length, luck: under.luck });
+  const cheer = last ? s.wonLast : whole ? fill(s.chapterDone, { name: s.chapters[ch]! }) : s.won[said.heading]!;
 
   useEffect(() => {
     if (!won) return;
@@ -398,7 +400,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
         {won ? (
           c.settled ? (
             <Swap id="note">
-              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : under.tell ? s.forStar : (star ? s.flawless : s.cleared)[lineUnder({ star, heading: whole ? null : index % s.won.length, luck: under.luck })]}</Txt>
+              <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : under.tell ? s.forStar : lines[said.line]}</Txt>
             </Swap>
           ) : null
         ) : level.u?.length && !c.hover?.tooLate ? (

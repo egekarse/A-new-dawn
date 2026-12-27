@@ -1,18 +1,11 @@
-/** Which of the six lines stands under the heading of a solved level. The texts are in i18n.ts: `won` the headings, `flawless` with a star, `cleared` without. */
+/** What a solved level says: a heading that cheers (`won` in i18n.ts) and below it a line on what was achieved, `flawless` with a star, `cleared` without. Both by chance. */
 
-/** Lines that would say again what a heading says, in English or Turkish, by the place of the heading in `won`. */
-const SAME: Record<'flawless' | 'cleared', Record<number, number[]>> = {
-  // Perfect match! / flawless, perfect. Muhteşem! / Mükemmel çözüm!
-  flawless: { 0: [1, 2, 3, 5], 4: [2] },
-  // Perfect match! / All matched! Harikasın!, Muhteşem! / Harika!
-  cleared: { 0: [2], 3: [4], 4: [4] },
-};
-/** Not under "Matched shapes: Complete!" or another finished chapter: Level complete!, All matched! */
-const AFTER_CHAPTER = [1, 2];
+/** Lines that would say the heading again: Muhteşem! / Mükemmel çözüm!, and "Matched shapes: Complete!" / Level complete!, All matched! */
+const no = (star: boolean, heading: number, chapter: boolean): number[] => (star ? (heading === 1 && !chapter ? [2] : []) : chapter ? [1, 2] : []);
 
-/** `heading`: its place in `won`, or null when the heading names the finished chapter. `luck` from 0 up to 1. */
-export function lineUnder({ star, heading, luck }: { star: boolean; heading: number | null; luck: number }): number {
-  const no = heading === null ? (star ? [] : AFTER_CHAPTER) : (SAME[star ? 'flawless' : 'cleared'][heading] ?? []);
-  const lines = [0, 1, 2, 3, 4, 5].filter((i) => !no.includes(i));
-  return lines[Math.floor(luck * lines.length)]!;
+/** `luck`: two numbers from 0 up to 1. `chapter`: the heading names the finished chapter instead. */
+export function praise({ star, chapter, headings, lines, luck }: { star: boolean; chapter: boolean; headings: number; lines: number; luck: readonly [number, number] }) {
+  const heading = Math.floor(luck[0] * headings);
+  const left = Array.from({ length: lines }, (_, i) => i).filter((i) => !no(star, heading, chapter).includes(i));
+  return { heading, line: left[Math.floor(luck[1] * left.length)]! };
 }
