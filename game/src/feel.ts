@@ -16,9 +16,21 @@ declare class Motor extends NativeModule {
 /** Android only, see modules/vibration. The iPhone has good clicks in expo-haptics. */
 const motor = requireOptionalNativeModule<Motor>('Vibration');
 
+/** A new vibration ends the one before it. So a light one that comes right behind a stronger one is left out. */
+const RANK = { tick: 0, click: 1, heavy: 2, double: 3 };
+const NEAR = 60;
+let last = { at: 0, rank: 0 };
+const buzz = (kind: Click) => {
+  const at = Date.now();
+  const rank = RANK[kind];
+  if (at - last.at < NEAR && rank <= last.rank) return;
+  last = { at, rank };
+  motor?.play(kind);
+};
+
 const run = (android: Click, apple: () => Promise<unknown>) => {
   if (Platform.OS === 'web' || !getData().settings.haptics) return;
-  if (motor) motor.play(android);
+  if (motor) buzz(android);
   else apple().catch(() => {});
 };
 

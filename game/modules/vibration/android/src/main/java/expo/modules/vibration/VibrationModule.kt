@@ -23,25 +23,12 @@ class VibrationModule : Module() {
       else context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
-  /** The phone's own click where Android has them, otherwise a push of so many milliseconds. */
-  private fun effect(kind: String): VibrationEffect {
-    if (Build.VERSION.SDK_INT >= 29) {
-      VibrationEffect.createPredefined(
-        when (kind) {
-          "tick" -> VibrationEffect.EFFECT_TICK
-          "heavy" -> VibrationEffect.EFFECT_HEAVY_CLICK
-          "double" -> VibrationEffect.EFFECT_DOUBLE_CLICK
-          else -> VibrationEffect.EFFECT_CLICK
-        }
-      ).let { return it }
-    }
-    return if (kind == "double") VibrationEffect.createWaveform(DOUBLE, -1) else VibrationEffect.createOneShot(length(kind), VibrationEffect.DEFAULT_AMPLITUDE)
-  }
-
-  private fun length(kind: String) = when (kind) {
-    "tick" -> 12L
-    "heavy" -> 35L
-    else -> 20L
+  /** Milliseconds, and strength up to 255. The clicks that phones bring themselves are too faint on some to be felt in a game. */
+  private fun shape(kind: String): Pair<LongArray, IntArray> = when (kind) {
+    "tick" -> longArrayOf(0, 15) to intArrayOf(0, 130)
+    "heavy" -> longArrayOf(0, 35) to intArrayOf(0, 255)
+    "double" -> longArrayOf(0, 22, 70, 30) to intArrayOf(0, 200, 0, 255)
+    else -> longArrayOf(0, 22) to intArrayOf(0, 200)
   }
 
   override fun definition() = ModuleDefinition {
@@ -51,18 +38,18 @@ class VibrationModule : Module() {
     Function("play") { kind: String ->
       val motor = motor
       if (motor == null || !motor.hasVibrator()) return@Function false
+      val (times, strengths) = shape(kind)
       when {
-        Build.VERSION.SDK_INT >= 33 -> motor.vibrate(effect(kind), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
-        Build.VERSION.SDK_INT >= 26 -> motor.vibrate(effect(kind), GAME)
-        kind == "double" -> motor.vibrate(DOUBLE, -1, GAME)
-        else -> motor.vibrate(length(kind), GAME)
+        Build.VERSION.SDK_INT >= 33 ->
+          motor.vibrate(VibrationEffect.createWaveform(times, strengths, -1), VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA))
+        Build.VERSION.SDK_INT >= 26 -> motor.vibrate(VibrationEffect.createWaveform(times, strengths, -1), GAME)
+        else -> motor.vibrate(times, -1, GAME)
       }
       true
     }
   }
 
   private companion object {
-    val DOUBLE = longArrayOf(0, 20, 80, 25)
     val GAME: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
   }
 }
