@@ -13,8 +13,8 @@ declare class Motor extends NativeModule {
   /** False when the phone cannot vibrate. */
   play(kind: Click): boolean;
 }
-/** Android only, see modules/vibration. The iPhone has good clicks in expo-haptics. */
-const motor = requireOptionalNativeModule<Motor>('Vibration');
+/** Android only, see modules/vibration. The iPhone has good clicks in expo-haptics. There the same name finds React Native's own module, which knows no `play`. */
+const motor = Platform.OS === 'android' ? requireOptionalNativeModule<Motor>('Vibration') : null;
 
 /** A new vibration ends the one before it. So a light one that comes right behind a stronger one is left out. */
 const RANK = { tick: 0, click: 1, heavy: 2, double: 3 };

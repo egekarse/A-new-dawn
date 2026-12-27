@@ -29,6 +29,21 @@ def newest(kind):
     return max(found)
 
 
+def died():
+    """Why the app went away."""
+    name = os.path.splitext(os.path.basename(APP.rstrip('/')))[0]
+    # The report takes a while to appear.
+    time.sleep(20)
+    for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/' + name + '*'))[:1]:
+        report = json.loads(open(f).read().split('\n', 1)[1])
+        print('CRASH', report.get('exception'), report.get('termination'), report.get('asi'), str(report.get('lastExceptionBacktrace'))[:1500], flush=True)
+        for t in report.get('threads', []):
+            if t.get('triggered'):
+                print(*[x.get('symbol') or x.get('imageOffset') for x in t['frames'][:40]], sep='\n   ', flush=True)
+    log = simctl('spawn', 'booted', 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate', f'process == "{name}" AND messageType >= 16').stdout
+    print(log[-3000:], flush=True)
+
+
 class Phone:
     def __init__(self, kind, port):
         self.kind, self.port = kind, port
@@ -87,7 +102,11 @@ class Phone:
         # Some outlines breathe without end, so do not wait for a quiet screen.
         self.call('POST', self.session + '/appium/settings', {'settings': {'waitForIdleTimeout': 0, 'animationCoolOffTimeout': 0}})
         time.sleep(3)
-        self.settle()
+        try:
+            self.settle()
+        except RuntimeError:
+            died()
+            raise
 
     def stored(self, change=None):
         """The save on the phone, as the app wrote it. `change` puts another one in its place while the app is off."""

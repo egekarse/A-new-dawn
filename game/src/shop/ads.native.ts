@@ -1,4 +1,4 @@
-/** AdMob. Asks for ads that do not go by what people do elsewhere. The consent form appears only where the law wants it. On an iPhone Apple's tracking question comes after it, before the first ad: AdMob uses the phone's ids for ads, and Apple counts that as tracking. Whoever says no gets limited ads and the same game. */
+/** AdMob. Ads go by what people do elsewhere only on an iPhone whose player has allowed it. The consent form appears only where the law wants it. On an iPhone Apple's tracking question comes after it, before the first ad: AdMob uses the phone's ids for ads, and Apple counts that as tracking. Whoever says no gets limited ads and the same game. */
 import { type NativeModule, requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -10,7 +10,9 @@ import { AD_UNITS, TEST_SHOP } from './ids';
 const units = AD_UNITS[Platform.OS === 'ios' ? 'ios' : 'android'];
 const live = !__DEV__ && !TEST_SHOP && Constants.expoConfig?.extra?.liveAds === true;
 const unit = (kind: AdKind) => (live && units[kind]) || (kind === 'rewarded' ? TestIds.REWARDED : TestIds.INTERSTITIAL);
-const OPTIONS = { requestNonPersonalizedAdsOnly: true };
+/** Whether the player has allowed tracking. Never on Android, where nobody is asked. */
+let tracked = false;
+const options = () => ({ requestNonPersonalizedAdsOnly: !tracked });
 /** How long a player waits for an ad they asked for. */
 const PATIENCE = 8000;
 
@@ -44,7 +46,7 @@ function start(): Promise<boolean> {
     // An iPhone takes this at any time, and the start already talks to Google. Android refuses it before the start.
     if (Platform.OS === 'ios') {
       await ownId?.off();
-      await ownId?.track(!(await refused().catch(() => false)));
+      tracked = (await ownId?.track(!(await refused().catch(() => false)))) === true;
     }
     await mobileAds().initialize();
     if (Platform.OS === 'android') await ownId?.off().catch(() => {});
@@ -89,7 +91,7 @@ function load(kind: AdKind): Slot {
 }
 
 function request(kind: AdKind): Slot {
-  const ad = kind === 'rewarded' ? RewardedAd.createForAdRequest(unit(kind), OPTIONS) : InterstitialAd.createForAdRequest(unit(kind), OPTIONS);
+  const ad = kind === 'rewarded' ? RewardedAd.createForAdRequest(unit(kind), options()) : InterstitialAd.createForAdRequest(unit(kind), options());
   const slot: Slot = { ad, at: Date.now(), loaded: false };
   const ready = () => (slot.loaded = true);
   if (ad instanceof RewardedAd) ad.addAdEventListener(RewardedAdEventType.LOADED, ready);

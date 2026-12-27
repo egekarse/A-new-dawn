@@ -2,8 +2,8 @@
   "expo": {
     "name": "Twinzle",
     "locales": {
-      "en": { "ios": { "CFBundleDisplayName": "Twinzle", "NSUserTrackingUsageDescription": "If you allow this, Google uses your device ID to measure ads and to avoid showing you the same ad too often. The game is the same either way." }, "android": { "app_name": "Twinzle" } },
-      "tr": { "ios": { "CFBundleDisplayName": "Tıpatıp", "NSUserTrackingUsageDescription": "İzin verirsen Google, reklamları ölçmek ve aynı reklamı sık göstermemek için cihaz kimliğini kullanır. İzin vermesen de oyun aynı kalır." }, "android": { "app_name": "Tıpatıp" } }
+      "en": { "ios": { "CFBundleDisplayName": "Twinzle", "NSUserTrackingUsageDescription": "If you allow this, Google uses your device ID to show you more relevant ads and to measure them. The game is the same either way." }, "android": { "app_name": "Twinzle" } },
+      "tr": { "ios": { "CFBundleDisplayName": "Tıpatıp", "NSUserTrackingUsageDescription": "İzin verirsen Google, sana daha uygun reklamlar göstermek ve reklamları ölçmek için cihaz kimliğini kullanır. İzin vermesen de oyun aynı kalır." }, "android": { "app_name": "Tıpatıp" } }
     },
     "slug": "tipatip",
     "version": "1.0.0",
@@ -16,7 +16,7 @@
       "bundleIdentifier": "com.aegeanworks.tipatip",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSUserTrackingUsageDescription": "If you allow this, Google uses your device ID to measure ads and to avoid showing you the same ad too often. The game is the same either way."
+        "NSUserTrackingUsageDescription": "If you allow this, Google uses your device ID to show you more relevant ads and to measure them. The game is the same either way."
       }
     },
     "android": {
