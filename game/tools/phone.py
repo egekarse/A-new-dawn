@@ -81,6 +81,7 @@ def check(name, f):
         print('FAIL', name, e, flush=True)
         shot('fail-' + re.sub(r'\W+', '-', name))
         # The next check starts on the home screen, wherever this one stopped.
+        sh('cmd statusbar collapse')
         sh(f'am force-stop {PKG}')
         sh(f'am start -W -n {PKG}/.MainActivity')
         time.sleep(3)
@@ -444,12 +445,12 @@ def reminders():
     sh('input keyevent HOME')
     for _ in range(12):
         time.sleep(5)
-        if 'pieces are ready' in sh('dumpsys notification --noredact'):
+        if 'Ready for today' in sh('dumpsys notification --noredact'):
             break
     sh('cmd statusbar expand-notifications')
     time.sleep(2)
     shot('reminder')
-    tap(find('pieces are ready'))
+    tap(find('Ready for today'))
     time.sleep(3)
     shot('reminder-opened')
     find('^Calendar$')
