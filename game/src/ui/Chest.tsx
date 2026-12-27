@@ -149,15 +149,14 @@ function useRounds(on: boolean, ms: number, first: number, rest: number) {
   return t;
 }
 
-/** What lies in the chest is gone from it at these moments of `clock`, because then it flies away itself. */
-export type Gone = { clock: SharedValue<number>; heart: number; hint: number };
+/** What lies in the chest is gone from it as soon as these are above 0, because then it flies away itself. */
+export type Gone = { heart: SharedValue<number>; hint: SharedValue<number> };
 
 function Layer({ name, i, t, size, full, gone }: { name: ArtName; i: number; t: SharedValue<number>; size: number; full: boolean; gone?: Gone }) {
-  const clock = gone?.clock;
-  const until = !gone || i < 3 || i > 5 ? Infinity : i === 5 ? gone.hint : gone.heart;
+  const left = i === 5 ? gone?.hint : i === 3 || i === 4 ? gone?.heart : undefined;
   const move = useAnimatedStyle(() => {
     const p = pose(i, t.value, full);
-    return styled(clock && clock.value >= until ? { ...p, alpha: 0 } : p, size);
+    return styled(left && left.value > 0 ? { ...p, alpha: 0 } : p, size);
   });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, move]}>
