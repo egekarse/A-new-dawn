@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { LEVELS, nextLevel } from '../data/levels';
 import { dateOf, onTime, shift, streakOf } from '../days';
-import { ALBUM_TOTAL, DAILY_PIECES, FAMILIES, levelGame } from '../engine/game';
+import { ALBUM_TOTAL, DAILY_PIECES, FAMILIES } from '../engine/game';
 import { fill, num, useLang, useStrings } from '../i18n';
 import { useAskToRemind } from '../remind/ask';
 import { pressed as answer } from '../feel';
@@ -18,9 +18,9 @@ import { Lives } from '../ui/Goods';
 import { Art, DayIcon, Icon, type IconName } from '../ui/Icon';
 import { AT, useLanding } from '../ui/intro';
 import { Logo, LOGO_H, useWord } from '../ui/Logo';
-import { MiniBoard } from '../ui/MiniBoard';
 import { Offer } from '../ui/Offer';
 import { outline } from '../ui/outline';
+import { Drift, Scene, Shaking } from '../ui/Scene';
 import { Txt } from '../ui/text';
 import { edgeOf, mix, useTheme } from '../ui/theme';
 import type { Go } from './nav';
@@ -138,6 +138,16 @@ function Knob({ icon, u, label }: { icon: IconName; u: number; label: string }) 
     </Slab>
   );
 }
+/** The play key on Endless and Daily. It is small, so that the levels stay in front. */
+function Key({ icon, u, on }: { icon: IconName; u: number; on: string }) {
+  const t = useTheme();
+  const h = Math.min(56, u * 0.54);
+  return (
+    <Slab face={t.onPaper} edge={edgeOf(on)} r={h / 2} style={{ width: h, height: h, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={icon} size={h * 0.42} color={on} />
+    </Slab>
+  );
+}
 const knobH = (u: number) => Math.max(40, Math.min(60, u * 0.62));
 
 /** The pieces in the arm of Endless: they come from far away. */
@@ -155,8 +165,6 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const album = useStore((d) => d.album);
   const results = useStore((d) => d.results);
   const index = nextLevel(useMemo(() => new Set(solved), [solved]));
-  const attempt = useStore((d) => d.open[index]);
-  const board = useMemo(() => attempt?.game ?? levelGame(LEVELS[index]!), [attempt, index]);
   useAskToRemind();
 
   const W = width - inset.left - inset.right;
@@ -205,7 +213,9 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
 
   // Pictures on the pieces.
   const words = Math.min(57, Math.max(36, u * 0.52)) + knobH(u) + 3 + u * 0.08;
-  const bu = Math.min((plan.k.w - 0.4) * u / board.w, ((plan.k.h - 0.4) * u - words - u * 0.12) / board.h, u * 0.62);
+  const bs = Math.min((plan.k.w - 0.4) * u, (plan.k.h - 0.4) * u - words - u * 0.12, u * 3.1);
+  /** Nothing moves by itself before the opening is over. */
+  const wait = intro ? AT.end + 600 : 0;
   const wu = Math.min(((plan.d.w - 0.4) * u) / 7, 40);
   const strip = plan.d.h > 1;
   const arm = Math.round(plan.arm.h / 0.72);
@@ -225,7 +235,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
           <Tile intro={intro} from={{ i: 0, x: -0.6 }} cells={plan.cells.K} u={u} color={blue} label={`${s.classic}. ${all ? count : fill(s.level, { n: index + 1 })}`} onPress={() => go(all ? { name: 'levels' } : { name: 'level', index })}>
             <View style={[spot(plan.k, u), { justifyContent: 'space-between' }]} pointerEvents="box-none">
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} pointerEvents="none">
-                <MiniBoard g={board} u={bu} well={deep(blue, 0.24)} ink={t.onPaper} stone={mix(blue, t.onPaper, 0.4)} />
+                <Scene size={bs} wait={wait} />
               </View>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} pointerEvents="box-none">
                 <View pointerEvents="none">
@@ -253,12 +263,17 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
             </View>
           </Tile>
           <Tile intro={intro} from={{ i: 1, x: 0.6 }} cells={plan.cells.E} u={u} color={coral} label={`${s.endless}. ${endless}`} onPress={() => go({ name: 'endless' })}>
-            <View style={[spot(plan.arm, u, 0.12), { alignItems: 'center', justifyContent: 'space-evenly' }]} pointerEvents="none">
-              {Array.from({ length: arm }, (_, i) => (
-                <View key={i} style={{ opacity: wide ? 0.4 - (0.24 * i) / arm : 0.12 + (0.33 * i) / Math.max(1, arm - 1), transform: [{ rotate: `${(i % 2) * 90}deg` }] }}>
-                  <Glyph shape={FALL[i % FALL.length]!} size={u * 0.5} look="paper" ink={t.onPaper} />
-                </View>
-              ))}
+            <View style={spot(plan.arm, u, 0.12)} pointerEvents="none">
+              <Drift
+                height={(plan.arm.h - 0.24) * u}
+                n={arm}
+                wait={wait}
+                piece={(i) => (
+                  <View style={{ transform: [{ rotate: `${(i % 2) * 90}deg` }] }}>
+                    <Glyph shape={FALL[i % FALL.length]!} size={u * 0.5} look="paper" ink={t.onPaper} />
+                  </View>
+                )}
+              />
             </View>
             <View style={[spot(plan.e, u), { justifyContent: wide ? 'space-between' : plan.e.h > 1 ? 'flex-end' : 'center' }]} pointerEvents="none">
               {wide && (
@@ -277,13 +292,20 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
               )}
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Words title={s.endless} note={endless} u={u} />
-                <Icon name="next" size={Math.min(26, u * 0.26)} color={t.onPaper} />
+                <Key icon="play" u={u} on={coral} />
               </View>
             </View>
           </Tile>
           <Tile intro={intro} from={{ i: 2, y: 0.6 }} cells={plan.cells.D} u={u} color={purple} label={`${s.daily}. ${daily}`} onPress={() => go({ name: today ? 'days' : 'daily' })}>
             <View style={[spot(plan.d, u), { justifyContent: strip ? 'space-between' : 'center' }]} pointerEvents="none">
               <Words title={s.daily} note={daily} u={u} />
+              {strip && (
+                <View style={{ alignItems: 'center' }}>
+                  <Shaking wait={wait}>
+                    <DayIcon day={day} size={Math.min(60, u * 0.54)} />
+                  </Shaking>
+                </View>
+              )}
               {strip && (
                 <Svg width={wu * 7} height={wu}>
                   <Path d={week.map((d, i) => (played.has(d) ? '' : outline([[i, 0]], wu, wu * 0.08, wu * 0.24, 0))).join('') || 'M0 0'} fill={deep(purple, 0.24)} />
@@ -293,7 +315,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
               )}
             </View>
             <View style={[spot(plan.foot, u, 0), { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
-              <DayIcon day={day} size={Math.min(60, u * 0.56)} />
+              <Key icon={today ? 'calendar' : 'play'} u={u} on={purple} />
             </View>
           </Tile>
           <Tile intro={intro} from={{ i: 3, y: 0.6 }} cells={plan.cells.T} u={u} color={green} label={`${s.shapes}. ${fill(s.found, { n: got.length, total: ALBUM_TOTAL })}`} onPress={() => go({ name: 'album' })}>
