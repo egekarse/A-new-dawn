@@ -20,6 +20,7 @@ const en = {
   shop: 'Shop',
   /** Only in test builds, see demo.ts. */
   demo: 'Demo mode',
+  europe: 'Try as if in Europe',
   demoNote: 'Test builds only. No ads, unlimited lives and hints, all levels unlocked.',
   livesLeft: '{n} lives',
   livesFree: 'Unlimited lives',
@@ -283,6 +284,10 @@ const en = {
     ['Purchases', 'Payments are processed securely by your app store. We do not have access to your payment details.'],
   ],
   privacyAll: 'Full privacy policy',
+  noticeBody: [
+    'Twinzle is made by Aegean Works. Your progress is saved on your device and, if cloud saving is on, in your own account.',
+    'Ads are provided by Google AdMob. It processes data such as your device ID and approximate location to show ads and measure their performance.',
+  ],
   danger: 'Danger zone',
   reset: 'Delete progress',
   resetAsk: 'Delete all level progress, scores and collected shapes in this account?',
@@ -363,6 +368,7 @@ const tr: typeof en = {
   settings: 'Ayarlar',
   shop: 'Mağaza',
   demo: 'Deneme modu',
+  europe: 'Avrupa’daymış gibi dene',
   demoNote: 'Test sürümlerine özel. Reklam yok, can ve ipuçları sınırsız, tüm bölümler açık.',
   livesLeft: '{n} can',
   livesFree: 'Sınırsız can',
@@ -613,6 +619,10 @@ const tr: typeof en = {
     ['Satın almalar', 'Ödemeler uygulama mağazan üzerinden güvenli bir şekilde gerçekleştirilir. Ödeme bilgilerine erişmeyiz.'],
   ],
   privacyAll: 'Gizlilik politikasının tamamı',
+  noticeBody: [
+    'Tıpatıp, Aegean Works tarafından yapıldı. İlerlemen cihazında, bulut kaydı açıksa kendi hesabında da saklanır.',
+    'Reklamları Google AdMob sunar. Reklam göstermek ve performanslarını ölçmek için cihaz kimliği ve yaklaşık konum gibi verileri işler.',
+  ],
   danger: 'Tehlikeli bölge',
   reset: 'İlerlemeyi sil',
   resetAsk: 'Bu hesaptaki tüm bölüm ilerlemen, puanların ve koleksiyonun silinsin mi?',

@@ -18,6 +18,7 @@ import { TEST_SHOP } from '../shop/ids';
 import { Btn, Drawer, Slab, Toggle } from '../ui/controls';
 import { Icon, type IconName } from '../ui/Icon';
 import { Presence } from '../ui/motion';
+import { PolicyLink } from '../ui/Notice';
 import { Txt } from '../ui/text';
 import { edgeOf, offColor, useTheme } from '../ui/theme';
 import type { Go } from './nav';
@@ -26,7 +27,6 @@ import { Page } from './Page';
 
 /** The public address, the same as in the privacy text. */
 const MAIL = 'aegeanworks.studio@gmail.com';
-const POLICY = 'https://tipatip-oyun.web.app/gizlilik';
 /** Only for what deletes something. Darker than the red of the pieces. */
 const RED = '#B3202E';
 
@@ -398,7 +398,8 @@ export function SettingsScreen({ go }: { go: Go }) {
     if (++taps.current >= 7) setSecret(true);
   };
   const [choices, setChoices] = useState<(() => void) | null>(null);
-  useEffect(() => void ads.choices().then((f) => setChoices(() => f)), []);
+  const look = () => void ads.choices().then((f) => setChoices(() => f));
+  useEffect(look, []);
   const flag = (label: string, k: 'numbers' | 'calm' | 'demo', note?: string) => <Flag label={label} note={note} value={v[k]} onPick={(x) => setSetting(k, x)} />;
   const [blocked, setBlocked] = useState(false);
   const notify = async (x: boolean) => {
@@ -444,6 +445,7 @@ export function SettingsScreen({ go }: { go: Go }) {
             <Tile label={s.writeUs} onPress={() => Linking.openURL(`mailto:${MAIL}?subject=${encodeURIComponent(`${s.game} ${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version ?? ''})`)}`).catch(() => {})} />
             {(v.lang === 'tr' || turkishHere()) && <Tile label={s.language} value={langs.find(([k]) => k === v.lang)![1]} onPress={() => setRead('lang')} />}
             {choices && <Tile label={s.adChoices} onPress={choices} />}
+            {DEMO && (secret || v.demo) && Platform.OS !== 'web' && <Tile label={s.europe} onPress={() => void ads.europe().then(look)} />}
           </View>
           <Danger>
             <Delete label={s.reset} onPress={() => setAsk('progress')} />
@@ -468,9 +470,7 @@ export function SettingsScreen({ go }: { go: Go }) {
                     <Txt>{text}</Txt>
                   </View>
                 ))}
-                <Pressable onPress={() => void Linking.openURL(POLICY).catch(() => {})} accessibilityRole="link" hitSlop={8} style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-                  <Txt style={{ textDecorationLine: 'underline' }}>{s.privacyAll}</Txt>
-                </Pressable>
+                <PolicyLink />
               </>
             )}
             {read === 'lang' &&

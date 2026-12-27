@@ -2,7 +2,7 @@
 import { type NativeModule, requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import mobileAds, { AdEventType, AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, InterstitialAd, MaxAdContentRating, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
+import mobileAds, { AdEventType, AdsConsent, AdsConsentDebugGeography, AdsConsentPrivacyOptionsRequirementStatus, InterstitialAd, MaxAdContentRating, RewardedAd, RewardedAdEventType, TestIds } from 'react-native-google-mobile-ads';
 import { music } from '../music';
 import type { AdKind, Ads } from './testAds';
 import { AD_UNITS, TEST_SHOP } from './ids';
@@ -27,11 +27,14 @@ const on = (ad: RewardedAd | InterstitialAd, type: AdEventType, f: () => void) =
 /** Our own module: AdMob makes up an id for each player of our apps unless it is told not to, and Apple may count that as tracking. */
 const ownId = requireOptionalNativeModule<NativeModule & { off(): Promise<void> }>('AdId');
 
+/** Pretends to be in Europe, where the consent form has to come up. */
+let abroad = false;
+
 let started: Promise<boolean> | null = null;
 function start(): Promise<boolean> {
   started ??= (async () => {
     // Without a network this fails; the choice from last time still counts.
-    const info = await AdsConsent.gatherConsent().catch(() => AdsConsent.getConsentInfo());
+    const info = await AdsConsent.gatherConsent(abroad ? { debugGeography: AdsConsentDebugGeography.EEA, forceTesting: true } : undefined).catch(() => AdsConsent.getConsentInfo());
     if (!info.canRequestAds) return false;
     await mobileAds().setRequestConfiguration({ maxAdContentRating: MaxAdContentRating.PG });
     // An iPhone takes this at any time, and the start already talks to Google. Android refuses it before the start.
@@ -104,5 +107,12 @@ export const ads: Ads = {
     const info = await AdsConsent.getConsentInfo().catch(() => null);
     if (info?.privacyOptionsRequirementStatus !== AdsConsentPrivacyOptionsRequirementStatus.REQUIRED) return null;
     return () => void AdsConsent.showPrivacyOptionsForm().catch(() => {});
+  },
+  europe: async () => {
+    abroad = true;
+    // Forgets an earlier answer, so that the form comes up again.
+    await AdsConsent.reset();
+    started = null;
+    await start();
   },
 };

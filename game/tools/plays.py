@@ -67,7 +67,7 @@ def day_save(day, row):
     now, d = int(time.time() * 1000), datetime.date.fromisoformat(day)
     before = lambda n: (d - datetime.timedelta(n)).isoformat()
     wallet = {'lives': 5, 'hints': 3, 'born': now - 9 * 86400000, 'seen': now, 'giftDay': before(1), 'giftRow': row, 'giftFrom': before(row), 'gifts': row}
-    return {'v': 1, 'solved': list(range(30)), 'asks': 9, 'askedAt': now, 'wallet': wallet}
+    return {'v': 1, 'seen': ['privacy'], 'solved': list(range(30)), 'asks': 9, 'askedAt': now, 'wallet': wallet}
 
 
 def over_save(day, row):
@@ -76,7 +76,7 @@ def over_save(day, row):
     before = [(datetime.date.fromisoformat(day) - datetime.timedelta(i + 1)).isoformat() for i in range(row)]
     save = day_save(day, 1)
     save['wallet']['giftDay'] = day
-    rules = ['match', 'turn', 'mirror', 'once', 'cut', 'bridge', 'lives', 'stone', 'both', 'order', 'layers', 'fifth']
+    rules = ['privacy', 'match', 'turn', 'mirror', 'once', 'cut', 'bridge', 'lives', 'stone', 'both', 'order', 'layers', 'fifth']
     return {**save, 'seen': rules, 'daily': {'day': day, 'game': game}, 'results': [{'day': d, 'score': 200, 'log': [1]} for d in before]}
 
 

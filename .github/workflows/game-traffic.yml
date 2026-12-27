@@ -16,8 +16,10 @@ concurrency:
 jobs:
   traffic:
     if: ${{ !github.event.repository.private }}
-    runs-on: macos-26
-    timeout-minutes: 120
+    # The arm64 Macs are faster but sometimes out of reach, so the slow ones try as well.
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
     defaults: { run: { working-directory: game } }
     env: { EXPO_PUBLIC_TEST_SHOP: '1' }
     steps:
@@ -29,7 +31,7 @@ jobs:
         id: built
         with:
           path: game/two
-          key: tipatip-traffic-${{ hashFiles('game/src/**', 'game/assets/**', 'game/modules/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
+          key: tipatip-traffic-${{ runner.arch }}-${{ hashFiles('game/src/**', 'game/assets/**', 'game/modules/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
       # Twice: as it is, and with the lines that turn the id off taken out, to have something to compare with.
       - name: Build both apps
         if: steps.built.outputs.cache-hit != 'true'
@@ -88,4 +90,4 @@ jobs:
           sort mitm.log | uniq -c | sort -rn | head -60
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: tipatip-traffic, path: "game/traffic.jsonl\ngame/iphone", retention-days: 14 }
+        with: { name: 'tipatip-traffic-${{ matrix.os }}', path: "game/traffic.jsonl\ngame/iphone", retention-days: 14 }

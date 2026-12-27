@@ -2,10 +2,8 @@ const { AndroidConfig, withAndroidManifest, withStringsXml } = require('expo/con
 
 /** One switch for a build that goes to a store. Everything else shows Google's test ads, because taps on live ads by ourselves can cost the AdMob account. */
 const STORE = process.env.STORE_BUILD === '1';
-/** AdMob app ids. They are not secret. The ad units are in src/shop/ids.ts. */
-const ADMOB_APP = STORE
-  ? { android: 'ca-app-pub-6304205947697272~4769743697', ios: 'ca-app-pub-6304205947697272~6226983959' }
-  : { android: 'ca-app-pub-3940256099942544~3347511713', ios: 'ca-app-pub-3940256099942544~1458002511' };
+/** AdMob app ids, in test builds too, so that they show our own consent form. They are not secret. The ad units are in src/shop/ids.ts. */
+const ADMOB_APP = { android: 'ca-app-pub-6304205947697272~4769743697', ios: 'ca-app-pub-6304205947697272~6226983959' };
 
 /** The project id from the Play Console, under Play Games Services. Not secret. Empty: Android saves nothing to the cloud. */
 const PLAY_GAMES_ID = '977713065557';

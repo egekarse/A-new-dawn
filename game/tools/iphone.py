@@ -53,6 +53,10 @@ class Phone:
         else:
             raise SystemExit('the driver did not start:\n' + open(f'{OUT}/driver-{kind}.txt').read()[-3000:])
         self.open()
+        # A new player is told about their data first.
+        self.find('^Got it$', wait=20)
+        self.shot('privacy')
+        self.press('^Got it$')
 
     def answers(self, seconds):
         end = time.time() + seconds
@@ -411,7 +415,8 @@ def play(kind, port):
         """Someone who played an older version gets this one."""
         save = p.stored(old_save(version))
         p.open()
-        # The first reward comes at once, because more than three levels are solved.
+        # Nobody was told about their data before version 7. The first reward comes right after, because more than three levels are solved.
+        p.press('^Got it$')
         p.find('^Day 1, ', wait=20)
         p.press('^Collect$', 1.5)
         p.find(r'^Levels\. 12 of')
