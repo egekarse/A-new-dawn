@@ -2,11 +2,10 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
-import { SvgXml } from 'react-native-svg';
 import { feel } from '../feel';
 import { play, ready } from '../sound';
 import type { SoundName } from '../soundFiles';
-import { ART, type ArtName } from './art';
+import type { ArtName } from './art';
 import { Art } from './Icon';
 import { useCalm } from './motion';
 
@@ -209,16 +208,11 @@ export function Chest({ size, at, kind = 'full', open = true, now = false, joy =
   );
 }
 
-/** Several layers as one picture, so that a card needs fewer of them. */
-const joined = (kind: ChestKind, at: number[]) =>
-  ART.chest2.slice(0, ART.chest2.indexOf('>') + 1) + at.map((i) => ART[LAYERS[kind][i]!].replace(/^<svg[^>]*>|<\/svg>$/g, '')).join('') + '</svg>';
-const PARTS = Object.fromEntries((Object.keys(LAYERS) as ChestKind[]).map((k) => [k, { back: joined(k, [0, 1]), front: joined(k, [6, 7]) }])) as Record<ChestKind, { back: string; front: string }>;
-
-function Bobbing({ xml, what, t, size, full, leap }: { leap: number; xml: string; what: number; t: SharedValue<number>; size: number; full: boolean }) {
+function Bobbing({ name, what, t, size, full, leap }: { leap: number; name: ArtName; what: number; t: SharedValue<number>; size: number; full: boolean }) {
   const move = useAnimatedStyle(() => styled(little(what, t.value, full, leap), size));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, move]}>
-      <SvgXml xml={xml} width={size} height={size} />
+      <Art name={name} size={size} />
     </Animated.View>
   );
 }
@@ -268,13 +262,13 @@ export const OpenChest = memo(function OpenChest({ kind, size, joy = 1, troupe }
   return (
     <Animated.View style={[{ width: size, height: size }, hopping]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={StyleSheet.absoluteFill}>
-        <SvgXml xml={PARTS[kind].back} width={size} height={size} />
+        <Art name={`${kind}Back`} size={size} />
       </View>
-      <Bobbing xml={ART[heart!]} what={1} t={t} size={size} full={full} leap={leap} />
-      {second && <Bobbing xml={ART[second]} what={3} t={t} size={size} full={full} leap={leap} />}
-      <Bobbing xml={ART[bulb!]} what={2} t={t} size={size} full={full} leap={leap} />
+      <Bobbing name={heart!} what={1} t={t} size={size} full={full} leap={leap} />
+      {second && <Bobbing name={second} what={3} t={t} size={size} full={full} leap={leap} />}
+      <Bobbing name={bulb!} what={2} t={t} size={size} full={full} leap={leap} />
       <View style={StyleSheet.absoluteFill}>
-        <SvgXml xml={PARTS[kind].front} width={size} height={size} />
+        <Art name={`${kind}Front`} size={size} />
       </View>
     </Animated.View>
   );

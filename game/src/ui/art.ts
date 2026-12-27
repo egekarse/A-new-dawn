@@ -38,4 +38,16 @@ export const ART = {
   chest8: '<svg viewBox="0 0 128 128" stroke-linecap="round" stroke-linejoin="round"><defs><linearGradient id="chest80" x1="0%" x2="25%" y1="0%" y2="100%"><stop stop-color="#FFE06A" offset="0"/><stop stop-color="#FFCD39" offset=".48"/><stop stop-color="#FFAD1A" offset="1"/></linearGradient></defs><rect x="48" y="74" width="32" height="29" rx="7" fill="#4F2099"/><rect x="48" y="71.9" width="32" height="27.6" rx="6.6" fill="#E3850E"/><rect x="48" y="68.5" width="32" height="27.6" rx="6.6" fill="url(#chest80)"/><g opacity="0.94"><path stroke="#FFFCAC" stroke-width="2.35" fill="none" d="M49 74.8Q49 69.6 54.2 69.6H73.8Q79 69.6 79 74.8"/></g><path fill="#6E390F" d="M62 83.2A4.75 4.75 0 1 1 66 83.2L67.5 89Q67.8 90.7 66.1 90.7H61.9Q60.2 90.7 60.5 89Z" fill-rule="evenodd"/></svg>',
 } as const;
 
-export type ArtName = keyof typeof ART;
+/** Several layers as one picture, for the open chests on the cards of the shop: back and front of each. */
+export const JOINED = {
+  starterBack: ['starter1', 'starter2'],
+  starterFront: ['starter7', 'starter8'],
+  smallBack: ['small1', 'small2'],
+  smallFront: ['small7', 'starter8'],
+  bigBack: ['big1', 'big2'],
+  bigFront: ['big7', 'big8'],
+  fullBack: ['chest1', 'chest2'],
+  fullFront: ['chest7', 'chest8'],
+} as const satisfies Record<string, readonly (keyof typeof ART)[]>;
+
+export type ArtName = keyof typeof ART | keyof typeof JOINED;
