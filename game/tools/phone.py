@@ -465,7 +465,28 @@ def keeps_playing():
 
 
 check('the home screen keeps playing', keeps_playing)
-check('settings', lambda: (tap(find('^Settings$')), time.sleep(1), shot('settings'), sh('input keyevent BACK'), time.sleep(0.8)))
+
+
+def settings():
+    """The bar of the music, pulled to its left end, stops it. A tap on its sign brings it back."""
+    tap(find('^Settings$'))
+    time.sleep(1)
+    shot('settings')
+    named = [n[2:] for n in nodes() if n[0] == 'Music']
+    # From left to right and down: the sign, the word, the bar.
+    sign, bar = min(named), max(named, key=lambda b: b[3])
+    y = (bar[1] + bar[3]) // 2
+    plays(True)
+    sh(f'input swipe {bar[2] - 40} {y} {bar[0] + 5} {y} 600')
+    plays(False)
+    shot('settings-quiet')
+    tap(sign)
+    plays(True)
+    sh('input keyevent BACK')
+    time.sleep(0.8)
+
+
+check('settings', settings)
 
 
 def reminders():
