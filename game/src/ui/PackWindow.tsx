@@ -2,7 +2,7 @@
  * The window of everything that is sold: what is in it and what it costs. Only its button starts a purchase. Once the store says that it
  * is paid, the chest opens, and what was in it flies into the counters. The wallet has it all before the first heart takes off.
  */
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,7 +22,7 @@ import { Art } from './Icon';
 import { Pop } from './juice';
 import { useCalm } from './motion';
 import { CHEST, JOY, SINGLE } from './PackIcon';
-import { GEM_MS, middleOf as middleOfShow, Show, SOAR, timesOf, type Box, type Gem } from './Show';
+import { GEM_MS, middleOf as middleOfShow, placeOf, Show, SOAR, timesOf, type Box, type Gem } from './Show';
 import { Txt } from './text';
 import { till } from './till';
 import { THEME, ThemeContext, useTheme } from './theme';
@@ -45,13 +45,14 @@ const WAIT_MS = 260;
 const FLY_MS = 620;
 const GAP_MS = 85;
 // The show around an opening chest is in Show.tsx. Here is what the joy of a pack (see PackIcon) means for the window.
-/** So many of a kind fly at most. The number beside them still arrives in full. */
-const MOST = [3, 4, 5, 5] as const;
 /** So many sparks appear, and so far the rays turn, in degrees. */
 const SPARKLE = [3, 4, 6, 8] as const;
 const TURN = [14, 30, 55, 95] as const;
 /** The way up to where they hang in the air. */
 const UP_MS = 520;
+/** Out of the big chest they wind their way up around each other. */
+const WIND_MS = 1250;
+const WIND_GAP_MS = 70;
 
 type Spot = { x: number; y: number };
 type Flyer = {
@@ -64,25 +65,50 @@ type Flyer = {
   bend: number;
   /** Before that it leaps out of the chest and hangs in the air. */
   hang?: Spot & { at: number };
+  /** Or it winds its way up around a line, to this height and this far from it. */
+  wind?: Spot & { r: number; phase: number };
+  /** It is the very one that lies in the chest, so it starts as large as it is there. */
+  own?: boolean;
 };
 
 /** Up out of the chest in a bow, and small into the counter. */
-function Fly({ f, aim }: { f: Flyer; aim: SharedValue<Spot> }) {
+const Fly = memo(function Fly({ f, aim }: { f: Flyer; aim: SharedValue<Spot> }) {
   const k = useSharedValue(0);
   const up = useSharedValue(f.hang ? 0 : 1);
   useEffect(() => {
     if (f.hang) up.value = withDelay(f.hang.at, withTiming(1, { duration: UP_MS, easing: Easing.out(Easing.back(1.5)) }));
-    k.value = withDelay(f.wait, withTiming(1, { duration: FLY_MS, easing: Easing.bezier(0.3, 0.1, 0.6, 1) }));
+    k.value = withDelay(f.wait, f.wind ? withTiming(1, { duration: WIND_MS, easing: Easing.linear }) : withTiming(1, { duration: FLY_MS, easing: Easing.bezier(0.3, 0.1, 0.6, 1) }));
   }, [k, up, f]);
   const move = useAnimatedStyle(() => {
     const q = k.value;
     const u = up.value;
     const to = aim.value;
+    if (f.wind) {
+      if (q <= 0 || q >= 1) return { opacity: 0, transform: [{ translateX: f.from.x }, { translateY: f.from.y }, { rotate: '0deg' }, { scale: 0.01 }] };
+      const rise = Math.min(1, q / 0.74);
+      const turn = f.wind.phase + rise * Math.PI * 3.6;
+      const out = Math.min(1, rise * 2.6);
+      // At the end the way to the counter takes over.
+      const p = Math.max(0, Math.min(1, (q - 0.6) / 0.4));
+      const go = p * p * (3 - 2 * p);
+      const x = f.from.x + (f.wind.x - f.from.x) * out + f.wind.r * out * Math.sin(turn);
+      const y = f.from.y + (f.wind.y - f.from.y) * rise;
+      const near = 1 + 0.3 * out * Math.cos(turn);
+      return {
+        opacity: 1,
+        transform: [
+          { translateX: x + (to.x - x) * go - f.size / 2 },
+          { translateY: y + (to.y - y) * go - f.size / 2 },
+          { rotate: `${22 * out * Math.sin(turn) * (1 - go)}deg` },
+          { scale: (f.own ? 1 : Math.min(1, 0.35 + q * 6)) * (near + (24 / f.size - near) * go) },
+        ],
+      };
+    }
     const a = f.hang ?? f.from;
     const from = { x: f.from.x + (a.x - f.from.x) * u, y: f.from.y + (a.y - f.from.y) * u };
     const over = { x: from.x + f.bend, y: to.y + (from.y - to.y) * 0.3 };
     const at = (p: number, b: number, c: number) => (1 - q) * (1 - q) * p + 2 * q * (1 - q) * b + q * q * c;
-    const big = f.hang ? Math.min(1.1, 0.3 + 0.7 * u) : Math.min(1, 0.45 + q * 5);
+    const big = f.own ? 1 : f.hang ? Math.min(1.1, 0.3 + 0.7 * u) : Math.min(1, 0.45 + q * 5);
     return {
       opacity: q >= 1 || (f.hang ? u <= 0 : q <= 0) ? 0 : 1,
       transform: [
@@ -98,7 +124,7 @@ function Fly({ f, aim }: { f: Flyer; aim: SharedValue<Spot> }) {
       <Art name={f.art} size={f.size} />
     </Animated.View>
   );
-}
+});
 
 /** Jumps a little each time `n` grows. */
 function Jump({ n, children }: { n: number; children: ReactNode }) {
@@ -129,7 +155,7 @@ const SPARKS = [
 
 /** The coloured upper half: the chest in rays of light, and sparks once it is open. */
 /** `away`: the chest is in the show, and here is only its shadow. */
-function Stage({ id, size, open, now, away, line }: { id: ProductId; size: number; open: boolean; now: boolean; away: boolean; line: string }) {
+function Stage({ id, size, open, now, away, empty, line }: { id: ProductId; size: number; open: boolean; now: boolean; away: boolean; empty: boolean; line: string }) {
   const t = useTheme();
   const calm = useCalm();
   const kind = CHEST[id];
@@ -163,7 +189,7 @@ function Stage({ id, size, open, now, away, line }: { id: ProductId; size: numbe
               <Ellipse cx={64} cy={119} rx={56} ry={6} fill={FACE[id][1]} fillOpacity={0.7} />
             </Svg>
             <View style={{ opacity: away ? 0 : 1 }}>
-              <Chest kind={kind} size={size} at={0} open={now} now={now} sound={null} />
+              <Chest kind={kind} size={size} at={0} open={now} now={now} sound={null} empty={empty} />
             </View>
           </>
         ) : (
@@ -234,18 +260,23 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
   const heartAt = useSharedValue<Spot>({ x: 0, y: 0 });
   const hintAt = useSharedValue<Spot>({ x: 0, y: 0 });
   /** The chest is out of the window and opens in front of everything. */
-  const [show, setShow] = useState<{ box: Box; ms: number } | null>(null);
+  const [show, setShow] = useState<{ box: Box; ms: number; gone: { heart: number; hint: number } } | null>(null);
+  /** What was in the chest has left it. */
+  const [flown, setFlown] = useState(false);
   const joy: Joy = JOY[id];
   /** What the fullest chest shows one by one. */
-  const gems: Gem[] =
-    joy === 3
+  const gems = useMemo<Gem[]>(
+    () =>
+      joy === 3
       ? [
           { art: 'heart', text: fill(s.plusLives, { n: p.lives ?? 0 }), color: t.card[1]! },
           { art: 'hint', text: fill(s.plusHints, { n: p.hints ?? 0 }), color: t.card[5]! },
           { art: 'time', text: fill(s.hours, { n: p.hours ?? 0 }), color: t.card[4]! },
           { art: 'adfree', text: s.packs.no_ads, color: t.card[3]! },
         ]
-      : [];
+      : [],
+    [joy, p, s, t],
+  );
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const layer = useRef<ComponentRef<typeof View>>(null);
   const stage = useRef<ComponentRef<typeof View>>(null);
@@ -287,38 +318,65 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     const box: Box = { x: c.x + c.w / 2 - size / 2 - o.x, y: c.y + 62 - o.y, size };
     const time = timesOf(joy, gems.length);
     const high = middleOfShow(o.w, o.h).gem;
+    const chest = kind ? placeOf(joy, box, o.w, o.h) : { x: box.x + size / 2, y: box.y + size / 2, size };
     const lie = kind ? inChest(kind) : { heart: [64, 64], hint: [64, 64] };
-    const from = (what: 'heart' | 'hint') => ({ x: box.x + (lie[what][0]! / 128) * size, y: box.y + ((lie[what][1]! - (kind ? 12 : 0)) / 128) * size });
-    const fountain = kind && (joy === 1 || joy === 2);
+    const from = (what: 'heart' | 'hint') => ({ x: chest.x + (lie[what][0]! / 128 - 0.5) * chest.size, y: chest.y + (lie[what][1]! / 128 - 0.5) * chest.size });
+    // Everything that was paid for flies, one by one. The last of each kind is the one that lies in the chest.
+    const order = [...Array.from({ length: p.lives ?? 0 }, (_, i) => ({ art: 'heart' as const, i, n: p.lives! })), ...Array.from({ length: p.hints ?? 0 }, (_, i) => ({ art: 'hint' as const, i, n: p.hints! }))];
+    // Two kinds wind around each other, so they take turns.
+    if (joy === 2) order.sort((a, b) => (a.i + 0.5) / a.n - (b.i + 0.5) / b.n);
+    const gone = { heart: gems.length ? time.gem[0]! : Infinity, hint: gems.length ? time.gem[1]! : Infinity };
     const list: Flyer[] = [];
-    const add = (art: ArtName, what: 'heart' | 'hint', n: number, land: (share: number) => Partial<Wallet>) => {
-      const many = Math.min(MOST[joy], n);
-      // The fullest chest has shown each of them large, and from there they leave.
-      const gem = gems.findIndex((g) => g.art === art);
-      for (let i = 1; i <= many; i++) {
-        const nth = list.length;
-        const wait = gem >= 0 ? time.gem[gem]! + GEM_MS - 130 + (i - 1) * 70 : (kind ? time.leave + (fountain ? UP_MS + 160 : 0) : WAIT_MS + 240) + nth * GAP_MS;
-        const bend = ((i % 3) - 1) * 44 + (what === 'heart' ? -26 : 18);
-        const wide = Math.min(joy > 1 ? 62 : 56, (o.w - 40) / many);
-        const place = (i - (many + 1) / 2) * wide;
-        const hang = fountain ? { x: box.x + size / 2 + place, y: box.y - size * (what === 'heart' ? (joy > 1 ? 1.02 : 0.72) : joy > 1 ? 0.58 : 0.34) + Math.abs(place) * 0.22, at: time.light + 40 + nth * 45 } : undefined;
-        list.push({ art, from: gem >= 0 ? { x: high.x, y: high.y } : from(what), to: what, size: size * (joy > 1 ? 0.38 : 0.34), wait, bend, hang });
-        later(() => {
-          const was = till.now();
-          if (was) till.put({ ...was, ...land(i / many) });
-          setLanded((q) => (what === 'heart' ? { ...q, lives: q.lives + 1 } : { ...q, hints: q.hints + 1 }));
-          feel.tick();
-        }, wait + FLY_MS);
-      }
-    };
-    add('heart', 'heart', p.lives ?? 0, (k) => ({ lives: before.lives + Math.round(p.lives! * k) }));
-    add('hint', 'hint', p.hints ?? 0, (k) => ({ hints: before.hints + Math.round(p.hints! * k) }));
-    if (p.hours) add('time', 'heart', 1, () => ({ freeUntil: getData().wallet.freeUntil }));
+    const lands: { at: number; what: 'heart' | 'hint'; wallet: Partial<Wallet> }[] = [];
+    order.forEach(({ art, i, n }, nth) => {
+      const heart = art === 'heart';
+      const own = !!kind && joy < 3 && i === n - 1;
+      const f: Flyer = { art, from: from(art), to: art, size: size * 0.34, wait: 0, bend: ((i % 3) - 1) * 44 + (heart ? -26 : 18), own };
+      let way = FLY_MS;
+      if (joy === 3) {
+        // While it is shown large, they pour out of it.
+        f.from = high;
+        f.wait = time.gem[heart ? 0 : 1]! + 330 + i * (520 / n);
+        f.bend = ((i % 5) - 2) * 46;
+      } else if (joy === 2) {
+        way = WIND_MS;
+        f.size = size * 0.32;
+        f.wait = time.light + 420 + nth * WIND_GAP_MS;
+        f.wind = { x: chest.x, y: Math.max(o.h * 0.13, chest.y - chest.size * 1.45), r: Math.min(o.w * 0.3, chest.size * 0.52), phase: heart ? 0 : Math.PI };
+      } else if (joy === 1) {
+        const place = (i - (n - 1) / 2) * Math.min(56, (o.w - 40) / n);
+        // The one in the chest first has to come up in it.
+        f.hang = { x: chest.x + place, y: box.y - size * (heart ? 0.72 : 0.34) + Math.abs(place) * 0.22, at: own ? time.open + (heart ? 580 : 760) : time.light + 40 + nth * 45 };
+        f.wait = time.light + 1080 + nth * GAP_MS;
+      } else f.wait = kind ? time.leave + nth * GAP_MS : WAIT_MS + 240 + i * 2 * GAP_MS;
+      if (own) gone[art] = f.hang?.at ?? f.wait;
+      list.push(f);
+      lands.push({ at: f.wait + way, what: art, wallet: heart ? { lives: before.lives + i + 1 } : { hints: before.hints + i + 1 } });
+    });
+    if (p.hours) {
+      const wait = time.gem[2]! + GEM_MS - 130;
+      list.push({ art: 'time', from: high, to: 'heart', size: size * 0.38, wait, bend: -26 });
+      lands.push({ at: wait + FLY_MS, what: 'heart', wallet: { freeUntil: getData().wallet.freeUntil } });
+    }
+    let felt = 0;
+    for (const q of lands) {
+      // Not more often than a finger can tell apart.
+      const tick = q.at - felt >= 80;
+      if (tick) felt = q.at;
+      later(() => {
+        const was = till.now();
+        if (was) till.put({ ...was, ...q.wallet });
+        if (!tick) return;
+        setLanded((v) => (q.what === 'heart' ? { ...v, lives: v.lives + 1 } : { ...v, hints: v.hints + 1 }));
+        feel.tick();
+      }, q.at);
+    }
     setFlyers(list);
-    const end = Math.max(list[list.length - 1]!.wait + FLY_MS, joy === 3 ? time.leave : 0) + (kind ? 340 : 120);
-    if (kind) setShow({ box, ms: end });
+    const end = Math.max(...lands.map((q) => q.at), joy === 3 ? time.leave : 0) + (kind ? 340 : 120);
+    if (kind) setShow({ box, ms: end, gone });
+    setFlown(!!kind);
     // The fullest chest has its sounds with what it shows.
-    if (joy < 3) later(() => play(SOAR[joy]), list[0]!.wait);
+    if (joy < 3) later(() => play(SOAR[joy]), Math.min(...list.map((f) => f.wait)));
     later(finish, end + 20);
   };
 
@@ -366,7 +424,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
       {/* A touch beside the window first brings what is still on its way. */}
       <Sheet title={s.packs[id]} tone={t.card[PLATE[id]]} onClose={step === 'open' ? finish : onClose}>
         <Pressable ref={stage} disabled={step !== 'open'} onPress={finish} accessible={false} style={{ marginHorizontal: -22, marginTop: -44 }}>
-          <Stage id={id} size={size} open={sold} now={step === 'had'} away={!!show} line={line} />
+          <Stage id={id} size={size} open={sold} now={step === 'had'} away={!!show} empty={flown} line={line} />
         </Pressable>
         {(p.lives || p.hints) && (
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 2 }}>
@@ -412,7 +470,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
       </Sheet>
       {step === 'open' && (
         <View ref={layer} collapsable={false} pointerEvents={joy === 3 ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { zIndex: 55 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {show && kind && <Show kind={kind} joy={joy} box={show.box} gems={gems} ms={show.ms} />}
+          {show && kind && <Show kind={kind} joy={joy} box={show.box} gems={gems} ms={show.ms} gone={show.gone} />}
           {/* The same place as in the head of a page, so in the shop the counters seem to light up. */}
           <ThemeContext.Provider value={THEME}>
             <View style={{ position: 'absolute', top: inset.top + 10, left: inset.left, right: inset.right, alignItems: 'center' }}>

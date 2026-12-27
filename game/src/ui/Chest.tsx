@@ -149,8 +149,16 @@ function useRounds(on: boolean, ms: number, first: number, rest: number) {
   return t;
 }
 
-function Layer({ name, i, t, size, full }: { name: ArtName; i: number; t: SharedValue<number>; size: number; full: boolean }) {
-  const move = useAnimatedStyle(() => styled(pose(i, t.value, full), size));
+/** What lies in the chest is gone from it at these moments of `clock`, because then it flies away itself. */
+export type Gone = { clock: SharedValue<number>; heart: number; hint: number };
+
+function Layer({ name, i, t, size, full, gone }: { name: ArtName; i: number; t: SharedValue<number>; size: number; full: boolean; gone?: Gone }) {
+  const clock = gone?.clock;
+  const until = !gone || i < 3 || i > 5 ? Infinity : i === 5 ? gone.hint : gone.heart;
+  const move = useAnimatedStyle(() => {
+    const p = pose(i, t.value, full);
+    return styled(clock && clock.value >= until ? { ...p, alpha: 0 } : p, size);
+  });
   return (
     <Animated.View style={[StyleSheet.absoluteFill, move]}>
       <Art name={name} size={size} />
@@ -163,7 +171,7 @@ function Layer({ name, i, t, size, full }: { name: ArtName; i: number; t: Shared
  * With a `joy` it shakes first, so it opens `leadOf(joy)` ms later. What else happens around it is in Show.tsx.
  * With less motion it neither rattles nor moves: it is shut, and then it is open. `now` skips what is left of the way.
  */
-export function Chest({ size, at, kind = 'full', open = true, now = false, joy, sound = 'chest' }: { size: number; at: number; joy?: Joy; kind?: ChestKind; open?: boolean; now?: boolean; /** null: whoever shows it makes the sound. */ sound?: SoundName | null }) {
+export function Chest({ size, at, kind = 'full', open = true, now = false, joy, sound = 'chest', gone, empty = false }: { gone?: Gone; /** All that was in it has flown away. */ empty?: boolean; size: number; at: number; joy?: Joy; kind?: ChestKind; open?: boolean; now?: boolean; /** null: whoever shows it makes the sound. */ sound?: SoundName | null }) {
   const calm = useCalm();
   const t = useSharedValue(calm && open ? CHEST_MS : 0);
   const shake = useRounds(!open, RATTLE_MS, 900, 2400);
@@ -205,7 +213,7 @@ export function Chest({ size, at, kind = 'full', open = true, now = false, joy, 
     <View style={{ width: size, height: size, alignSelf: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Animated.View style={[StyleSheet.absoluteFill, rock]}>
         <Animated.View style={[StyleSheet.absoluteFill, move]}>
-          {LAYERS[kind].map((name, i) => name && <Layer key={name} name={name} i={i} t={t} size={size} full={kind === 'full'} />)}
+          {LAYERS[kind].map((name, i) => name && !(empty && i > 2 && i < 6) && <Layer key={name} name={name} i={i} t={t} size={size} full={kind === 'full'} gone={gone} />)}
         </Animated.View>
       </Animated.View>
     </View>
