@@ -4,8 +4,8 @@
  */
 import { REWARDS } from '../shop/rules';
 
-export type NoteKey = 'daily' | 'daily2' | 'streak' | 'lives' | 'level' | 'best' | 'album' | 'coffee' | 'where' | 'turn' | 'scissors' | 'twins' | 'fingers' | 'break' | 'offer' | 'reward' | 'again' | 'chest';
-export type Note = { at: number; key: NoteKey; to: 'home' | 'daily' | 'levels' | 'endless' | 'album' | 'shop'; n?: number; /** Which of the seven rewards waits. */ reward?: number };
+export type NoteKey = 'daily' | 'streak' | 'lives' | 'level' | 'best' | 'album' | 'coffee' | 'where' | 'turn' | 'scissors' | 'twins' | 'fingers' | 'break' | 'offer' | 'reward' | 'again' | 'chest';
+export type Note = { at: number; key: NoteKey; to: 'home' | 'daily' | 'levels' | 'endless' | 'album' | 'shop'; n?: number };
 
 export type State = {
   now: number;
@@ -40,10 +40,9 @@ const SPANS = [
 /** The reward of a day the player has not been here yet. It takes the place of another reminder, so there are still two a day. */
 function rewardOn(r: State['reward'], day: number): Omit<Note, 'at'> | null {
   if (!r || day < r.day) return null;
-  if (day === r.day) return { key: REWARDS[r.n - 1]!.chest ? 'chest' : 'reward', to: 'home', reward: r.n };
-  // From then on it is the first one again. Said once in a friendly way, and then only every third day, because it stays the same.
-  const late = day - r.day - 1;
-  return late % 3 ? null : { key: late || r.n === 1 ? 'reward' : 'again', to: 'home', reward: 1 };
+  if (day === r.day) return { key: REWARDS[r.n - 1]!.chest ? 'chest' : 'reward', to: 'home' };
+  // From then on a friendly call to come back, and only every third day, because it stays the same.
+  return (day - r.day - 1) % 3 ? null : { key: 'again', to: 'home' };
 }
 
 const at = (now: number, day: number, hour: number) => {
@@ -62,19 +61,20 @@ export function plan(s: State, rand: () => number = Math.random): Note[] {
       { key: 'twins', to: 'home' },
       { key: 'fingers', to: 'home' },
       { key: 'break', to: 'levels' },
+      // Twice as often as the others.
       { key: 'daily', to: 'daily' },
-      { key: 'daily2', to: 'daily' },
+      { key: 'daily', to: 'daily' },
     ];
     if (s.level !== null) pool.push({ key: 'level', to: 'levels', n: s.level });
     if (s.best) pool.push({ key: 'best', to: 'endless', n: s.best });
     if (s.missing) pool.push({ key: 'album', to: 'album', n: s.missing });
     let bag: typeof pool = [];
     let last = '';
-    /** Every text comes up once before any comes back, and never twice in a row. */
+    /** Everything comes up once before anything comes back, and never twice in a row. */
     const draw = () => {
-      if (!bag.length) bag = [...pool];
+      if (bag.every((n) => n.key === last)) bag.push(...pool);
       let i = Math.floor(rand() * bag.length);
-      if (bag[i]!.key === last) i = (i + 1) % bag.length;
+      while (bag[i]!.key === last) i = (i + 1) % bag.length;
       const [n] = bag.splice(i, 1);
       last = n!.key;
       return n!;

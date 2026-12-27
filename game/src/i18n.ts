@@ -1,6 +1,7 @@
 import { getCalendars, getLocales } from 'expo-localization';
 import type { LessonId } from './data/lessons';
 import type { NoteKey } from './remind/plan';
+import type { Kind } from './remind/texts';
 import { getData, useStore } from './store';
 
 /** What the packs are called, here and in every text that names them. */
@@ -104,9 +105,8 @@ const en = {
   phoneSettings: 'Open device settings',
   remindTry: 'Send a notification in 10 seconds (test)',
   /** Title and text of each reminder. n and t are filled in by remind.native.ts. */
+  /** The reminders of the daily reward and the daily puzzle have their texts in remind/texts.ts. */
   notes: {
-    daily: ['Ready for today’s puzzle?', 'Same pieces for everyone. How high can you score?'],
-    daily2: ['Your daily puzzle is ready!', 'How high can you score today?'],
     streak: ['{n}-day streak', 'Finish today’s puzzle to keep your streak going.'],
     lives: ['Your lives are full!', 'Level {n} is waiting for you.'],
     level: ['Ready for Level {n}?', 'Find the perfect match!'],
@@ -120,10 +120,7 @@ const en = {
     fingers: ['Just one more level?', 'Your next puzzle is waiting.'],
     break: ['Stuck on a level?', 'Try looking at it from a new angle.'],
     offer: [`${PACKS_EN.ultimate} offer ends soon!`, '15 lives, 20 hints and no ads between levels. Offer ends at {t}.'],
-    reward: ['Your daily reward is ready!', 'Today’s reward: {what}'],
-    chest: ['The big chest is waiting for you!', 'Day 7 brings lives, hints and unlimited lives.'],
-    again: ['A new week of rewards', 'Your first reward is waiting: {what}'],
-  } as Record<NoteKey, [string, string]>,
+  } as Record<Exclude<NoteKey, Kind>, [string, string]>,
   newRule: 'New',
   gotIt: 'Got it',
   lessons: {
@@ -454,8 +451,6 @@ const tr: typeof en = {
   phoneSettings: 'Cihaz ayarlarını aç',
   remindTry: '10 saniye sonra bildirim gönder (test)',
   notes: {
-    daily: ['Bugünkü bulmacaya hazır mısın?', 'Herkes aynı parçalarla oynuyor. Bugün kaç puan toplayabilirsin?'],
-    daily2: ['Günlük bulmacan hazır!', 'Bakalım bugün kaç puan toplayacaksın!'],
     streak: ['{n} günlük seri', 'Bugünkü bulmacayı tamamla, serini sürdür!'],
     lives: ['Canların doldu!', '{n}. bölüm seni bekliyor.'],
     level: ['{n}. bölüme hazır mısın?', 'Tıpatıp aynı şekilleri bul!'],
@@ -469,9 +464,6 @@ const tr: typeof en = {
     fingers: ['Bir bölüm daha?', 'Sıradaki bulmacan seni bekliyor.'],
     break: ['Bir bölümde mi takıldın?', 'Bir de farklı açıdan bakmayı dene.'],
     offer: [`${PACKS_TR.ultimate} fırsatı bitiyor!`, '15 can, 20 ipucu ve reklamsız bölüm geçişleri! Teklif bitişi: {t}.'],
-    reward: ['Günlük ödülün hazır!', 'Bugünkü ödülün: {what}'],
-    chest: ['Büyük sandık seni bekliyor!', '7. günün sandığında can, ipucu ve sınırsız can var.'],
-    again: ['Yeni bir ödül haftası', 'İlk ödülün seni bekliyor: {what}'],
   },
   newRule: 'Yeni',
   gotIt: 'Anladım',

@@ -487,12 +487,12 @@ def reminders():
     sh('input keyevent HOME')
     for _ in range(12):
         time.sleep(5)
-        if 'Ready for today' in sh('dumpsys notification --noredact'):
+        if 'Your daily puzzle is ready!' in sh('dumpsys notification --noredact'):
             break
     sh('cmd statusbar expand-notifications')
     time.sleep(2)
     shot('reminder')
-    tap(find('Ready for today'))
+    tap(find('Your daily puzzle is ready!'))
     time.sleep(3)
     shot('reminder-opened')
     find('^Calendar$')
@@ -750,6 +750,9 @@ def reward_reminder():
     """Day 4 was taken today, so tomorrow the phone tells of day 5. The clock goes on by a day, and a tap opens that reward."""
     sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
     day = sh('date +%F').strip()
+    # One of the texts of this kind, by chance.
+    texts = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../src/remind/texts.ts'), encoding='utf-8').read()
+    rewards = re.findall(r"en: '([^']+)'", texts.split('  reward: [')[1].split('],')[0])
     save = day_save(day, 4)
     save['wallet']['giftDay'] = day
     stored({**save, 'settings': {'remind': True, 'lang': 'en'}})
@@ -763,13 +766,13 @@ def reward_reminder():
     print('    the phone says', sh('date').strip())
     for _ in range(18):
         time.sleep(5)
-        if 'Your daily reward is ready!' in sh('dumpsys notification --noredact'):
+        said = sh('dumpsys notification --noredact')
+        if any(t in said for t in rewards):
             break
     sh('cmd statusbar expand-notifications')
     time.sleep(2)
     shot('reward-reminder')
-    find('^Today.s reward: 2 hints$')
-    tap(find('^Your daily reward is ready!$'))
+    tap(find('^(' + '|'.join(map(re.escape, rewards)) + ')$'))
     time.sleep(4)
     find('^Day 5, ', wait=15)
     shot('reward-reminder-opened')

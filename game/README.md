@@ -103,7 +103,7 @@ An ad between levels needs three finished levels and four minutes since the last
 
 ## Reminders
 
-`src/remind/plan.ts` decides what is sent and when, with tests: two a day at random times between 10:00 and 21:30 local time, for the next 14 days, one of them about the daily reward while it waits, and one shortly before an open Ultimate offer ends. The phone's own scheduler sends them, so there is no push server. Everything is planned again whenever the game is opened or left, which also takes back what is no longer true. The game asks once someone has solved eight levels, a second time a week later, and never again. Reminders and offers have a switch each, because Apple wants consent for promotions (guideline 4.5.4).
+`src/remind/plan.ts` decides what is sent and when, with tests: two a day at random times between 10:00 and 21:30 local time, for the next 14 days, one of them about the daily reward while it waits, and one shortly before an open Ultimate offer ends. The texts of the daily reward and the daily puzzle are in `src/remind/texts.ts`, one line each, picked by chance and never the same twice in a row. The phone's own scheduler sends them, so there is no push server. Everything is planned again whenever the game is opened or left, which also takes back what is no longer true. The game asks once someone has solved eight levels, a second time a week later, and never again. Reminders and offers have a switch each, because Apple wants consent for promotions (guideline 4.5.4).
 
 ## Saving to the player's account
 
