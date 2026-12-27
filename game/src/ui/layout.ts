@@ -11,7 +11,7 @@ export type GameLayout = {
   /** Score or tip, then the used shapes. */
   info: Rect;
   tray: Rect;
-  /** The round help buttons below the tray. Null where they would make the board smaller: then they stand in the header. */
+  /** The round help buttons below the tray. Null on low screens, where they stand in the header. */
   help: Rect | null;
   /** The scissors right above the board. Null where they would make the board much smaller, and beside a board: then they stand next to the title. */
   tool: Rect | null;
@@ -24,6 +24,8 @@ const GAP = 12;
 const HEAD = 48;
 /** A round button with its word. */
 const HELP = 86;
+/** On a screen lower than this the board would lose a quarter of its size to the help buttons. */
+const TALL = 640;
 /** The scissors and the air below them. */
 const TOOL = 46;
 const TOOL_AIR = 10;
@@ -42,11 +44,15 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
   const h = bottom - top;
   const all = h - HEAD - infoMin - GAP * 3;
   // Below: the tray is 3 cells high at rest scale, plus air.
-  const fit = (room: number) => Math.floor(Math.min(w / cols, 96, room / (rows + 2.1)));
+  const fit = (room: number, air = 2.1) => Math.floor(Math.min(w / cols, 96, room / (rows + air)));
   const most = fit(all);
   const over = tool && fit(all - TOOL - TOOL_AIR) >= most * 0.88 ? TOOL + TOOL_AIR : 0;
   const below = fit(all - over);
-  const low = helps && fit(all - over - HELP - GAP) >= below * 0.95;
+  // Above the help buttons the tray gets only as high as its pieces are, which the width of their places limits too. Five or more lie in two rows.
+  const snug = slots > 4 ? 2.8 : slots > 3 ? 2 : Math.max(1.65, Math.min(2, cols / slots));
+  const under = fit(all - over - HELP - GAP, snug);
+  // It goes by the screen alone, so that the buttons don't change their place from one level to the next.
+  const low = helps && h >= TALL;
   const free = all - over - (low ? HELP + GAP : 0);
   // Beside: five header buttons, one of them wide, need this much.
   const panelMin = 286;
@@ -54,7 +60,7 @@ export function gameLayout(W: number, H: number, inset: EdgeInsets, cols: number
   const wide = beside > most;
 
   if (!wide) {
-    const u = low ? fit(free) : below;
+    const u = low ? under : below;
     const bw = u * cols;
     const bh = u * rows;
     const trayH = Math.min(free - bh, u * 2.9);

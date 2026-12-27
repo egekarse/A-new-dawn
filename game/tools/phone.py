@@ -154,7 +154,11 @@ def daily(density):
     """Plays today's whole daily game, over its first stone, and looks it up in the calendar."""
     moves, score, pairs = daily_game(sh('date +%F').strip())
     tap(find(r'^Daily\.'))
+    # A window says first how many pieces there are.
     time.sleep(1.5)
+    shot('daily-intro')
+    tap(find('^Start$'))
+    time.sleep(1)
     screen = nodes()
     counting = stone = warned = False
     for slot, kind, dealt, cells in moves:

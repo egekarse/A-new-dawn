@@ -82,6 +82,8 @@ export function mix(a: string, b: string, k: number): string {
 }
 /** The cut edge of the paper, seen under the face. */
 export const edgeOf = (color: string) => mix(color, '#24204A', 0.22);
+/** The outline of the name on the home screen. */
+export const inkOf = (color: string) => mix(color, '#000000', 0.48);
 
 export const ThemeContext = createContext<Theme>(THEME);
 export const useTheme = () => useContext(ThemeContext);

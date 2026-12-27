@@ -362,9 +362,10 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <IconBtn name="back" label={s.back} onPress={() => go({ name: 'levels' })} />
         <View style={{ flex: 1 }} />
+        {layout.help && limited && <Lives onPress={toShop} />}
         <IconBtn name="restart" label={s.restart} disabled={!c.past.length || won || (limited && failed)} onPress={() => (limited ? setSheet('restart') : startOver())} />
         <IconBtn name="help" label={s.rules} onPress={() => setRules(true)} />
-        {layout.help ? limited && <Lives onPress={toShop} /> : helps(true)}
+        {!layout.help && helps(true)}
       </View>
       {layout.help && !won && <View style={{ position: 'absolute', left: layout.help.x, top: layout.help.y, width: layout.help.w, height: layout.help.h, flexDirection: 'row', justifyContent: 'center', gap: 36 }}>{helps(false)}</View>}
       <View style={{ position: 'absolute', left: layout.info.x, top: layout.info.y, width: layout.info.w, height: layout.info.h }}>

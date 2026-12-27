@@ -214,7 +214,7 @@ function Vibration({ color }: { color: string }) {
 }
 
 /** A small key that leads somewhere. Two stand side by side. */
-function Tile({ label, value, onPress }: { label: string; value?: string; onPress: () => void }) {
+function Tile({ label, onPress }: { label: string; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable
@@ -223,7 +223,7 @@ function Tile({ label, value, onPress }: { label: string; value?: string; onPres
         onPress();
       }}
       accessibilityRole="button"
-      accessibilityLabel={value ? `${label}, ${value}` : label}
+      accessibilityLabel={label}
       style={{ flexGrow: 1, flexBasis: '46%' }}
     >
       {({ pressed }) => (
@@ -231,7 +231,6 @@ function Tile({ label, value, onPress }: { label: string; value?: string; onPres
           <Txt kind="button" style={{ flex: 1, fontSize: 15.5 }}>
             {label}
           </Txt>
-          {value && <Txt kind="small" style={{ fontSize: 15 }}>{value}</Txt>}
           <Icon name="next" size={16} color={t.soft} />
         </Slab>
       )}
@@ -442,7 +441,7 @@ export function SettingsScreen({ go }: { go: Go }) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Tile label={s.howTo} onPress={() => setRules(true)} />
             <Tile label={s.writeUs} onPress={() => Linking.openURL(`mailto:${MAIL}?subject=${encodeURIComponent(`${s.game} ${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version ?? ''})`)}`).catch(() => {})} />
-            {(v.lang === 'tr' || turkishHere()) && <Tile label={s.language} value={langs.find(([k]) => k === v.lang)![1]} onPress={() => setRead('lang')} />}
+            {(v.lang === 'tr' || turkishHere()) && <Tile label={s.language} onPress={() => setRead('lang')} />}
             <Tile label={s.legal} onPress={() => setRead('legal')} />
             {/* Google wants this one visible where it is needed, so it does not hide behind the key before it. */}
             {choices && <Tile label={s.adChoices} onPress={choices} />}

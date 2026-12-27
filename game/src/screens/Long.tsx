@@ -23,7 +23,7 @@ import { useGiftText } from '../ui/Gifts';
 import { GiftTime } from '../ui/GiftTime';
 import { Strip } from '../ui/Strip';
 import { MEET_MS } from '../ui/Board';
-import { Art } from '../ui/Icon';
+import { Art, DayIcon } from '../ui/Icon';
 import { Climb, Gold, Pop } from '../ui/juice';
 import { Burst } from '../ui/Medal';
 import { useHover } from '../ui/hover';
@@ -42,10 +42,12 @@ const JOINS = CLIMB.delay + CLIMB.ms;
 
 const newSeed = () => (Date.now() ^ (Math.random() * 2 ** 31)) | 0;
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, big }: { label: string; value: string; big?: boolean }) {
   return (
     <View style={{ flex: 1, alignItems: 'center' }}>
-      <Txt kind="title">{value}</Txt>
+      <Txt kind="title" style={big && { fontSize: 40, lineHeight: 48 }}>
+        {value}
+      </Txt>
       <Txt kind="small" center>
         {label}
       </Txt>
@@ -58,6 +60,8 @@ type Lesson = 'usedNow' | 'growIt' | 'cutEarned' | 'stoneLeft';
 const stones = (g: Game) => g.cells.filter((c) => c === STONE).length;
 
 /** What someone has to know for the first move, if they came here before the levels taught it. */
+/** From here on the count of the pieces that are left is red. */
+const LAST_PIECES = 5;
 const firstRule = () => (['match', 'turn'] as const).find((id) => !knows(id, getData())) ?? null;
 
 /** Explains a rule in the moment it first matters, twice at most, and only until the next move. */
@@ -216,6 +220,8 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   /** What the bar under the score fills up to. */
   const target = daily ? (goal ?? 0) : record.best;
   const firstTime = best === 0 && results.length === 0 && g.placed < 2;
+  /** Says before the first move that a daily puzzle has an end. */
+  const [intro, setIntro] = useState(daily && g.placed === 0);
   const [card, setCard] = useState<LessonId | null>(() => (g.placed === 0 ? firstRule() : null));
   // Everyone starts with two cuts, so the scissors may be picked up before one is earned.
   useEffect(() => {
@@ -265,7 +271,18 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
               <View style={{ flex: 1 }}>
                 <Climb to={g.score} delay={MEET_MS} label={`${s.score} ${g.score}`} />
               </View>
-              <Txt kind="small">{daily ? [goal && (met ? s.goalMet : fill(s.goal, { n: goal })), fill(s.piecesLeft, { n: left })].filter(Boolean).join(' · ') : best > 0 ? fill(s.best, { n: num(Math.max(best, g.score), lang) }) : ''}</Txt>
+              {daily ? (
+                <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                  {goal !== null && <Txt kind="small">{met ? s.goalMet : fill(s.goal, { n: goal })}</Txt>}
+                  <View style={{ borderRadius: 13, paddingHorizontal: 11, paddingVertical: 2, backgroundColor: t.card[left > LAST_PIECES ? 5 : 1] }}>
+                    <Txt kind="small" color={t.onPaper} maxFontSizeMultiplier={1.15} style={{ fontSize: 15, lineHeight: 21 }}>
+                      {fill(s.piecesLeft, { n: left })}
+                    </Txt>
+                  </View>
+                </View>
+              ) : (
+                <Txt kind="small">{best > 0 ? fill(s.best, { n: num(Math.max(best, g.score), lang) }) : ''}</Txt>
+              )}
             </>
           )}
         </View>
@@ -274,7 +291,19 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
       </View>
       <Table c={c} layout={layout} />
       <Rules open={rules} onClose={() => setRules(false)} />
-      <Presence>{card && <LessonCard id={card} key={card} onClose={() => setCard(card === 'match' ? firstRule() : null)} />}</Presence>
+      <Presence>
+        {intro && (
+          <Sheet title={past ? longDate(past, lang) : s.dailyTitle} tone={t.card[5]} art={<DayIcon day={day} size={height < 700 ? 84 : 112} />} onClose={() => setIntro(false)}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Stat big label={s.piecesLabel} value={String(left)} />
+              {goal !== null && <Stat big label={s.goalLabel} value={num(goal, lang)} />}
+            </View>
+            <Txt center>{fill(s.dailyIntro, { n: left })}</Txt>
+            <Btn label={s.begin} icon="play" color={t.card[5]} onPress={() => setIntro(false)} />
+          </Sheet>
+        )}
+      </Presence>
+      <Presence>{!intro && card && <LessonCard id={card} key={card} onClose={() => setCard(card === 'match' ? firstRule() : null)} />}</Presence>
       <Presence>
         {sheet === 'used' && (
           <Sheet title={s.used} onClose={() => setSheet(null)}>
