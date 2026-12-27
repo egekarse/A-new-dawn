@@ -23,7 +23,7 @@ import { useShown } from './till';
 import { useTheme } from './theme';
 
 /** A pack is a chest, and the fuller it is, the more there is to hear. Anything else drops in as one thing. */
-export const SOUND: Record<ProductId, SoundName> = { starter: 'pack1', small_pack: 'pack1', big_pack: 'pack2', ultimate: 'pack3', lives_5: 'gain', hints_5: 'gain', no_ads: 'gain' };
+export const SOUND: Record<ProductId, SoundName> = { starter: 'pack1', small_pack: 'pack2', big_pack: 'pack3', ultimate: 'pack4', lives_5: 'gain', hints_5: 'gain', no_ads: 'gain' };
 /** The store or the ad is still leaving the screen. */
 export const cheer = (name: SoundName) =>
   setTimeout(() => {

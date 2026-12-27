@@ -57,7 +57,7 @@ function Bit({ k, b, size }: { k: SharedValue<number>; b: (typeof BITS)[number];
 }
 
 /** Offcuts thrown from the middle of this box, once. Nothing at all when less motion is asked for. */
-export function Burst({ size, delay, n = BITS.length }: { size: number; delay: number; /** So many offcuts. */ n?: number }) {
+export function Burst({ size, delay }: { size: number; delay: number }) {
   const calm = useCalm();
   const k = useSharedValue(0);
   useEffect(() => {
@@ -66,7 +66,7 @@ export function Burst({ size, delay, n = BITS.length }: { size: number; delay: n
   if (calm) return null;
   return (
     <View style={{ position: 'absolute', left: '50%', top: '50%' }} pointerEvents="none">
-      {BITS.slice(0, n).map((b, i) => (
+      {BITS.map((b, i) => (
         <Bit key={i} k={k} b={b} size={size} />
       ))}
     </View>

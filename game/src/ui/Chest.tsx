@@ -22,15 +22,17 @@ const LAYERS: Record<ChestKind, readonly (ArtName | null)[]> = {
   big: ['big1', 'big2', 'big3', 'starter4', null, 'starter6', 'big7', 'big8'],
   full: ['chest1', 'chest2', 'chest3', 'chest4', 'chest5', 'chest6', 'chest7', 'chest8'],
 };
-/** How much ado there is about a chest, from 0 to 3. The fuller the pack, the more. 1 is as the designer drew it. */
+/** How much ado there is about a chest, from 0 to 3. The fuller the pack, the more. Without one it opens as the designer drew it. */
 export type Joy = 0 | 1 | 2 | 3;
 /** How high it hops when it opens. */
-const LEAP = [0.65, 1, 1.6, 2.3] as const;
-/** The bigger ones shake before they open, once or twice, each time harder. */
-const SHAKES = [0, 0, 1, 2] as const;
+const LEAP = [1.1, 1.6, 2.2, 2.8] as const;
+/** How high it hops on its card in the shop. */
+const BOUNCE = [0.9, 1.4, 2, 2.8] as const;
+/** They shake before they open, the bigger the more often, each time harder. */
+const SHAKES = [1, 1, 2, 3] as const;
 const SHAKE_MS = 330;
 /** So long after its start the lid begins to move. */
-export const leadOf = (joy: Joy) => SHAKES[joy] * SHAKE_MS;
+export const leadOf = (joy?: Joy) => (joy === undefined ? 0 : SHAKES[joy] * SHAKE_MS);
 /** Where the heart and the bulb lie in an open chest, in the square of 128. */
 export const inChest = (kind: ChestKind) => (kind === 'full' ? { heart: [33, 60.4], hint: [64, 55.4] } : { heart: [44, 59.3], hint: [83, 56.6] }) as Record<'heart' | 'hint', [number, number]>;
 
@@ -158,16 +160,16 @@ function Layer({ name, i, t, size, full }: { name: ArtName; i: number; t: Shared
 
 /**
  * Opens `at` ms after it is first shown, or after `open` turns true. Until then it is shut and rattles now and then.
- * A `joy` of 2 or 3 shakes it first, so it opens `leadOf(joy)` ms later.
+ * With a `joy` it shakes first, so it opens `leadOf(joy)` ms later. What else happens around it is in Show.tsx.
  * With less motion it neither rattles nor moves: it is shut, and then it is open. `now` skips what is left of the way.
  */
-export function Chest({ size, at, kind = 'full', open = true, now = false, joy = 1, sound = 'chest', soundAt = 0 }: { size: number; at: number; joy?: Joy; kind?: ChestKind; open?: boolean; now?: boolean; sound?: SoundName; /** The sound begins so many ms after the chest. */ soundAt?: number }) {
+export function Chest({ size, at, kind = 'full', open = true, now = false, joy, sound = 'chest', soundAt = 0 }: { size: number; at: number; joy?: Joy; kind?: ChestKind; open?: boolean; now?: boolean; sound?: SoundName; /** The sound begins so many ms after the chest. */ soundAt?: number }) {
   const calm = useCalm();
   const t = useSharedValue(calm && open ? CHEST_MS : 0);
   const shake = useRounds(!open, RATTLE_MS, 900, 2400);
   const lead = useSharedValue(0);
   const wait = calm ? 0 : leadOf(joy);
-  const leap = LEAP[joy];
+  const leap = joy === undefined ? 1 : LEAP[joy];
   const begun = useRef(false);
   useEffect(() => {
     ready(sound);
@@ -176,13 +178,15 @@ export function Chest({ size, at, kind = 'full', open = true, now = false, joy =
     // It opens once.
     if (!open || begun.current) return;
     begun.current = true;
+    // It was opened somewhere else.
+    if (now) return void (t.value = CHEST_MS);
     if (calm) t.value = CHEST_MS;
     else {
       if (wait) lead.value = withDelay(at, withTiming(wait, { duration: wait, easing: Easing.linear }));
       t.value = withDelay(at + wait, withTiming(CHEST_MS, { duration: CHEST_MS, easing: Easing.linear }));
     }
-    const ids = [setTimeout(() => play(sound), at + wait + soundAt), setTimeout(joy > 1 ? () => feel.meet(4) : feel.pair, at + wait + LAND_MS)];
-    for (let i = 0; i < (calm ? 0 : SHAKES[joy]); i++)
+    const ids = [setTimeout(() => play(sound), at + wait + soundAt), setTimeout(joy && joy > 1 ? () => feel.meet(4) : feel.pair, at + wait + LAND_MS)];
+    for (let i = 0; i < (calm || joy === undefined ? 0 : SHAKES[joy]); i++)
       ids.push(
         setTimeout(() => {
           play('drop');
@@ -256,7 +260,7 @@ export const OpenChest = memo(function OpenChest({ kind, size, joy = 1, troupe }
     return () => void troupe.delete(hop);
   }, [troupe, t]);
   const full = kind === 'full';
-  const leap = LEAP[joy];
+  const leap = BOUNCE[joy];
   const hopping = useAnimatedStyle(() => styled(little(0, t.value, full, leap), size));
   const [, , , heart, second, bulb] = LAYERS[kind];
   return (

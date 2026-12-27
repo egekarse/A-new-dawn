@@ -36,6 +36,9 @@ export const SOUNDS = {
   pack1: require('../assets/sounds/pack1.mp3'),
   pack2: require('../assets/sounds/pack2.mp3'),
   pack3: require('../assets/sounds/pack3.mp3'),
+  pack4: require('../assets/sounds/pack4.mp3'),
+  rise: require('../assets/sounds/rise.mp3'),
+  reveal: require('../assets/sounds/reveal.mp3'),
 } as const satisfies Record<string, number>;
 
 /** The music. Where it comes from: assets/music/README.md. */
