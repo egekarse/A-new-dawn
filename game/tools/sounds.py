@@ -1,5 +1,5 @@
 """Synthesises every sound of the game, so there is nothing to license. Usage: python3 tools/sounds.py"""
-import subprocess, tempfile, wave
+import re, subprocess, tempfile, wave
 from pathlib import Path
 import numpy as np
 
@@ -154,3 +154,53 @@ save('chest', mix((0.03, LOCK, 0.4), (0.11, LOCK, 0.6), (0.14, LID, 0.35), (0.44
 save('pack1', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.8), *tune((0.17, 523.25, 0.55), (0.25, 659.26, 0.6), (0.33, 783.99, 0.75))), 0.42)
 save('pack2', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, BOX, 0.85), *tune((0.17, 392, 0.5), (0.245, 523.25, 0.55), (0.32, 659.26, 0.6), (0.395, 783.99, 0.65), (0.47, 1046.5, 0.8))), 0.48)
 save('pack3', mix((0, LOCK, 0.6), (0.03, CREAK, 0.3), (0.12, THUD, 0.8), *tune((0.17, 392, 0.5), (0.235, 523.25, 0.55), (0.3, 659.26, 0.6), (0.365, 783.99, 0.65), (0.43, 1046.5, 0.7), (0.495, 1318.5, 0.75)), *tune(*[(0.6 + k * 0.06, f, 0.22) for k, f in enumerate((1568, 2093, 1568, 2093))])), 0.55)
+
+# The two openings, each written over the movement of its letters. The times are read from the code that moves them, so after a change there this has to run again.
+INTRO = (Path(__file__).parent.parent / 'src' / 'ui' / 'intro.ts').read_text()
+moments = lambda name: {k: int(v) / 1000 for k, v in re.findall(r'(\w+): (\d+)', re.search(rf'const {name} = {{(.*?)}}', INTRO)[1])}
+AT, TW = moments('AT'), moments('TW')
+
+
+def glow(freq, sec=1.1):
+    """A note without its mallet: it swells and stays for a while."""
+    x = t(sec)
+    y = np.sin(2 * np.pi * freq * UP * x) + 0.18 * np.sin(4 * np.pi * freq * UP * x) * np.exp(-x * 4)
+    return y * np.minimum(1, x / 0.05) * np.exp(-x * 2.6) * np.minimum(1, (sec - x) / (sec * 0.45))
+
+
+def letter(at, freq, gain, wood=0.25, under=()):
+    """A letter is whole: its note, the wood it is made of, and what sounds below the heavy ones."""
+    return [*tune((at, freq, gain), (at, freq * 2, gain * 0.14)), (at, BOX if wood > 0.5 else block(293.7), wood), *[(at, glow(f, 0.55), 0.17) for f in under]]
+
+
+def opening(at, *parts):
+    """Both end alike: one chord with a note for each piece of the menu, and a glint for the rim of the name. It is gone a second
+    later, because the music waits until nothing is heard."""
+    chord = tune(*[(at + k * 0.07, f, g) for k, (f, g) in enumerate(((392, 0.52), (493.88, 0.54), (587.33, 0.58), (987.77, 0.68)))], soft=0.6)
+    warm = [(at + d, glow(f), g) for d, f, g in ((0, 196, 0.26), (0, 293.66, 0.22), (0.07, 493.88, 0.13), (0.14, 587.33, 0.1))]
+    glint = [(at + d, ring(f, 0.75, 0.4), g) for d, f, g in ((0.3, 1174.66, 0.15), (0.38, 1567.98, 0.12))]
+    y = mix(*parts, (at, BOX, 0.45), *chord, *warm, *glint)[: int(SR * (at + 1.05))]
+    fade = int(SR * 0.3)
+    y[-fade:] *= np.linspace(1, 0, fade)
+    return y
+
+
+# TWINZLE: every letter is two halves that meet, so each has its note, and the seven climb one octave. The Z is the N on its side: the same note again.
+# A piece of the menu is in its place 167 ms after it began to move.
+save('twinzle', opening(
+    TW['lead'] + AT['menu'] + 0.167,
+    (TW['lean'], sweep(TW['meet'] - TW['lean'], 500, 1900), 0.16), (TW['meet'], tick(0.08, 1200, 4200, 45), 0.22),
+    *letter(TW['meet'], 392, 0.8, 0.8, (196, 392)), *letter(TW['w'], 440, 0.48), *letter(TW['i'], 493.88, 0.52), *letter(TW['n'], 587.33, 0.75, 0.4),
+    (TW['tip'], sweep(TW['z'] - TW['tip'], 420, 1300), 0.12),
+    *letter(TW['z'], 587.33, 0.75, 0.8, (261.63, 392)), *letter(TW['l'], 659.26, 0.52), *letter(TW['e'], 783.99, 0.8, 0.4),
+    (TW['lift'], sweep(TW['rise'] + 0.04, 480, 2400), 0.18),
+), 0.55)
+# TIPA TIP: the T pops apart and there are two, so there are two equal notes. Then the name lands the way it is said, in three beats, and the menu is the fourth.
+beat = lambda k: AT['land'] + k * 0.146
+save('tipatip', opening(
+    beat(3),
+    (AT['part'] - 0.13, sweep(0.15, 700, 380), 0.12), (AT['part'], knock(440, -190, 0.09, 42, 60), 0.6),
+    *letter(AT['part'], 392, 0.62, 0, (196,)), *letter(AT['part'] + 0.225, 493.88, 0.5), *letter(AT['part'] + 0.31, 493.88, 0.62),
+    (AT['fly'], sweep(AT['land'] - AT['fly'], 480, 2400), 0.18),
+    *letter(beat(0), 587.33, 0.75, 0.8, (261.63, 392)), *letter(beat(1), 659.26, 0.56, 0.3), *letter(beat(2), 783.99, 0.8, 0.7),
+), 0.5)

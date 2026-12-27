@@ -28,7 +28,7 @@ import { cloud } from './src/cloud/cloud';
 import { remind } from './src/remind/remind';
 import { GiftNote } from './src/ui/GiftTime';
 import { AdStage } from './src/ui/Goods';
-import { Opening } from './src/ui/Opening';
+import { loadOpening, Opening } from './src/ui/Opening';
 import { CalmContext, COME, GO } from './src/ui/motion';
 import { leaveGame } from './src/useGame';
 import { ThemeContext, THEME } from './src/ui/theme';
@@ -110,6 +110,7 @@ export default function App() {
   useEffect(() => {
     prepareSounds();
     load().then(() => {
+      if (opening) loadOpening();
       setLoaded(true);
       billing.start();
       offer.begun();

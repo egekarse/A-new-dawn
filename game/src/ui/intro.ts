@@ -6,19 +6,36 @@
  * This is the opening of TIPA TIP. TWINZLE has its own, see Twinzle.tsx.
  */
 import { Easing, makeMutable, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { together } from '../sound';
+import type { SoundName } from '../soundFiles';
 import { useCalm } from './motion';
 
-/** When things begin, in ms. */
+/** When things begin, in ms. tools/sounds.py reads these times and writes the sounds of both openings to them, so run it after a change. */
 export const AT = { part: 200, fly: 620, land: 1040, letters: 960, a: 1130, menu: 1100, end: 1850 };
 /** The same for TWINZLE, but counted from its own start: it needs `lead` ms more before the menu comes. The times of the letters are when their halves meet. */
 export const TW = { lead: 370, lean: 160, meet: 370, open: 410, w: 640, i: 720, n: 800, tip: 860, z: 1110, l: 1180, e: 1250, lift: 1300, rise: 380, wave: 8, end: 1740 };
 /** Far below zero until an opening starts it, so that nothing has begun. */
 export const clock = makeMutable(-1000);
-/** lead: how much longer the name takes before the menu comes. The clock starts that much below zero. */
-export const startClock = (lead = 0) => {
-  clock.value = -lead;
-  clock.value = withTiming(AT.end, { duration: AT.end + lead, easing: Easing.linear });
-};
+type Run = { sound: SoundName; /** How much longer the name takes before the menu comes. The clock starts that much below zero. */ lead?: number; /** What the hand feels, and when. */ beats: readonly (readonly [number, () => void])[]; end: number; onDone: () => void };
+/** Runs an opening: its sound, its clock and its beats, all from the same moment on. What comes back is for whoever leaves before the end. */
+export function run({ sound, lead = 0, beats, end, onDone }: Run) {
+  const ids: ReturnType<typeof setTimeout>[] = [];
+  let over = false;
+  const hush = together(sound, (from) => {
+    clock.value = from - lead;
+    clock.value = withTiming(AT.end, { duration: AT.end + lead - from, easing: Easing.linear });
+    const last = () => {
+      over = true;
+      onDone();
+    };
+    for (const [at, f] of [...beats, [end, last] as const]) ids.push(setTimeout(f, at - from));
+  });
+  return () => {
+    ids.forEach(clearTimeout);
+    // The last notes may die away over the menu, but not over another screen.
+    if (!over) hush();
+  };
+}
 
 /** How far a move that begins at `from` and takes `ms` is, 0 to 1. */
 export const stage = (now: number, from: number, ms: number) => {

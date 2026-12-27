@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { feel } from '../feel';
 import { Blob, PAD } from './Blob';
-import { clock, glide, stage, startClock, TW, whenNamed } from './intro';
+import { clock, glide, run, stage, TW, whenNamed } from './intro';
 import { Drawn, WORDS, type Part } from './Logo';
 import { MARK_H, MARK_L, MARK_R } from './mark';
 import { edgeOf, mix, THEME, useTheme } from './theme';
@@ -228,14 +228,14 @@ export function Twinzle({ onDone }: { onDone: () => void }) {
   // On phones the row is as large as the name, so it only has to go up. On anything larger it is as large as the mark.
   const b = Math.max(goal?.u ?? 0, Math.min(U, (width - 40) / WIDE));
   useEffect(() => {
-    const ids: ReturnType<typeof setTimeout>[] = [];
+    let leave = () => {};
     let begun = false;
     const begin = () => {
       if (begun) return;
       begun = true;
       setOn(true);
-      startClock(TW.lead);
-      ids.push(setTimeout(feel.drop, TW.meet), ...[TW.w, TW.i, TW.n, TW.l, TW.e].map((at) => setTimeout(feel.tick, at)), setTimeout(feel.drop, TW.z), setTimeout(onDone, TW.end + 400));
+      const ticks = [TW.w, TW.i, TW.n, TW.l, TW.e].map((at) => [at, feel.tick] as const);
+      leave = run({ sound: 'twinzle', lead: TW.lead, beats: [[TW.meet, feel.drop], ...ticks, [TW.z, feel.drop]], end: TW.end + 400, onDone });
     };
     const stop = whenNamed((name) =>
       box.current?.measureInWindow((x, y, w, h) => {
@@ -245,10 +245,11 @@ export function Twinzle({ onDone }: { onDone: () => void }) {
       }),
     );
     // Whatever happens, the game opens.
-    ids.push(setTimeout(begin, 700));
+    const late = setTimeout(begin, 700);
     return () => {
       stop();
-      ids.forEach(clearTimeout);
+      clearTimeout(late);
+      leave();
     };
   }, [onDone]);
   const paper = useAnimatedStyle(() => ({ opacity: 1 - stage(clock.value + TW.lead, TW.lift + 100, 300) }));

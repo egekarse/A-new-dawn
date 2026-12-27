@@ -309,6 +309,22 @@ check('the phone asks about reminders, once back at home', back_home)
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
 
 
+def greets():
+    """The opening has a sound of its own, and the music waits until it is over. So with nobody touching the phone something is heard, nothing, and something again."""
+    sh(f'am force-stop {PKG}')
+    sh(f'am start -n {PKG}/.MainActivity')
+    begun, turns = time.time(), []
+    while len(turns) < 3:
+        pid = sh(f'pidof {PKG}').strip()
+        on = bool(pid and re.search(rf'u/pid:\d+/{pid} state:started', sh('dumpsys audio')))
+        at = round(time.time() - begun, 1)
+        if on != (len(turns) == 1):
+            turns.append(at)
+        if at > 30:
+            raise RuntimeError(f'the sound came and went at {turns}')
+    print('opening heard from {} to {} s after the start, music from {} s'.format(*turns))
+
+
 def plays(yes, wait=8):
     """Waits until the game makes a sound, or none. With nobody touching it that is the music."""
     pid = sh(f'pidof {PKG}').strip()
@@ -340,6 +356,7 @@ def music():
     find(r'^Endless\.')
 
 
+check('the sound of the opening', greets)
 check('music', music)
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('a whole daily game, its stone and its day in the calendar', lambda: daily(DEN))

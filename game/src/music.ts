@@ -40,12 +40,14 @@ function fade(p: AudioPlayer, to: number, ms: number, then = () => {}) {
   step();
 }
 
+const alone = () => focus?.free() ?? true;
+
 /** Starts once nobody else was heard twice, a second apart: the next song of a playlist may be a moment away. It tries for a
     while, because the end of an ad and, on Android, the sounds of the game count as somebody else. */
 function look(tries = 12, quiet = false) {
   clearTimeout(looking);
   if (on || !now.wanted || now.ad || now.away || !now.touched) return;
-  const free = focus?.free() ?? true;
+  const free = alone();
   if (free && quiet && (focus?.take() ?? true)) return start();
   if (tries > 0) looking = setTimeout(look, 1000, tries - 1, free);
 }
@@ -78,6 +80,8 @@ function stop(ms: number, then = () => {}) {
 focus?.addListener('onChange', (e) => (e.others ? on && stop(GO) : look()));
 
 export const music = {
+  /** Nobody else is making a sound. */
+  alone,
   want: (yes: boolean) => {
     now.wanted = yes;
     if (yes) return look();

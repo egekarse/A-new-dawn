@@ -2,9 +2,11 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { feel } from '../feel';
-import { useLang } from '../i18n';
+import { stringsNow, useLang } from '../i18n';
+import { music } from '../music';
+import { ready } from '../sound';
 import { Blob, PAD } from './Blob';
-import { AT, clock, glide, settle, stage, startClock, whenNamed } from './intro';
+import { AT, clock, glide, run, settle, stage, whenNamed } from './intro';
 import { TWINS } from './Logo';
 import { MARK_H, MARK_L, MARK_R, MARK_W } from './mark';
 import { COME, useCalm } from './motion';
@@ -65,7 +67,12 @@ function Twin({ way, to }: { way: -1 | 1; to: To | null }) {
   );
 }
 
-/** Lies over the first screen exactly where the start picture was. Each name has its own way to open. With less motion both only fade. */
+/** Loads the sound that belongs to the name. Not over what the player listens to: it is a small piece of music. */
+export function loadOpening() {
+  if (music.alone()) ready(stringsNow().lang === 'tr' ? 'tipatip' : 'twinzle');
+}
+
+/** Lies over the first screen exactly where the start picture was. Each name has its own way to open, and its own sound. With less motion both only fade, without a sound. */
 export function Opening({ onDone }: { onDone: () => void }) {
   const calm = useCalm();
   return useLang() === 'tr' || calm ? <TipaTip onDone={onDone} /> : <Twinzle onDone={onDone} />;
@@ -84,13 +91,12 @@ function TipaTip({ onDone }: { onDone: () => void }) {
       const id = setTimeout(onDone, 160 + COME.duration + 60);
       return () => clearTimeout(id);
     }
-    const ids: ReturnType<typeof setTimeout>[] = [];
+    let leave = () => {};
     let begun = false;
     const begin = () => {
       if (begun) return;
       begun = true;
-      startClock();
-      ids.push(setTimeout(feel.tick, AT.land), setTimeout(feel.drop, AT.a + 200), setTimeout(onDone, AT.end + 60));
+      leave = run({ sound: 'tipatip', beats: [[AT.land, feel.tick], [AT.a + 200, feel.drop]], end: AT.end + 60, onDone });
     };
     const stop = whenNamed((name) =>
       box.current?.measureInWindow((x, y, w, h) => {
@@ -103,10 +109,11 @@ function TipaTip({ onDone }: { onDone: () => void }) {
       }),
     );
     // Whatever happens, the game opens.
-    ids.push(setTimeout(begin, 700));
+    const late = setTimeout(begin, 700);
     return () => {
       stop();
-      ids.forEach(clearTimeout);
+      clearTimeout(late);
+      leave();
     };
   }, [calm, onDone, gone]);
   const paper = useAnimatedStyle(() => ({ opacity: calm ? 1 - gone.value : 1 - stage(clock.value, AT.fly + 120, 300) }));
