@@ -6,9 +6,11 @@ import { TEST_SHOP } from './ids';
 import { productOf, PRODUCTS, type ProductId } from './rules';
 import { wallet } from './wallet';
 
-let waiting: ((r: Bought) => void) | null = null;
-const answer = (r: Bought) => {
-  waiting?.(r);
+let waiting: { id: ProductId; tell: (r: Bought) => void } | null = null;
+/** `id`: only an answer for whoever buys this. Something paid for days ago can arrive while something else is being bought. */
+const answer = (r: Bought, id?: string) => {
+  if (!waiting || (id !== undefined && id !== waiting.id)) return;
+  waiting.tell(r);
   waiting = null;
 };
 
@@ -55,7 +57,8 @@ function refused(e: unknown) {
   const code = (e as { code?: string } | null)?.code;
   // Paid for earlier, but it never got here.
   if (code === 'already-owned') collect().then((ok) => answer(ok ? 'done' : 'failed'), () => answer('failed'));
-  else answer(code === 'user-cancelled' ? 'cancelled' : 'failed');
+  // On an iPhone a child has asked for the purchase and a parent has to agree.
+  else answer(code === 'user-cancelled' ? 'cancelled' : code === 'deferred-payment' ? 'pending' : 'failed');
 }
 
 let started = false;
@@ -69,8 +72,8 @@ const storeBilling: Billing = {
     started = true;
     purchaseUpdatedListener((p) => {
       deliver(p).then(
-        () => answer(p.purchaseState === 'purchased' ? 'done' : 'cancelled'),
-        () => answer('failed'),
+        () => answer(p.purchaseState === 'purchased' ? 'done' : p.purchaseState === 'pending' ? 'pending' : 'cancelled', p.productId),
+        () => answer('failed', p.productId),
       );
     });
     purchaseErrorListener(refused);
@@ -88,7 +91,7 @@ const storeBilling: Billing = {
     if (!(await connect())) return 'failed';
     answer('cancelled');
     return new Promise<Bought>((resolve) => {
-      waiting = resolve;
+      waiting = { id, tell: resolve };
       requestPurchase({ request: { apple: { sku: id }, google: { skus: [id] } }, type: 'in-app' }).catch(refused);
     });
   },

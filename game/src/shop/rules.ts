@@ -17,18 +17,36 @@ export const CHAPTER_HINTS = 3;
 export const GOAL_HINTS = 1;
 /** `minutes` without losing lives. */
 export type Gift = { lives: number; hints: number; minutes?: number };
-/** What opening the game brings on each day in a row. The seventh is a chest. After it, or after a day was missed, it starts over. */
+/** What each day in a row brings when its daily game is finished on time. After the seventh day it starts over. */
 export const GIFTS: readonly Gift[] = [
   { lives: 1, hints: 0 },
   { lives: 0, hints: 1 },
   { lives: 1, hints: 0 },
   { lives: 0, hints: 1 },
   { lives: 1, hints: 0 },
-  { lives: 0, hints: 2 },
+  { lives: 0, hints: 1 },
   { lives: 2, hints: 2 },
 ];
-/** The chest also holds one of these, by chance. Far less than the hours of the Ultimate pack. */
-export const CHEST_MINUTES = [15, 30] as const;
+/** The gift for the day that made it `streak` days in a row. */
+export const giftOf = (streak: number): Gift => GIFTS[(Math.max(1, streak) - 1) % GIFTS.length]!;
+/** How many of the seven are already had. A full row stays full until the next day is played. */
+export const giftsHad = (streak: number, playedToday: boolean) => (playedToday && streak ? ((streak - 1) % GIFTS.length) + 1 : streak % GIFTS.length);
+
+/**
+ * The rewards for opening the game, whatever is played. `chest`: it comes out of one. `luck`: one of these minutes, by chance.
+ * After the seventh day, or after a day was missed, they start over. An ad by choice doubles the reward of the day, so the best
+ * day is an hour of unlimited lives. The Ultimate pack must stay well above that.
+ */
+export type Reward = Gift & { chest?: 'small' | 'big'; luck?: readonly number[] };
+export const REWARDS: readonly Reward[] = [
+  { lives: 1, hints: 0 },
+  { lives: 0, hints: 1 },
+  { lives: 0, hints: 0, minutes: 15 },
+  { lives: 1, hints: 1, chest: 'small' },
+  { lives: 0, hints: 2 },
+  { lives: 0, hints: 0, minutes: 15 },
+  { lives: 2, hints: 2, luck: [15, 30], chest: 'big' },
+];
 /** Someone who has only just begun is left to play first. */
 const GIFT_LEVELS = 3;
 /** There were no gifts for opening the game before this day, so a clock that says so is wrong. */
@@ -187,14 +205,16 @@ export function giftDue(w: Wallet, solved: number, day: string): boolean {
   if (day === w.giftDay || day === shift(w.giftDay || day, -1)) return false;
   return w.gifts <= daysFrom(w.giftFrom, day);
 }
-/** Which of the seven gifts this day brings, from 1. */
-export const giftNow = (w: Wallet, day: string) => (w.giftDay && w.giftDay === shift(day, -1) ? (w.giftRow % GIFTS.length) + 1 : 1);
-/** Takes the gift of the day. `luck` from 0 to 1 decides what the chest holds. */
+/** Which of the seven rewards this day brings, from 1. */
+export const giftNow = (w: Wallet, day: string) => (w.giftDay && w.giftDay === shift(day, -1) ? (w.giftRow % REWARDS.length) + 1 : 1);
+/** Takes the reward of the day. `luck` from 0 to 1 decides what a chest holds. */
 export function takeGift(w: Wallet, day: string, now: number, luck: number): { wallet: Wallet; gift: Gift } {
   const n = giftNow(w, day);
-  const gift = n < GIFTS.length ? GIFTS[n - 1]! : { ...GIFTS[n - 1]!, minutes: CHEST_MINUTES[Math.min(CHEST_MINUTES.length - 1, Math.floor(luck * CHEST_MINUTES.length))]! };
+  const { lives, hints, minutes, luck: some } = REWARDS[n - 1]!;
+  const gift: Gift = { lives, hints, minutes: some ? some[Math.min(some.length - 1, Math.floor(luck * some.length))] : minutes };
   return { gift, wallet: { ...gifted(w, gift, now), giftDay: day, giftRow: n, giftFrom: w.giftFrom || day, gifts: w.gifts + 1 } };
 }
+export const twice = (g: Gift): Gift => ({ lives: g.lives * 2, hints: g.hints * 2, minutes: g.minutes && g.minutes * 2 });
 /** After a clock that was far ahead has been put right, the gifts go on with the next day instead of waiting for the wrong one. */
 export function giftsHealed(w: Wallet, day: string): Wallet {
   const far = w.giftDay > shift(day, 1);

@@ -19,12 +19,13 @@ import { Btn, IconBtn, Slab } from './controls';
 import { GiftTime } from './GiftTime';
 import { Icon, type IconName } from './Icon';
 import { Txt } from './text';
+import { useShown } from './till';
 import { useTheme } from './theme';
 
 /** A pack is a chest, and the fuller it is, the more there is to hear. Anything else drops in as one thing. */
-const SOUND: Record<ProductId, SoundName> = { starter: 'pack1', small_pack: 'pack1', big_pack: 'pack2', ultimate: 'pack3', lives_5: 'gain', hints_5: 'gain', no_ads: 'gain' };
+export const SOUND: Record<ProductId, SoundName> = { starter: 'pack1', small_pack: 'pack1', big_pack: 'pack2', ultimate: 'pack3', lives_5: 'gain', hints_5: 'gain', no_ads: 'gain' };
 /** The store or the ad is still leaving the screen. */
-const cheer = (name: SoundName) =>
+export const cheer = (name: SoundName) =>
   setTimeout(() => {
     play(name);
     feel.pair();
@@ -33,7 +34,7 @@ const cheer = (name: SoundName) =>
 /** Hints in the top row, like the lives. */
 export function Hints() {
   const t = useTheme();
-  const { w } = useWallet();
+  const { w } = useShown();
   return (
     <View style={{ backgroundColor: t.surface, borderRadius: 13, paddingLeft: 9, paddingRight: 13, height: 38, justifyContent: 'center' }}>
       <Count icon="hint" n={w.hints} />
@@ -57,7 +58,7 @@ export function Count({ icon, n, color, size = 24 }: { icon: IconName; n: string
 export function Lives({ onPress }: { onPress?: () => void }) {
   const s = useStrings();
   const t = useTheme();
-  const { w, now } = useWallet();
+  const { w, now } = useShown();
   const { lives, extra } = grown(w, now);
   const wait = nextLife(w, now);
   const free = isFree(w, now);
@@ -105,7 +106,7 @@ export function useCanWatch() {
 }
 
 /** An ad by choice. It says what it pays, and only pays when it was watched to the end. */
-export function WatchBtn({ label, onEarned, times = 1, quiet, begun, tile }: { label: string; onEarned: () => void; /** So many ads, one after the other. Each one that was watched counts, also when the next does not come. */ times?: number; quiet?: boolean; /** Half a row of the shop, with what it brings. */ tile?: { art: 'heart' | 'hint'; gain: string; ask?: (start: () => void) => void }; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
+export function WatchBtn({ label, onEarned, times = 1, quiet, color, begun, tile }: { label: string; onEarned: () => void; /** So many ads, one after the other. Each one that was watched counts, also when the next does not come. */ times?: number; quiet?: boolean; color?: string; /** Half a row of the shop, with what it brings. */ tile?: { art: 'heart' | 'hint'; gain: string; ask?: (start: () => void) => void }; /** Something was watched for this already, so it can be finished in any case. */ begun?: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const { w } = useWallet();
@@ -152,7 +153,7 @@ export function WatchBtn({ label, onEarned, times = 1, quiet, begun, tile }: { l
         </Slab>
       </Pressable>
     );
-  return <Btn label={said ?? label} icon="ad" color={t.card[4]} quiet={quiet} onPress={watch} />;
+  return <Btn label={said ?? label} icon="ad" color={color ?? t.card[4]} quiet={quiet} onPress={watch} />;
 }
 
 /** The prices of the store, asked for once and again when it could not be reached. */
@@ -174,20 +175,23 @@ export function usePrices() {
   return { prices, asked };
 }
 
-/** Buys and reports. Nothing is said when the player simply changed their mind. */
+/** Buys and reports. Nothing is said when the player simply changed their mind. `onDone` takes over what is seen and heard after it. */
 export function useBuy(onDone?: () => void) {
   const [busy, setBusy] = useState<ProductId | null>(null);
   const [last, setLast] = useState<Bought | null>(null);
+  /** Two quick touches come before the screen is drawn again. */
+  const on = useRef(false);
   const buy = async (id: ProductId) => {
-    if (busy) return;
+    if (on.current) return;
+    on.current = true;
     setBusy(id);
     setLast(null);
-    const r = await billing.buy(id);
+    const r = await billing.buy(id).catch((): Bought => 'failed');
+    on.current = false;
     setBusy(null);
     setLast(r);
-    if (r !== 'done') return;
-    cheer(SOUND[id]);
-    onDone?.();
+    if (r === 'done') (onDone ?? (() => cheer(SOUND[id])))();
+    return r;
   };
   return { busy, last, buy };
 }

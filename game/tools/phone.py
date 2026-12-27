@@ -403,7 +403,7 @@ def shop():
     tap(find('^Shop$'))
     time.sleep(2)
     shot('shop')
-    # Lives may already be above five by now: opening the game brings a gift.
+    # Lives may already be above five by now: opening the game and the daily game bring some.
     had = lives()
     if had > 5:
         tap(find(r'^Remember to use your bonus lives'))
@@ -414,7 +414,15 @@ def shop():
         time.sleep(0.5)
         find('^Shop$')
     tap(scroll_to(r'^5 Lives\. '))
+    # The window comes first and nothing is bought by a look. The test shop stands in for the payment sheet of Google.
+    tap(find(r'^Get it · '))
+    tap(find('^Cancel$'))
+    tap(find(r'^Get it · '))
+    tap(find(r'^Pay \(test\)$'))
     find('^Purchase complete')
+    shot('bought')
+    tap(find('^Continue$'))
+    time.sleep(0.8)
     find(rf'^{had + 5} lives(\. |$)')
     tap(scroll_to('^Watch an ad for a hint$'))
     time.sleep(12)

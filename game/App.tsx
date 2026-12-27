@@ -28,6 +28,7 @@ import { cloud } from './src/cloud/cloud';
 import { remind } from './src/remind/remind';
 import { GiftNote } from './src/ui/GiftTime';
 import { AdStage } from './src/ui/Goods';
+import { PayStage } from './src/ui/PayStage';
 import { Opening } from './src/ui/Opening';
 import { CalmContext, COME, GO, useReduced } from './src/ui/motion';
 import { leaveGame } from './src/useGame';
@@ -189,6 +190,7 @@ export default function App() {
             >
               {ready && <GiftNote />}
               {ready && <AdStage />}
+              {ready && <PayStage />}
               {ready && opening && <Opening onDone={opened} />}
               {ready &&
                 [show.before, show].map((q) => q && <Screen key={`${scale} ${q.id}`} route={q.route} way={show.way} leaving={q.id !== show.id} first={q.id === 0} go={go} calm={calm} />)}

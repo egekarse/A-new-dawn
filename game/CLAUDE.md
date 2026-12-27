@@ -9,3 +9,4 @@
 - What costs a life, when an ad may show and what the packs hold is in `src/shop/rules.ts` only. Hand out a purchase before finishing it with the store, never after.
 - The game is called Tıpatıp in Turkish and Twinzle in every other language: `game` in `src/i18n.ts`, the lettering in `src/ui/Logo.tsx`, the name under the icon in `locales` in `app.json`. The package name stays.
 - All text lives in `src/i18n.ts`, in both languages. Check that Turkish fits.
+- Everything sold opens in `src/ui/PackWindow.tsx`; only its button starts a purchase, and a chest opens only after `done`. `src/ui/till.ts` holds the counters back until the hearts land; the wallet has them already.

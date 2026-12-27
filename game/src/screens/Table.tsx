@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fitsAnywhere, isNext, type Game } from '../engine/game';
@@ -22,6 +22,23 @@ export function useFrame(g: Pick<Game, 'w' | 'h' | 'tray'>, info: number, infoMa
 }
 
 type Controller = ReturnType<typeof useGame>;
+
+/** Someone who has not moved for this long may want to know that there are hints. */
+const IDLE_MS = 25_000;
+
+/** True once the player has done nothing for a while. */
+export function useIdle(c: Controller, also?: unknown) {
+  const [idle, setIdle] = useState(false);
+  const board = c.game.cells.join();
+  const done = c.state === 'won' || c.state === 'over';
+  useEffect(() => {
+    setIdle(false);
+    if (done) return;
+    const id = setTimeout(() => setIdle(true), IDLE_MS);
+    return () => clearTimeout(id);
+  }, [board, also, c.hover, c.cutting, done]);
+  return idle;
+}
 
 /** Board and tray, the same for every mode. */
 export function Table({ c, layout, hint, demo: shown, coach, teach, finished }: { c: Controller; layout: ReturnType<typeof useFrame>; hint?: Step | null; demo?: Step | null; /** What the hand shows while a rule is being learned. */ coach?: Coach | null; teach?: boolean; finished?: Finished }) {
@@ -98,9 +115,10 @@ export function Table({ c, layout, hint, demo: shown, coach, teach, finished }: 
   );
 }
 
-export function Scissors({ c, now, round }: { c: Controller; /** They are what the player needs next. */ now?: boolean; /** Below the tray, with the other helps. */ round?: boolean }) {
+export function Scissors({ c, now, quiet, round }: { c: Controller; /** They are what the player needs next. */ now?: boolean; /** The hand shows the way, so they only move when they are needed. */ quiet?: boolean; /** Below the tray, with the other helps. */ round?: boolean }) {
   const s = useStrings();
-  const same = { label: s.scissors, active: c.cutting, nudge: (now || c.state === 'stuck') && !c.cutting, disabled: c.game.snips === 0 || c.state === 'won' || c.state === 'over', onPress: () => c.setCutting(!c.cutting) };
+  const idle = useIdle(c);
+  const same = { label: s.scissors, active: c.cutting, nudge: (now || (idle && !quiet) || c.state === 'stuck') && !c.cutting, disabled: c.game.snips === 0 || c.state === 'won' || c.state === 'over', onPress: () => c.setCutting(!c.cutting) };
   if (round) return <HelpBtn kind="scissors" word={c.cutting ? s.cancel : s.scissors} left={c.game.snips} {...same} />;
   return <IconBtn name="scissors" tool badge={`×${c.game.snips}`} {...same} />;
 }
