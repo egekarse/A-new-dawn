@@ -26,11 +26,8 @@ const fresh = (s?: Slot) => !!s && Date.now() - s.at < 55 * 60_000;
 /** Both kinds of ad take the same listener, but TypeScript cannot see that through the union. */
 const on = (ad: RewardedAd | InterstitialAd, type: AdEventType, f: () => void) => (ad as InterstitialAd).addAdEventListener(type, f);
 
-/** Our own module. off: AdMob makes up an id for each player of our apps unless it is told not to. track, only on iPhones: puts Apple's question if it was never answered, and switches AdMob to limited ads, which use no ids, for everyone who has not said yes. With false it does not ask and takes it for a no. */
-const ownId = requireOptionalNativeModule<NativeModule & { off(): Promise<void>; track(ask: boolean): Promise<boolean> }>('AdId');
-
-/** Whoever has already refused storage on the phone in the consent form is not asked again by Apple. */
-const refused = async () => (await AdsConsent.getGdprApplies()) && !(await AdsConsent.getPurposeConsents()).startsWith('1');
+/** Our own module. off: AdMob makes up an id for each player of our apps unless it is told not to. track, only on iPhones: puts Apple's question if it was never answered, and switches AdMob to limited ads, which use no ids, for everyone who has not said yes. */
+const ownId = requireOptionalNativeModule<NativeModule & { off(): Promise<void>; track(): Promise<boolean> }>('AdId');
 
 /** Pretends to be in Europe, where the consent form has to come up. */
 let abroad = false;
@@ -46,7 +43,8 @@ function start(): Promise<boolean> {
     // An iPhone takes this at any time, and the start already talks to Google. Android refuses it before the start.
     if (Platform.OS === 'ios') {
       await ownId?.off();
-      tracked = (await ownId?.track(!(await refused().catch(() => false)))) === true;
+      // Apple's question and the consent form stand apart. AdMob reads the answers of the form by itself and keeps to both.
+      tracked = (await ownId?.track()) === true;
     }
     await mobileAds().initialize();
     if (Platform.OS === 'android') await ownId?.off().catch(() => {});
