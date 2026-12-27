@@ -10,7 +10,7 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#A9DCEB",
+    "backgroundColor": "#9CC8DB",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.aegeanworks.tipatip",
@@ -48,7 +48,7 @@
         {
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
-          "backgroundColor": "#A9DCEB"
+          "backgroundColor": "#9CC8DB"
         }
       ],
       [
