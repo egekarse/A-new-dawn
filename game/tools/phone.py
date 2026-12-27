@@ -119,6 +119,9 @@ def solve(i, density):
     level = LEVELS[i]
     w = level['b'].index('/')
     tray = list(level['p'])
+    # As in src/data/lessons.ts. After its card the level leads by the hand.
+    if i + 1 in (3, 6, 8, 10, 11):
+        lesson()
     for kind, *cells in level['a']:
         screen = nodes()
         if kind == 'x':
