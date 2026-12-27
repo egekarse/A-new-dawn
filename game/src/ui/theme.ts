@@ -9,6 +9,8 @@ export type Theme = {
   under: string;
   /** White cards: groups of settings, trophies. */
   raised: string;
+  /** Around a window, like the white around the name of the game, and the hard edge below it. */
+  rim: readonly [string, string];
   /** Empty squares of the board. */
   well: string;
   ink: string;
@@ -40,29 +42,27 @@ const CARD = ['#FFD153', '#F9563C', '#E2487F', '#374DE0', '#048C74', '#8541CC', 
 /** The ground of every screen. The splash screen in app.json has the same colour. A drawn ground would go behind the screens in App.tsx. */
 const GROUND = '#A9DCEB';
 
-/** Windows and cards that lie over a screen: warm paper on the blue ground. */
-export const WINDOW: Theme = {
+/** The one theme of the game. Windows have the same ground as the screens and stand out by their rim. */
+export const THEME: Theme = {
   paper: PAPER,
   card: CARD,
   onPaper: '#FFF8EF',
   print: '#251C3A',
-  bg: '#FFF6EE',
-  surface: '#F2E5DB',
-  under: '#E2D5CB',
+  bg: GROUND,
+  surface: '#FFF6EE',
+  under: '#7DBBD0',
   raised: '#FFFFFF',
+  rim: ['#FFFFFF', '#D5E9EF'],
   well: '#E8D7CA',
   ink: '#281A38',
-  soft: '#776477',
-  line: '#EADBD0',
+  soft: '#4E4260',
+  line: '#86C5D8',
   stone: '#B09B92',
   stoneEdge: '#8A756E',
   accent: '#374BE3',
-  done: ['#D4F3E7', '#ADDDCC', '#067858'],
+  done: ['#D4F3E7', '#7CC5AE', '#067858'],
   help: { undo: ['#BFF3E8', '#A7D6D2'], hint: ['#FFEAB2', '#DFCEA3'], restart: ['#DCE1FF', '#BCC4F0'] },
 };
-
-/** The one theme of the game. The board has the same colours on the ground as in a window. */
-export const THEME: Theme = { ...WINDOW, bg: GROUND, surface: '#FFF6EE', under: '#7DBBD0', soft: '#4E4260', line: '#86C5D8', done: ['#D4F3E7', '#7CC5AE', '#067858'] };
 
 /** Shapes not found yet: visible, but clearly not paper. */
 export const offColor = (t: Theme) => mix(t.well, t.ink, 0.1);

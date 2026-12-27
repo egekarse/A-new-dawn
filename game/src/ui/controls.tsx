@@ -10,7 +10,7 @@ import { DayIcon, Icon, type IconName } from './Icon';
 import { Nudge } from './juice';
 import { COME, GO, useCalm, useLeaving } from './motion';
 import { Txt } from './text';
-import { edgeOf, mix, ThemeContext, useTheme, WINDOW } from './theme';
+import { edgeOf, mix, useTheme } from './theme';
 
 /** A card with a hard lower edge. */
 export function Slab({ face, edge, r = 20, deep = 3, style, children }: { face: string; edge?: string; r?: number; deep?: number; /** Of the face. */ style?: StyleProp<ViewStyle>; children?: ReactNode }) {
@@ -214,13 +214,14 @@ function useRustle(leaving: boolean, quiet?: boolean) {
 
 /** A card that rises from the bottom edge, or sits in the middle on wide screens. For the cards that teach a rule, where the board stays in sight above them, and for the settings. */
 export function Drawer({ children, onClose }: { children: ReactNode; onClose: () => void }) {
-  const t = WINDOW;
+  const t = useTheme();
   const calm = useCalm();
   const leaving = useLeaving();
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const wide = width > 620;
   const low = wide ? 28 : 0;
+  const side = wide ? 5 : 0;
   const v = useSharedValue(0);
   useEffect(() => {
     v.value = leaving ? withTiming(0, GO) : withTiming(1, COME);
@@ -237,9 +238,9 @@ export function Drawer({ children, onClose }: { children: ReactNode; onClose: ()
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(12,9,32,0.58)' }, back]}>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="" importantForAccessibility="no" />
       </Animated.View>
-      <Animated.View style={[{ width: '100%', maxWidth: 520, backgroundColor: t.bg, maxHeight: height - inset.top - 24, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderBottomLeftRadius: low, borderBottomRightRadius: low }, card]}>
-        <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 24 + (wide ? 0 : inset.bottom), gap: 14 }} bounces={false}>
-          <ThemeContext.Provider value={WINDOW}>{children}</ThemeContext.Provider>
+      <Animated.View style={[{ width: '100%', maxWidth: 520, backgroundColor: t.bg, maxHeight: height - inset.top - 24, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderBottomLeftRadius: low, borderBottomRightRadius: low, borderTopWidth: 5, borderLeftWidth: side, borderRightWidth: side, borderBottomWidth: side, borderColor: t.rim[0] }, card]}>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 24 - side, paddingTop: 19, paddingBottom: 24 - side + (wide ? 0 : inset.bottom), gap: 14 }} bounces={false}>
+          {children}
         </ScrollView>
       </Animated.View>
     </View>
@@ -275,7 +276,7 @@ export function Sheet({
   /** It comes with a sound of its own. */
   quiet?: boolean;
 }) {
-  const t = WINDOW;
+  const t = useTheme();
   const s = useStrings();
   const calm = useCalm();
   const leaving = useLeaving();
@@ -319,10 +320,10 @@ export function Sheet({
             </Txt>
           </Slab>
         </View>
-        <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: t.under, paddingBottom: 6 }}>
-          <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: t.bg, overflow: 'hidden' }}>
-            <ScrollView contentContainerStyle={{ paddingHorizontal: 22, paddingTop: 44, paddingBottom: 22, gap: 14 }} bounces={false}>
-              <ThemeContext.Provider value={WINDOW}>{children}</ThemeContext.Provider>
+        <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: t.rim[1], paddingBottom: 6 }}>
+          <View style={{ flexShrink: 1, borderRadius: 30, backgroundColor: t.bg, borderWidth: 5, borderColor: t.rim[0], overflow: 'hidden' }}>
+            <ScrollView contentContainerStyle={{ paddingHorizontal: 17, paddingTop: 39, paddingBottom: 17, gap: 14 }} bounces={false}>
+              {children}
             </ScrollView>
           </View>
           {onClose && (
