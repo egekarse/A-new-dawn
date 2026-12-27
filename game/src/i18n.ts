@@ -460,7 +460,7 @@ const tr: typeof en = {
     turn: ['Evir, çevir, eşleştir', 'Biraz da bulmaca zamanı!'],
     scissors: ['Makasını hazırla!', 'Bir kare keserek yeni bir eşleşme bulabilirsin!'],
     fingers: ['Bir bölüm daha?', 'Sıradaki bulmacan seni bekliyor.'],
-    break: ['Bir bölümde mi takıldın?', 'Bir de farklı açıdan bakmayı dene.'],
+    break: ['Takıldın mı?', 'Bir de farklı açıdan bakmayı dene.'],
     offer: [`${PACKS_TR.ultimate} fırsatı bitiyor!`, '15 can, 20 ipucu ve reklamsız bölüm geçişleri! Teklif bitişi: {t}.'],
   },
   newRule: 'Yeni',
