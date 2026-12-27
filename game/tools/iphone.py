@@ -89,7 +89,7 @@ class Phone:
         """Waits until the buttons of the home screen have kept their places for longer than the opening leaves them alone. Until then they are on their way, and the app is still busy starting."""
         before, since, end = None, time.time(), time.time() + 60
         while time.time() < end:
-            now = [tuple(round(v) for v in n[2:]) for n in self.nodes() if re.match(r'(Settings|Ayarlar)$|(Play|Levels|Klasik)\.', n[0]) and n[4] > n[2]]
+            now = [tuple(round(v) for v in n[2:]) for n in self.nodes() if re.match(r'(Settings|Ayarlar)$|(Classic|Levels|Klasik)\.', n[0]) and n[4] > n[2]]
             if len(now) < 2 or now != before:
                 before, since = now, time.time()
             elif time.time() - since > 4:
@@ -200,7 +200,7 @@ def play(kind, port):
 
     def reminders():
         p.press('^Settings')
-        p.scroll_to('^News of an offer that ends$')
+        p.scroll_to('^Offer reminders$')
         # The heading has the same name as the switch below it.
         p.tap(*middle(max((n[2:] for n in p.nodes() if n[0] == 'Reminders' and n[4] > n[2]), key=lambda b: b[1])))
         for _ in range(6):
@@ -215,7 +215,7 @@ def play(kind, port):
             raise RuntimeError('no question from the phone')
         time.sleep(2)
         # Only shown once the phone has agreed.
-        p.scroll_to('^Send one in 10')
+        p.scroll_to('^Send a notification in 10')
         p.scroll_to('^Save to iCloud$')
         p.shot('reminders')
         p.open()
@@ -223,7 +223,7 @@ def play(kind, port):
 
     def levels():
         p.shot('home')
-        p.press(r'^Play\.')
+        p.press(r'^Classic\.')
         for i in range(many):
             level = LEVELS[i]
             w = level['b'].index('/')
@@ -265,11 +265,11 @@ def play(kind, port):
             else:
                 p.move(screen, 7, slot, kind_, dealt, cells)
             now = p.nodes()
-            if not warned and any('next pair leaves a stone' in n[0] for n in now):
+            if not warned and any('next match creates an obstacle' in n[0] for n in now):
                 warned = True
                 time.sleep(1.5)
                 lesson(must=True)
-            restarted = any('5 pairs until' in n[0] for n in now)
+            restarted = any('5 matches until' in n[0] for n in now)
             counting |= not restarted
             if counting and restarted and not stone:
                 stone = True

@@ -43,7 +43,8 @@ const Chapter = memo(function Chapter({ ch, u, solved, stars, next, go }: { ch: 
   const now = all.includes(next) ? draw([next]) : null;
   const sign = Math.max(15, u * 0.24);
   return (
-    <View style={{ marginBottom: 26 }}>
+    // As wide as its levels: a long line of text wraps instead of pushing the page wider.
+    <View style={{ width: COLS * u - 2 * g, marginBottom: 26 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
         <Txt kind="title" color={open(all[0]!) ? t.ink : t.soft} style={{ fontSize: 22, lineHeight: 30 }}>
           {s.chapters[ch]}

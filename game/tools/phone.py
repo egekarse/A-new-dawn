@@ -163,12 +163,12 @@ def daily(density):
         else:
             move(screen, 7, density, slot, kind, dealt, cells)
         now = past_lesson()
-        if not warned and any('next pair leaves a stone' in x[0] for x in now):
+        if not warned and any('next match creates an obstacle' in x[0] for x in now):
             # The card about stones comes before the first one, once the pair is gone.
             warned = True
             time.sleep(1.5)
             past_lesson()
-        restarted = any('5 pairs until' in x[0] for x in now)
+        restarted = any('5 matches until' in x[0] for x in now)
         counting |= not restarted
         if counting and restarted and not stone:
             # The counter has started again, so the first stone is down.
@@ -222,8 +222,8 @@ if -1 in times:
 
 DEN = int(re.findall(r'\d+', sh('wm density'))[-1]) / 160
 time.sleep(2)
-check('home', lambda: (find(r'^Play\.'), shot('home')))
-check('open level 1', lambda: (tap(find(r'^Play\.')), time.sleep(1), shot('level-1')))
+check('home', lambda: (find(r'^Classic\.'), shot('home')))
+check('open level 1', lambda: (tap(find(r'^Classic\.')), time.sleep(1), shot('level-1')))
 
 
 def slow_drag():
@@ -396,7 +396,7 @@ def shop():
     # Lives may already be above five by now: the daily game brings a gift.
     had = lives()
     if had > 5:
-        tap(find(r'^A gift life stays'))
+        tap(find(r'^Remember to use your bonus lives'))
         # Its clock ticks every second, so the screen is never quiet enough to be read. The picture shows it.
         time.sleep(1.5)
         shot('gift-life')
@@ -404,7 +404,7 @@ def shop():
         time.sleep(0.5)
         find('^Shop$')
     tap(scroll_to(r'^5 Lives\. '))
-    find('^Thank you')
+    find('^Purchase complete')
     find(rf'^{had + 5} lives(\. |$)')
     tap(scroll_to('^Watch an ad for a hint$'))
     time.sleep(12)
@@ -430,7 +430,7 @@ def reminders():
     tap(find('^Settings$'))
     time.sleep(1)
     # The heading has the same name as the switch below it.
-    scroll_to('^News of an offer that ends$')
+    scroll_to('^Offer reminders$')
     tap(max((n[2:] for n in nodes() if n[0] == 'Reminders'), key=lambda b: b[1]))
     time.sleep(1.5)
     shot('ask')
@@ -440,7 +440,7 @@ def reminders():
     print('reminders planned:', planned)
     if planned < 20:
         raise RuntimeError('too few reminders')
-    tap(scroll_to('^Send one in 10'))
+    tap(scroll_to('^Send a notification in 10'))
     sh('input keyevent HOME')
     for _ in range(12):
         time.sleep(5)
@@ -469,7 +469,7 @@ def ultimate():
     for _ in range(3):
         sh('input swipe 540 1900 540 400 200')
     time.sleep(1)
-    tap(find('^Show the .* offer'))
+    tap(find('^Show The .* offer'))
     # Its countdown changes every second, and the screen can only be read when it stands still. So look at the picture.
     time.sleep(4)
     shot('offer')
