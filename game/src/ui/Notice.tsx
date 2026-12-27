@@ -10,10 +10,12 @@ import { useTheme } from './theme';
 
 /** The public address, the same as in the stores. */
 const POLICY = 'https://tipatip-oyun.web.app/gizlilik';
+const TERMS = 'https://tipatip-oyun.web.app/sartlar';
 /** Its name in `seen`. */
 export const NOTICE = 'privacy';
 
 const openPolicy = () => void Linking.openURL(POLICY).catch(() => {});
+export const openTerms = () => void Linking.openURL(TERMS).catch(() => {});
 
 export function PolicyLink() {
   const s = useStrings();
@@ -41,12 +43,13 @@ export function Notice({ wait, onDone }: { wait: number; onDone: () => void }) {
   return (
     <Presence>
       {open && (
-        <Sheet title={s.privacy} tone={t.card[5]}>
+        <Sheet title={s.noticeTitle} tone={t.card[5]}>
           <Txt center>{s.noticeBody}</Txt>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Btn label={s.noticePolicy} quiet onPress={openPolicy} style={{ flexGrow: 1, flexShrink: 1 }} />
-            <Btn label={s.ok} color={t.card[4]} onPress={close} style={{ flexGrow: 1 }} />
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Btn label={s.privacy} quiet onPress={openPolicy} style={{ flexGrow: 1 }} />
+            <Btn label={s.terms} quiet onPress={openTerms} style={{ flexGrow: 1, flexShrink: 1 }} />
           </View>
+          <Btn label={s.ok} color={t.card[4]} onPress={close} />
         </Sheet>
       )}
     </Presence>

@@ -18,7 +18,7 @@ import { TEST_SHOP } from '../shop/ids';
 import { Btn, Drawer, Slab, Toggle } from '../ui/controls';
 import { Icon, type IconName } from '../ui/Icon';
 import { Presence } from '../ui/motion';
-import { PolicyLink } from '../ui/Notice';
+import { openTerms, PolicyLink } from '../ui/Notice';
 import { Txt } from '../ui/text';
 import { edgeOf, offColor, useTheme } from '../ui/theme';
 import type { Go } from './nav';
@@ -227,8 +227,8 @@ function Tile({ label, value, onPress }: { label: string; value?: string; onPres
       style={{ flexGrow: 1, flexBasis: '46%' }}
     >
       {({ pressed }) => (
-        <Slab face={t.surface} edge={t.under} r={16} deep={pressed ? 0 : 2} style={{ minHeight: 52, marginTop: pressed ? 2 : 0, paddingHorizontal: 14, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Txt kind="button" style={{ flex: 1, fontSize: 16 }}>
+        <Slab face={t.surface} edge={t.under} r={16} deep={pressed ? 0 : 2} style={{ minHeight: 52, marginTop: pressed ? 2 : 0, paddingHorizontal: 12, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Txt kind="button" style={{ flex: 1, fontSize: 15.5 }}>
             {label}
           </Txt>
           {value && <Txt kind="small" style={{ fontSize: 15 }}>{value}</Txt>}
@@ -442,6 +442,7 @@ export function SettingsScreen({ go }: { go: Go }) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Tile label={s.howTo} onPress={() => setRules(true)} />
             <Tile label={s.privacy} onPress={() => setRead('privacy')} />
+            <Tile label={s.terms} onPress={openTerms} />
             <Tile label={s.writeUs} onPress={() => Linking.openURL(`mailto:${MAIL}?subject=${encodeURIComponent(`${s.game} ${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version ?? ''})`)}`).catch(() => {})} />
             {(v.lang === 'tr' || turkishHere()) && <Tile label={s.language} value={langs.find(([k]) => k === v.lang)![1]} onPress={() => setRead('lang')} />}
             {choices && <Tile label={s.adChoices} onPress={choices} />}
