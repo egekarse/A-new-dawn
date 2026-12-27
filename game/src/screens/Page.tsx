@@ -7,7 +7,7 @@ import { Txt } from '../ui/text';
 import type { Go, Route } from './nav';
 
 /** A scrolling page with a title and a way back. */
-export function Page({ title, go, children, max = 560, offset, up = { name: 'home' }, right, top }: { title: string; go: Go; children: ReactNode; max?: number; offset?: number; up?: Route; right?: ReactNode; /** Stays above what scrolls. */ top?: ReactNode }) {
+export function Page({ title, go, children, max = 560, offset, onScroll, up = { name: 'home' }, right, top }: { title: string; go: Go; children: ReactNode; max?: number; offset?: number; /** Hears how far down the page is. */ onScroll?: (y: number) => void; up?: Route; right?: ReactNode; /** Stays above what scrolls. */ top?: ReactNode }) {
   const s = useStrings();
   const i = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -22,7 +22,7 @@ export function Page({ title, go, children, max = 560, offset, up = { name: 'hom
         {right && <View style={{ marginLeft: 'auto' }}>{right}</View>}
       </View>
       {top && <View style={{ paddingHorizontal: 16, width: '100%', maxWidth: max + 32, alignSelf: 'center', paddingBottom: 10 }}>{top}</View>}
-      <ScrollView contentOffset={offset ? { x: 0, y: offset } : undefined} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: i.bottom + 40, width: '100%', maxWidth: max + 32, alignSelf: 'center' }}>
+      <ScrollView onScroll={onScroll && ((e) => onScroll(e.nativeEvent.contentOffset.y))} scrollEventThrottle={32} contentOffset={offset ? { x: 0, y: offset } : undefined} contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: i.bottom + 40, width: '100%', maxWidth: max + 32, alignSelf: 'center' }}>
         {children}
       </ScrollView>
     </View>

@@ -29,7 +29,7 @@ export type Theme = {
   /** A level that is solved: face, edge, words. */
   done: readonly [string, string, string];
   /** The round buttons below the tray: face and edge. */
-  help: { undo: readonly [string, string]; hint: readonly [string, string]; restart: readonly [string, string] };
+  help: { undo: readonly [string, string]; hint: readonly [string, string] };
 };
 
 /** Every colour of the pieces comes from the design files. */
@@ -58,7 +58,7 @@ export const WINDOW: Theme = {
   stoneEdge: '#8A756E',
   accent: '#374BE3',
   done: ['#D4F3E7', '#ADDDCC', '#067858'],
-  help: { undo: ['#BFF3E8', '#A7D6D2'], hint: ['#FFEAB2', '#DFCEA3'], restart: ['#DCE1FF', '#BCC4F0'] },
+  help: { undo: ['#BFF3E8', '#A7D6D2'], hint: ['#FFEAB2', '#DFCEA3'] },
 };
 
 /** The one theme of the game. The board has the same colours on the ground as in a window. */
