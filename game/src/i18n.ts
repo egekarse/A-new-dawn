@@ -458,7 +458,7 @@ const tr: typeof en = {
     album: ['Koleksiyonu tamamlamana {n} şekil kaldı!', 'Sıradaki eşleşmen sana yeni bir kupa kazandırabilir!'],
     coffee: ['Bulmaca molası!', 'Kahveni al, bir bulmaca çöz.'],
     where: ['Eşleşmeyi bulabilir misin?', 'Bulmacaya farklı bir açıdan bak.'],
-    turn: ['Döndür, çevir, eşleştir', 'Biraz da bulmaca zamanı!'],
+    turn: ['Evir, çevir, eşleştir', 'Biraz da bulmaca zamanı!'],
     scissors: ['Makasını hazırla!', 'Bir kare keserek yeni bir eşleşme bulabilirsin!'],
     twins: ['Tıpatıp aynısını bul!', 'Bakalım eşini bulabilecek misin?'],
     fingers: ['Bir bölüm daha?', 'Sıradaki bulmacan seni bekliyor.'],
