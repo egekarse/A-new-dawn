@@ -170,15 +170,16 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const W = width - inset.left - inset.right;
   const H = height - inset.top - inset.bottom;
   const gap = W < 380 ? 16 : 20;
-  const wide = W > H * 0.85;
   /** On a phone held sideways the name stands between the buttons. */
   const flat = H < 480;
+  const wide = flat && W > H;
   const head = 10 + 48;
   const lu = flat ? 11 : Math.min((W - gap * 2 - 14) / word.wide, H * 0.036, 34);
   const room = H - head - (flat ? 8 : LOGO_H * lu + 36) - 12;
   const across = Math.min(W - gap * 2, wide ? 1080 : 560);
-  // The plan that leaves the least empty.
-  const plan = wide ? WIDE : TALL.reduce((a, b) => (Math.min(across / 4, room / b.rows) ** 2 * b.rows > Math.min(across / 4, room / a.rows) ** 2 * a.rows + 1 ? b : a));
+  // The plan that leaves the least empty. An unfolded phone and a tablet get the same menu as a phone, and the shortest plan, which has no room for
+  // the week and the endless sign, is only for very small screens.
+  const plan = wide ? WIDE : TALL.filter((a) => a.rows > 5 || room < 6 * 68).reduce((a, b) => (Math.min(across / 4, room / b.rows) ** 2 * b.rows > Math.min(across / 4, room / a.rows) ** 2 * a.rows + 1 ? b : a));
   const u = Math.floor(Math.min(across / plan.cols, room / plan.rows));
 
   const day = useToday();
@@ -225,7 +226,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const name = <Logo u={lu} intro={intro} />;
   return (
     <View style={{ flex: 1, paddingTop: inset.top, paddingBottom: inset.bottom, paddingLeft: inset.left, paddingRight: inset.right, alignItems: 'center' }}>
-      <View style={{ marginTop: 10, width: across, height: 48, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ marginTop: 10, width: W > 500 && !wide ? Math.max(plan.cols * u, 380) : across, height: 48, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Lives onPress={() => go({ name: 'shop' })} />
         <View style={{ flex: 1, alignItems: 'center' }}>{flat && name}</View>
         <IconBtn name="shop" label={s.shop} onPress={() => go({ name: 'shop' })} />
