@@ -12,9 +12,14 @@ import { paperFor, T, useTheme } from './theme';
 
 /** A finger hides the piece, so it floats above; a mouse pointer does not. */
 const LIFT = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches ? 0 : 1;
-/** Between the touch point and the lower edge of the piece: it rests on the fingertip, close but in sight. */
-const GAP = 20;
-const SNAP_MS = 90;
+/** Between the touch point and the lower edge of the piece as it is taken: just clear of the fingertip. */
+const GAP = 32;
+/** A piece runs ahead of the finger: this many steps for each of its own. The hand travels less, and the farther the piece goes, the more of the board is in sight. A mouse and its pointer stay together. */
+const GAIN = LIFT ? 1.4 : 1;
+/** How long a piece takes to rise from the tray. Most of it happens at once. */
+const RISE = { duration: 150, easing: Easing.out(Easing.cubic) };
+/** How much a piece swells under the finger, before it is known whether it will be dragged or turned. */
+const PRESS = 1.1;
 
 export type Landing = { x: number; y: number };
 
@@ -96,8 +101,8 @@ export const TrayPiece = memo(function TrayPiece({
   onWait: () => void;
   /** Position of the piece's corner on the board, in cells. */
   onHover: (slot: number, x: number, y: number) => void;
-  /** Returns where the piece settles, or null when it goes back. */
-  onDrop: (slot: number, x: number, y: number) => Landing | null;
+  /** Returns where the piece settles, or null when it goes back. away: the phone broke the drag off. */
+  onDrop: (slot: number, x: number, y: number, away: boolean) => Landing | null;
   /** False when the spot was taken in the meantime. */
   onLand: (slot: number, at: Landing) => boolean;
   onTurn: (slot: number) => void;
@@ -146,10 +151,11 @@ export const TrayPiece = memo(function TrayPiece({
     if (!onLand(slot, at)) goHome();
   };
 
-  const drop = (x: number, y: number) => {
-    const at = onDrop(slot, x, y);
+  const drop = (x: number, y: number, away: boolean) => {
+    const at = onDrop(slot, x, y, away);
     if (!at) return goHome();
-    const c = { duration: calm ? 1 : SNAP_MS, easing: Easing.out(Easing.quad) };
+    // Next to its place it is down at once, from farther off it is seen to go there.
+    const c = { duration: calm ? 1 : 45 + 60 * Math.min(1, Math.hypot(at.x - x, at.y - y)), easing: Easing.out(Easing.cubic) };
     tx.value = withTiming(board.x + at.x * u + pw / 2 - cx, c);
     ty.value = withTiming(board.y + at.y * u + ph / 2 - cy, c, (done) => {
       'worklet';
@@ -167,25 +173,27 @@ export const TrayPiece = memo(function TrayPiece({
       downY.value = e.absoluteY;
       offX.value = LIFT * (e.x - rect.w / 2);
       offY.value = LIFT * (e.y - rect.h / 2);
+      // The answer to the touch itself: a drag is only known some pixels later.
+      if (!calm) scale.value = withTiming(rest * PRESS, { duration: 70, easing: Easing.out(Easing.quad) });
     },
     onActivate: () => {
       'worklet';
       if (waits) return scheduleOnRN(onWait);
       held.value = 1;
       last.value = -1;
-      scale.value = withTiming(1, { duration: 130 });
-      raise.value = withTiming(1, { duration: 130 });
+      scale.value = withTiming(1, RISE);
+      raise.value = withTiming(1, RISE);
       scheduleOnRN(onGrab, slot);
     },
     onUpdate: (e) => {
       'worklet';
       if (held.value !== 1) return;
       // Measured from the touch itself: e.translation only starts once the drag is recognised, so a fast one would lag.
-      tx.value = e.absoluteX - downX.value;
-      ty.value = e.absoluteY - downY.value;
+      tx.value = (e.absoluteX - downX.value) * GAIN;
+      ty.value = (e.absoluteY - downY.value) * GAIN;
       const x = (cx + tx.value + offX.value - pw / 2 - board.x) / u;
       const y = (cy + ty.value + offY.value - lift - ph / 2 - board.y) / u;
-      const step = Math.round(x * 4) * 1000 + Math.round(y * 4);
+      const step = Math.round(x * 8) * 1000 + Math.round(y * 8);
       if (step !== last.value) {
         last.value = step;
         scheduleOnRN(onHover, slot, x, y);
@@ -196,12 +204,17 @@ export const TrayPiece = memo(function TrayPiece({
       if (held.value !== 1) return;
       held.value = 0.5;
       // Lands where the preview was, also when a quick flick ends before the piece has fully risen.
-      const x = (cx + e.absoluteX - downX.value + offX.value - pw / 2 - board.x) / u;
-      const y = (cy + e.absoluteY - downY.value + offY.value - lift - ph / 2 - board.y) / u;
+      const x = (cx + (e.absoluteX - downX.value) * GAIN + offX.value - pw / 2 - board.x) / u;
+      const y = (cy + (e.absoluteY - downY.value) * GAIN + offY.value - lift - ph / 2 - board.y) / u;
       tx.value += offX.value * raise.value;
       ty.value += (offY.value - lift) * raise.value;
       raise.value = 0;
-      scheduleOnRN(drop, e.canceled ? -99 : x, y);
+      scheduleOnRN(drop, x, y, e.canceled);
+    },
+    onFinalize: () => {
+      'worklet';
+      // Never taken: it was a tap, or a piece that has to wait.
+      if (held.value === 0) scale.value = withTiming(rest, { duration: 140, easing: Easing.out(Easing.quad) });
     },
   });
   const tap = useTapGesture({
