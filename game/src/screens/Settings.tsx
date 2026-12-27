@@ -18,7 +18,7 @@ import { TEST_SHOP } from '../shop/ids';
 import { Btn, Drawer, Slab, Toggle } from '../ui/controls';
 import { Icon, type IconName } from '../ui/Icon';
 import { Presence } from '../ui/motion';
-import { openTerms, PolicyLink } from '../ui/Notice';
+import { Pages } from '../ui/Notice';
 import { Txt } from '../ui/text';
 import { edgeOf, offColor, useTheme } from '../ui/theme';
 import type { Go } from './nav';
@@ -413,7 +413,7 @@ export function SettingsScreen({ go }: { go: Go }) {
     remind.sync();
   };
   const save = useCloud();
-  const [read, setRead] = useState<'privacy' | 'lang' | null>(null);
+  const [read, setRead] = useState<'legal' | 'lang' | null>(null);
   const langs: [Settings['lang'], string][] = [['system', s.system], ['en', 'English'], ['tr', 'Türkçe']];
   return (
     <>
@@ -441,10 +441,10 @@ export function SettingsScreen({ go }: { go: Go }) {
           </Group>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <Tile label={s.howTo} onPress={() => setRules(true)} />
-            <Tile label={s.privacy} onPress={() => setRead('privacy')} />
-            <Tile label={s.terms} onPress={openTerms} />
             <Tile label={s.writeUs} onPress={() => Linking.openURL(`mailto:${MAIL}?subject=${encodeURIComponent(`${s.game} ${Constants.expoConfig?.version ?? ''} (${Platform.OS} ${Platform.Version ?? ''})`)}`).catch(() => {})} />
             {(v.lang === 'tr' || turkishHere()) && <Tile label={s.language} value={langs.find(([k]) => k === v.lang)![1]} onPress={() => setRead('lang')} />}
+            <Tile label={s.legal} onPress={() => setRead('legal')} />
+            {/* Google wants this one visible where it is needed, so it does not hide behind the key before it. */}
             {choices && <Tile label={s.adChoices} onPress={choices} />}
             {DEMO && (secret || v.demo) && Platform.OS !== 'web' && <Tile label={s.europe} onPress={() => void ads.europe().then(look)} />}
           </View>
@@ -460,9 +460,10 @@ export function SettingsScreen({ go }: { go: Go }) {
       <Presence>
         {read && (
           <Drawer onClose={() => setRead(null)}>
-            <Txt kind="title">{read === 'privacy' ? s.privacy : s.language}</Txt>
-            {read === 'privacy' && (
+            <Txt kind="title">{read === 'legal' ? s.legal : s.language}</Txt>
+            {read === 'legal' && (
               <>
+                <Pages />
                 {s.privacyBody.map(([head, text]) => (
                   <View key={head} style={{ gap: 2 }}>
                     <Txt kind="button" accessibilityRole="header">
@@ -471,7 +472,6 @@ export function SettingsScreen({ go }: { go: Go }) {
                     <Txt>{text}</Txt>
                   </View>
                 ))}
-                <PolicyLink />
               </>
             )}
             {read === 'lang' &&

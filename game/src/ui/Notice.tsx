@@ -1,6 +1,6 @@
 /** The first start says once where the privacy policy and the terms of use are, before any ad is asked for. It asks for nothing, and going on is no consent. */
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { stringsNow, useStrings } from '../i18n';
 import { update } from '../store';
 import { Btn, Sheet } from './controls';
@@ -14,15 +14,14 @@ const open = (page: 'gizlilik' | 'sartlar') => void Linking.openURL(`${SITE}/${p
 /** Its name in `seen`. */
 export const NOTICE = 'privacy';
 
-const openPolicy = () => open('gizlilik');
-export const openTerms = () => open('sartlar');
-
-export function PolicyLink() {
+/** The two keys that open the pages. */
+export function Pages() {
   const s = useStrings();
   return (
-    <Pressable onPress={openPolicy} accessibilityRole="link" hitSlop={8} style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 32, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-      <Txt style={{ textDecorationLine: 'underline' }}>{s.privacyAll}</Txt>
-    </Pressable>
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      <Btn label={s.policy} quiet slim onPress={() => open('gizlilik')} style={{ flexGrow: 1, flexShrink: 1 }} />
+      <Btn label={s.terms} quiet slim onPress={() => open('sartlar')} style={{ flexGrow: 1, flexShrink: 1 }} />
+    </View>
   );
 }
 
@@ -43,12 +42,13 @@ export function Notice({ wait, onDone }: { wait: number; onDone: () => void }) {
   return (
     <Presence>
       {here && (
-        <Sheet title={s.noticeTitle} tone={t.card[5]}>
-          <Txt center>{s.noticeBody}</Txt>
-          <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Btn label={s.policy} quiet slim onPress={openPolicy} style={{ flexGrow: 1, flexShrink: 1 }} />
-            <Btn label={s.terms} quiet slim onPress={openTerms} style={{ flexGrow: 1, flexShrink: 1 }} />
-          </View>
+        <Sheet title={s.noticeTitle} broad tone={t.card[5]}>
+          {s.noticeBody.map((p) => (
+            <Txt key={p} center>
+              {p}
+            </Txt>
+          ))}
+          <Pages />
           <Btn label={s.carryOn} color={t.card[4]} onPress={close} />
         </Sheet>
       )}

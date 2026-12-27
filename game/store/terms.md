@@ -10,11 +10,15 @@ Bu şartlar, geçerli mevzuat kapsamında tüketici olarak sahip olduğun haklar
 
 Tıpatıp, [AD SOYAD] tarafından Aegean Works adıyla sunulmaktadır.
 
-İletişim: aegeanworks.studio@gmail.com
+Adres: [ADRES]
+
+Telefon: [TELEFON]
+
+E-posta: aegeanworks.studio@gmail.com
 
 ## 2. Oyunun kullanımı
 
-Tıpatıp'ı kişisel eğlence amacıyla ücretsiz olarak oynayabilirsin. Oyun, isteğe bağlı uygulama içi satın almalar ve reklamlar içerebilir.
+Tıpatıp'ı kişisel eğlence amacıyla ücretsiz olarak oynayabilirsin. Oyun, isteğe bağlı uygulama içi satın almalar ve reklamlar içerir.
 
 Geçerli mevzuatın veya ilgili yazılım lisanslarının izin verdiği durumlar dışında oyunu izinsiz kopyalayamaz, yeniden dağıtamaz, satamaz, kaynak kodunu elde etmeye çalışamaz veya değiştirilmiş sürümlerini dağıtamazsın.
 
@@ -85,7 +89,7 @@ Bu hükümler, teknik sorunlar veya veri kaybı nedeniyle sahip olabileceğin ya
 
 ## 8. Üçüncü taraf hizmetleri ve gizlilik
 
-Oyun, Google Play, App Store, Google Play Games, iCloud ve Google AdMob gibi üçüncü taraf hizmetlerinden yararlanabilir.
+Oyun, Google Play, App Store, Google Play Games, iCloud ve Google AdMob gibi üçüncü taraf hizmetlerinden yararlanır.
 
 Bu hizmetlerin kullanımı, ilgili hizmet sağlayıcıların şartlarına ve gizlilik politikalarına tabidir.
 
@@ -95,7 +99,7 @@ Kişisel veriler ve veri işleme süreçleri hakkında daha fazla bilgiye Gizlil
 
 ## 9. Fikri mülkiyet
 
-Tıpatıp ve Twinzle adları, logoları, oyun tasarımları, görselleri, bölümleri, sesleri, müzikleri ve yazılımı üzerindeki ilgili fikri mülkiyet hakları Aegean Works'e veya ilgili hak sahiplerine aittir.
+Tıpatıp ve Twinzle adları, logoları, oyun tasarımları, görselleri, bölümleri, sesleri, müzikleri ve yazılımı üzerindeki ilgili fikri mülkiyet hakları hizmet sağlayıcıya veya ilgili hak sahiplerine aittir.
 
 Bu içerikler, geçerli mevzuatın veya ilgili lisansların izin verdiği durumlar dışında izinsiz olarak çoğaltılamaz, satılamaz veya dağıtılamaz.
 
@@ -109,7 +113,7 @@ Oyunun düzgün ve güvenli şekilde çalışmasını sağlamak için makul çab
 
 Cihaz uyumsuzluğu, internet bağlantısı veya üçüncü taraf hizmetlerindeki kesintiler oyun deneyimini etkileyebilir.
 
-Sorumluluğumuz, geçerli mevzuatın izin verdiği ölçüde sınırlıdır. Bu şartlardaki hiçbir hüküm, yasal olarak kaldırılamayan veya sınırlandırılamayan sorumluluklarımızı ortadan kaldırmaz.
+Bu şartlardaki hiçbir hüküm, yasal olarak kaldırılamayan veya sınırlandırılamayan sorumluluklarımızı ortadan kaldırmaz.
 
 ## 11. Kullanım şartlarındaki değişiklikler
 
@@ -149,11 +153,15 @@ Nothing in these terms limits your statutory consumer rights under applicable la
 
 Twinzle is provided by [FULL NAME], operating under the name Aegean Works.
 
-Contact: aegeanworks.studio@gmail.com
+Address: [ADDRESS]
+
+Phone: [PHONE]
+
+Email: aegeanworks.studio@gmail.com
 
 ## 2. Using the game
 
-You may play Twinzle free of charge for personal entertainment. The game may include optional in-app purchases and advertisements.
+You may play Twinzle free of charge for personal entertainment. The game includes optional in-app purchases and advertisements.
 
 Except where permitted by applicable law or relevant software licences, you may not copy, redistribute or sell the game without permission, attempt to obtain its source code, or distribute modified versions of it.
 
@@ -224,7 +232,7 @@ These provisions do not limit any statutory rights you may have in relation to t
 
 ## 8. Third-party services and privacy
 
-The game may use third-party services, including Google Play, the App Store, Google Play Games, iCloud and Google AdMob.
+The game uses third-party services, including Google Play, the App Store, Google Play Games, iCloud and Google AdMob.
 
 Use of these services is subject to their respective terms and privacy policies.
 
@@ -234,7 +242,7 @@ For further information about personal data and data processing, please refer to
 
 ## 9. Intellectual property
 
-The relevant intellectual property rights in the Twinzle and Tıpatıp names, logos, game designs, artwork, levels, sounds, music and software belong to Aegean Works or the respective rights holders.
+The relevant intellectual property rights in the Twinzle and Tıpatıp names, logos, game designs, artwork, levels, sounds, music and software belong to the service provider or the respective rights holders.
 
 These materials may not be reproduced, sold or distributed without permission, except where permitted by applicable law or relevant licences.
 
@@ -248,7 +256,7 @@ We take reasonable care to keep the game functioning properly and securely. Howe
 
 Device incompatibility, internet connectivity and interruptions to third-party services may affect your gameplay experience.
 
-Our liability is limited to the extent permitted by applicable law. Nothing in these terms excludes or restricts liability that cannot lawfully be excluded or restricted.
+Nothing in these terms excludes or restricts liability that cannot lawfully be excluded or restricted.
 
 ## 11. Changes to these terms
 
