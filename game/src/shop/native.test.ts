@@ -5,7 +5,7 @@ type P = { id: string; productId: string; purchaseToken?: string; purchaseState:
 const store = vi.hoisted(() => ({ os: 'android', owned: [] as unknown[], pending: [] as unknown[], finished: [] as string[], finish: async (_: string) => {}, request: async () => {}, bought: [] as ((p: unknown) => void)[], error: [] as ((e: unknown) => void)[] }));
 vi.mock('react-native', () => ({ Platform: { get OS() { return store.os; } } }));
 vi.mock('react', () => ({ useEffect: () => {}, useState: () => [0, () => {}], useSyncExternalStore: () => null }));
-vi.mock('expo', () => ({ requireOptionalNativeModule: () => ({ off: async () => void ad.steps.push('id off') }) }));
+vi.mock('expo', () => ({ requireOptionalNativeModule: () => ({ off: async () => void ad.steps.push('id off'), track: async () => (ad.steps.push('track?'), ad.yes) }) }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { extra: {} } } }));
 vi.mock('expo-localization', () => ({ getLocales: () => [], getCalendars: () => [] }));
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: async () => null, setItem: async () => {} } }));
@@ -23,7 +23,7 @@ vi.mock('expo-iap', () => ({
   requestPurchase: () => store.request(),
 }));
 
-const ad = vi.hoisted(() => ({ shown: [] as string[], load: true, quiet: [] as boolean[], steps: [] as string[], made: [] as { kind: string; say(t: string): void }[], may: true, form: () => {}, formFails: false }));
+const ad = vi.hoisted(() => ({ shown: [] as string[], load: true, quiet: [] as boolean[], steps: [] as string[], made: [] as { kind: string; say(t: string): void }[], may: true, form: () => {}, formFails: false, yes: false, plain: [] as boolean[] }));
 vi.mock('../music', () => ({ music: { ad: (yes: boolean) => void ad.quiet.push(yes) } }));
 vi.mock('react-native-google-mobile-ads', () => {
   class Ad {
@@ -48,10 +48,10 @@ vi.mock('react-native-google-mobile-ads', () => {
     }
   }
   class RewardedAd extends Ad {
-    static createForAdRequest = () => new RewardedAd('rewarded');
+    static createForAdRequest = (_: string, o: { requestNonPersonalizedAdsOnly: boolean }) => (ad.plain.push(o.requestNonPersonalizedAdsOnly), new RewardedAd('rewarded'));
   }
   class InterstitialAd extends Ad {
-    static createForAdRequest = () => new InterstitialAd('interstitial');
+    static createForAdRequest = (_: string, o: { requestNonPersonalizedAdsOnly: boolean }) => (ad.plain.push(o.requestNonPersonalizedAdsOnly), new InterstitialAd('interstitial'));
   }
   return { default: () => ({ setRequestConfiguration: async () => {}, initialize: async () => void ad.steps.push('start') }), RewardedAd, InterstitialAd, AdEventType: { LOADED: 'loaded', ERROR: 'error', CLOSED: 'closed' }, RewardedAdEventType: { LOADED: 'loaded', EARNED_REWARD: 'earned' }, AdsConsent: {
       gatherConsent: async () => (ad.steps.push('ask'), { canRequestAds: ad.may }),
@@ -75,7 +75,7 @@ async function phone() {
 beforeEach(() => {
   vi.stubGlobal('__DEV__', false);
   Object.assign(store, { os: 'android', owned: [], pending: [], finish: async () => {}, request: async () => {} });
-  Object.assign(ad, { shown: [], load: true, quiet: [], steps: [], made: [], may: true, formFails: false });
+  Object.assign(ad, { shown: [], load: true, quiet: [], steps: [], made: [], may: true, formFails: false, yes: false, plain: [] });
 });
 
 it('hands out what was paid for but never arrived', async () => {
@@ -195,7 +195,7 @@ it('brings the music back when the second of two ads does not come up', async ()
   expect(ad.quiet.at(-1)).toBe(false);
 });
 it('turns off the own id of AdMob before the first ad is asked for, on both systems', async () => {
-  for (const [os, steps] of [['ios', ['ask', 'id off', 'start', 'load', 'load']], ['android', ['ask', 'start', 'id off', 'load', 'load']]] as const) {
+  for (const [os, steps] of [['ios', ['ask', 'id off', 'track?', 'start', 'load', 'load']], ['android', ['ask', 'start', 'id off', 'load', 'load']]] as const) {
     vi.resetModules();
     Object.assign(store, { os });
     Object.assign(ad, { steps: [] });
@@ -205,7 +205,18 @@ it('turns off the own id of AdMob before the first ad is asked for, on both syst
     expect(ad.steps).toEqual(steps);
   }
 });
-
+it('asks for personalised ads only on an iPhone whose player has allowed it', async () => {
+  for (const [os, yes, plain] of [['ios', true, false], ['ios', false, true], ['android', true, true]] as const) {
+    vi.resetModules();
+    Object.assign(store, { os });
+    Object.assign(ad, { yes, plain: [] });
+    const { ads } = await import('./ads.native');
+    // Whoever says no gets the ad and its reward all the same.
+    expect(await ads.show('rewarded')).toBe(true);
+    expect(ad.plain.length).toBeGreaterThan(0);
+    expect(ad.plain.every((p) => p === plain)).toBe(true);
+  }
+});
 /** The settings, with the privacy form up. */
 async function formUp() {
   vi.resetModules();

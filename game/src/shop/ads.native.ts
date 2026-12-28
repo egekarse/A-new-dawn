@@ -1,4 +1,4 @@
-/** AdMob. Asks for ads that do not follow people around, so iPhones need no tracking question; the consent form appears only where the law wants it. */
+/** AdMob. Ads go by what people do elsewhere only on an iPhone whose player has allowed it. The consent form appears only where the law wants it. On an iPhone Apple's tracking question comes after it, before the first ad: AdMob uses the phone's ids for ads, and Apple counts that as tracking. Whoever says no gets limited ads and the same game. */
 import { type NativeModule, requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -10,7 +10,9 @@ import { AD_UNITS, TEST_SHOP } from './ids';
 const units = AD_UNITS[Platform.OS === 'ios' ? 'ios' : 'android'];
 const live = !__DEV__ && !TEST_SHOP && Constants.expoConfig?.extra?.liveAds === true;
 const unit = (kind: AdKind) => (live && units[kind]) || (kind === 'rewarded' ? TestIds.REWARDED : TestIds.INTERSTITIAL);
-const OPTIONS = { requestNonPersonalizedAdsOnly: true };
+/** Whether the player has allowed tracking. Never on Android, where nobody is asked. */
+let tracked = false;
+const options = () => ({ requestNonPersonalizedAdsOnly: !tracked });
 /** How long a player waits for an ad they asked for. */
 const PATIENCE = 8000;
 
@@ -24,8 +26,8 @@ const fresh = (s?: Slot) => !!s && Date.now() - s.at < 55 * 60_000;
 /** Both kinds of ad take the same listener, but TypeScript cannot see that through the union. */
 const on = (ad: RewardedAd | InterstitialAd, type: AdEventType, f: () => void) => (ad as InterstitialAd).addAdEventListener(type, f);
 
-/** Our own module: AdMob makes up an id for each player of our apps unless it is told not to, and Apple may count that as tracking. */
-const ownId = requireOptionalNativeModule<NativeModule & { off(): Promise<void> }>('AdId');
+/** Our own module. off: AdMob makes up an id for each player of our apps unless it is told not to. track, only on iPhones: puts Apple's question if it was never answered, and switches AdMob to limited ads, which use no ids, for everyone who has not said yes. */
+const ownId = requireOptionalNativeModule<NativeModule & { off(): Promise<void>; track(): Promise<boolean> }>('AdId');
 
 /** Pretends to be in Europe, where the consent form has to come up. */
 let abroad = false;
@@ -39,7 +41,11 @@ function start(): Promise<boolean> {
     if (!info.canRequestAds) return false;
     await mobileAds().setRequestConfiguration({ maxAdContentRating: MaxAdContentRating.PG });
     // An iPhone takes this at any time, and the start already talks to Google. Android refuses it before the start.
-    if (Platform.OS === 'ios') await ownId?.off();
+    if (Platform.OS === 'ios') {
+      await ownId?.off();
+      // Apple's question and the consent form stand apart. AdMob reads the answers of the form by itself and keeps to both.
+      tracked = (await ownId?.track()) === true;
+    }
     await mobileAds().initialize();
     if (Platform.OS === 'android') await ownId?.off().catch(() => {});
     return true;
@@ -83,7 +89,7 @@ function load(kind: AdKind): Slot {
 }
 
 function request(kind: AdKind): Slot {
-  const ad = kind === 'rewarded' ? RewardedAd.createForAdRequest(unit(kind), OPTIONS) : InterstitialAd.createForAdRequest(unit(kind), OPTIONS);
+  const ad = kind === 'rewarded' ? RewardedAd.createForAdRequest(unit(kind), options()) : InterstitialAd.createForAdRequest(unit(kind), options());
   const slot: Slot = { ad, at: Date.now(), loaded: false };
   const ready = () => (slot.loaded = true);
   if (ad instanceof RewardedAd) ad.addAdEventListener(RewardedAdEventType.LOADED, ready);

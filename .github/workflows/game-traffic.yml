@@ -30,30 +30,21 @@ jobs:
       - uses: actions/cache/restore@v4
         id: built
         with:
-          path: game/two
+          path: game/one
           key: tipatip-traffic-${{ runner.arch }}-${{ hashFiles('game/src/**', 'game/assets/**', 'game/modules/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
-      # Twice: as it is, and with the lines that turn the id off taken out, to have something to compare with.
-      - name: Build both apps
+      - name: Build the app
         if: steps.built.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           npx expo prebuild -p ios
           scheme=$(basename ios/*.xcworkspace .xcworkspace)
-          build() {
-            xcodebuild -jobs $(( $(sysctl -n hw.ncpu) - 1 )) -workspace "ios/$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
-              -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual COMPILER_INDEX_STORE_ENABLE=NO \
-              > build.log 2>&1 || { grep -E 'error:|BUILD FAILED' build.log | head -40; tail -40 build.log; exit 1; }
-            mkdir -p "two/$1" && cp -R ios/build/Build/Products/Release-iphonesimulator/*.app "two/$1/"
-          }
-          build off
-          sed -i '' '/await ownId/d' src/shop/ads.native.ts
-          ! grep -q 'await ownId' src/shop/ads.native.ts
-          build on
-          ! cmp two/off/*.app/main.jsbundle two/on/*.app/main.jsbundle
-          git checkout src/shop/ads.native.ts
+          xcodebuild -jobs $(( $(sysctl -n hw.ncpu) - 1 )) -workspace "ios/$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual COMPILER_INDEX_STORE_ENABLE=NO \
+            > build.log 2>&1 || { grep -E 'error:|BUILD FAILED' build.log | head -40; tail -40 build.log; exit 1; }
+          mkdir -p "one" && cp -R ios/build/Build/Products/Release-iphonesimulator/*.app "one/"
       - uses: actions/cache/save@v4
         if: steps.built.outputs.cache-hit != 'true'
-        with: { path: game/two, key: '${{ steps.built.outputs.cache-primary-key }}' }
+        with: { path: game/one, key: '${{ steps.built.outputs.cache-primary-key }}' }
       - name: Build the test driver
         run: |
           mkdir ../driver && cd ../driver && npm pack appium-webdriveragent@17.5.1 >/dev/null && tar xzf *.tgz
@@ -83,7 +74,7 @@ jobs:
           sudo networksetup -setwebproxy "$s" 127.0.0.1 8888
           sudo networksetup -setsecurewebproxy "$s" 127.0.0.1 8888
           scutil --proxy
-      - run: python3 tools/traffic.py two/off/*.app two/on/*.app ../driver/out
+      - run: python3 tools/traffic.py one/*.app ../driver/out
       - if: always()
         run: |
           for x in web secureweb; do networksetup -listallnetworkservices | tail -n +2 | while read -r s; do sudo networksetup -set${x}proxystate "$s" off; done; done

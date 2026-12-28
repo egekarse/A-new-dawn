@@ -29,6 +29,21 @@ def newest(kind):
     return max(found)
 
 
+def died():
+    """Why the app went away."""
+    name = os.path.splitext(os.path.basename(APP.rstrip('/')))[0]
+    # The report takes a while to appear.
+    time.sleep(20)
+    for f in glob.glob(os.path.expanduser('~/Library/Logs/DiagnosticReports/' + name + '*'))[:1]:
+        report = json.loads(open(f).read().split('\n', 1)[1])
+        print('CRASH', report.get('exception'), report.get('termination'), report.get('asi'), str(report.get('lastExceptionBacktrace'))[:1500], flush=True)
+        for t in report.get('threads', []):
+            if t.get('triggered'):
+                print(*[x.get('symbol') or x.get('imageOffset') for x in t['frames'][:40]], sep='\n   ', flush=True)
+    log = simctl('spawn', 'booted', 'log', 'show', '--last', '3m', '--style', 'compact', '--predicate', f'process == "{name}" AND messageType >= 16').stdout
+    print(log[-3000:], flush=True)
+
+
 class Phone:
     def __init__(self, kind, port):
         self.kind, self.port = kind, port
@@ -87,7 +102,11 @@ class Phone:
         # Some outlines breathe without end, so do not wait for a quiet screen.
         self.call('POST', self.session + '/appium/settings', {'settings': {'waitForIdleTimeout': 0, 'animationCoolOffTimeout': 0}})
         time.sleep(3)
-        self.settle()
+        try:
+            self.settle()
+        except RuntimeError:
+            died()
+            raise
 
     def stored(self, change=None):
         """The save on the phone, as the app wrote it. `change` puts another one in its place while the app is off."""
@@ -109,6 +128,18 @@ class Phone:
         short = json.load(open(manifest)).get(key)
         return json.loads(short) if short else json.load(open(big))
 
+    def tracking(self, yes):
+        """Answers Apple's tracking question if it is up."""
+        try:
+            if 'track' not in (self.call('GET', self.session + '/alert/text') or '').lower():
+                return False
+        except RuntimeError:
+            return False
+        self.shot('tracking')
+        self.call('POST', self.session + ('/alert/accept' if yes else '/alert/dismiss'), {'name': 'Allow' if yes else 'Ask App Not to Track'})
+        time.sleep(1)
+        return True
+
     def see_ad(self, most=150):
         """Google's test ad, to its end, and away with it."""
         begin = time.time()
@@ -116,9 +147,14 @@ class Phone:
         while home(self.nodes()):
             if time.time() - begin > 150:
                 raise RuntimeError('no ad came')
-            # On a slow Mac Google has no ad ready at the first asking. The button says so for a moment, then asks again.
+            # On a slow Mac Google has no ad ready at the first asking. The button says so until it is pressed again.
             time.sleep(8)
-            again = [n for n in self.nodes() if n[0] == 'Watch an ad to double your reward' and n[4] > n[2]]
+            # Whoever says no gets the ad and its reward all the same.
+            if self.tracking(False):
+                print('    said no to tracking', flush=True)
+                begin = time.time()
+                continue
+            again = [n for n in self.nodes() if n[0] in ('Watch an ad to double your reward', 'No ad available right now') and n[4] > n[2]]
             if again:
                 print('    asks for the ad once more', flush=True)
                 self.tap(*middle(again[-1][2:]))
