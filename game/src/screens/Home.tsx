@@ -17,7 +17,7 @@ import { Glyph } from '../ui/Glyph';
 import { Lives } from '../ui/Goods';
 import { Art, DayIcon, Icon, type IconName } from '../ui/Icon';
 import { AT, useLanding } from '../ui/intro';
-import { Logo, LOGO_H, useWord } from '../ui/Logo';
+import { Logo, LOGO_H, WORD } from '../ui/Logo';
 import { NOTICE, Notice } from '../ui/Notice';
 import { Offer } from '../ui/Offer';
 import { outline } from '../ui/outline';
@@ -159,7 +159,6 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const lang = useLang();
-  const word = useWord();
   const { width, height } = useWindowDimensions();
   const inset = useSafeAreaInsets();
   const solved = useStore((d) => d.solved);
@@ -176,7 +175,7 @@ export function HomeScreen({ go, intro }: { go: Go; intro: boolean }) {
   const flat = H < 480;
   const wide = flat && W > H;
   const head = 10 + 48;
-  const lu = flat ? 11 : Math.min((W - gap * 2 - 14) / word.wide, H * 0.036, 34);
+  const lu = flat ? 11 : Math.min((W - gap * 2 - 14) / WORD.wide, H * 0.036, 34);
   const room = H - head - (flat ? 8 : LOGO_H * lu + 36) - 12;
   const across = Math.min(W - gap * 2, wide ? 1080 : 560);
   // The plan that leaves the least empty. An unfolded phone and a tablet get the same menu as a phone, and the shortest plan, which has no room for
