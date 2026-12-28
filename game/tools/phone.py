@@ -399,8 +399,39 @@ def music():
     find(r'^Endless\.')
 
 
+def ringer():
+    return re.findall(r'mode \(external\) = (\w+)', sh('dumpsys audio'))[:1]
+
+
+def on_silent():
+    """The game follows the media volume, so it is heard on a phone that only vibrates or is silent, also when it is started there."""
+    seen = set()
+    try:
+        for mode in ('VIBRATE', 'SILENT'):
+            sh(f'cmd audio set-ringer-mode {mode}')
+            if ringer() == ['NORMAL']:
+                # Not every Android knows that word. With no volume left the ringer falls silent too.
+                sh('cmd media_session volume --stream 2 --set 0')
+            time.sleep(2)
+            print('    asked for', mode, 'and the ringer is on', ringer(), flush=True)
+            if ringer() in ([], ['NORMAL']):
+                raise RuntimeError('the ringer cannot be switched off')
+            seen.add(ringer()[0])
+            plays(True)
+            sh(f'am force-stop {PKG}')
+            sh(f'am start -W -n {PKG}/.MainActivity')
+            time.sleep(4)
+            plays(True, 20)
+    finally:
+        sh('cmd audio set-ringer-mode NORMAL')
+        sh('cmd media_session volume --stream 2 --set 5')
+    print('    heard while the ringer was on', seen)
+    find(r'^Endless\.')
+
+
 check('the opening with its music', greets)
 check('music', music)
+check('sound while the phone is on vibrate or silent', on_silent)
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('a whole daily game, its stone and its day in the calendar', lambda: daily(DEN))
 # It lasts 58 seconds, and that game takes longer.

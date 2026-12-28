@@ -147,7 +147,7 @@ export const music = {
         return again();
       }
       const at = p.currentTime * 1000 || 0;
-      // On a silent phone it does not play at all.
+      // It may not play at all, when the phone refuses.
       if (early && !at && p.playing) return again();
       go(at && at + SEEN);
     };
@@ -185,7 +185,7 @@ export const music = {
     focus?.give();
     stop(0);
   },
-  /** For every new screen. Android does not tell when the phone leaves silent mode, or when somebody who took over for good has stopped. */
+  /** For every new screen. Android does not tell when somebody who took over for good has stopped. */
   again: () => (on && !player?.playing ? player?.play() : look()),
 };
 

@@ -2,7 +2,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { SoundName } from './soundFiles';
 
-const phone = vi.hoisted(() => ({ on: true, players: 0, heard: [] as unknown[] }));
+const phone = vi.hoisted(() => ({ on: true, players: 0, heard: [] as unknown[], mode: {} as Record<string, unknown> }));
 vi.mock('./store', () => ({ gainOf: (level: number) => level, getData: () => ({ settings: { sound: phone.on, soundLevel: 1 } }) }));
 vi.mock('./soundFiles', async () => {
   const { readFileSync } = await import('node:fs');
@@ -10,7 +10,7 @@ vi.mock('./soundFiles', async () => {
   return { SOUNDS: Object.fromEntries(names.map((n) => [n, n])) };
 });
 vi.mock('expo-audio', () => ({
-  setAudioModeAsync: async () => {},
+  setAudioModeAsync: async (m: object) => void (phone.mode = { ...m }),
   createAudioPlayer: (src: unknown = null) => {
     phone.players++;
     // A sound that has come to its end leaves the player running, so whatever is loaded next starts at once.
@@ -55,4 +55,7 @@ it('is quiet when the sounds are off', () => {
   sound.ready('chest');
   for (const name of all) sound.play(name);
   expect(phone.heard).toEqual([]);
+});
+it('is heard on a phone that only vibrates, and beside the music of others', () => {
+  expect(phone.mode).toMatchObject({ playsInSilentMode: true, interruptionMode: 'mixWithOthers' });
 });
