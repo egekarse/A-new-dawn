@@ -4,6 +4,9 @@ import type { NoteKey } from './remind/plan';
 import type { Kind } from './remind/texts';
 import { getData, useStore } from './store';
 
+/** Only an iPhone or iPad asks whether ads may be personalised. Expo puts the system's name in here when it builds. */
+const ASKED = process.env.EXPO_OS === 'ios';
+
 /** What the packs are called, here and in every text that names them. */
 const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Match', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'Remove ads' };
 const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'İlk Eşleşme', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamları kaldır' };
@@ -283,7 +286,7 @@ const en = {
   privacyBody: [
     ['Your game data', 'You do not need to create an account to play Twinzle. Your progress is saved on your device. If cloud saving is on, it is also backed up to your iCloud or Google Play Games account.'],
     ['Notifications', 'Reminders are scheduled on your device. You can change your notification preferences in the settings.'],
-    ['Ads', 'Ads are provided by Google AdMob. AdMob processes data such as your device ID and approximate location to show ads and measure their performance. We request non-personalised ads.'],
+    ['Ads', `Ads are provided by Google AdMob. AdMob processes data such as your device ID and approximate location to show ads and measure their performance. ${ASKED ? 'Personalised ads are shown only if you give the required permissions.' : 'We request non-personalised ads.'}`],
     ['Purchases', 'Payments are processed securely by your app store. We do not have access to your payment details.'],
   ],
   legal: 'Legal',
@@ -621,7 +624,7 @@ const tr: typeof en = {
   privacyBody: [
     ['Oyun verilerin', 'Tıpatıp oynamak için hesap oluşturman gerekmez. İlerlemen cihazında saklanır. Bulut kaydı açıksa iCloud veya Google Play Games hesabında da yedeklenir.'],
     ['Bildirimler', 'Hatırlatmalar cihazında planlanır. Bildirim tercihlerini ayarlardan değiştirebilirsin.'],
-    ['Reklamlar', 'Reklamlar Google AdMob tarafından sunulur. AdMob, reklam gösterimi ve performans ölçümü için cihaz kimliği ve yaklaşık konum gibi verileri işler. Kişiselleştirilmemiş reklamlar talep ederiz.'],
+    ['Reklamlar', `Reklamlar Google AdMob tarafından sunulur. AdMob, reklam gösterimi ve performans ölçümü için cihaz kimliği ve yaklaşık konum gibi verileri işler. ${ASKED ? 'Kişiselleştirilmiş reklamlar yalnızca gerekli izinleri verirsen gösterilir.' : 'Kişiselleştirilmemiş reklamlar talep ederiz.'}`],
     ['Satın almalar', 'Ödemeler uygulama mağazan üzerinden güvenli bir şekilde gerçekleştirilir. Ödeme bilgilerine erişmeyiz.'],
   ],
   legal: 'Yasal metinler',
