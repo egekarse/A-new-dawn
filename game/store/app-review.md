@@ -3,7 +3,7 @@
 Goes into App Store Connect, version page, App Review Information, Notes. Sign-in required: no. The pictures come from `store/screens.js`.
 
 ```
-Twinzle (Tıpatıp in Turkish) is a block puzzle. No account or sign-in is needed.
+Twinzle is a block puzzle. No account or sign-in is needed.
 
 IN-APP PURCHASES
 All products are in the Shop: tap the shop icon at the top right of the home screen, then tap an item to see its contents and price. "Restore purchases" is at the bottom of the Shop.
