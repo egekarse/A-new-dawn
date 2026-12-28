@@ -8,10 +8,24 @@
     "testflight": {
       "distribution": "store",
       "autoIncrement": true
+    },
+    "production": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": {
+        "STORE_BUILD": "1"
+      }
     }
   },
   "submit": {
     "testflight": {
+      "ios": {
+        "ascAppId": "6852518624",
+        "appName": "Twinzle",
+        "language": "en-US"
+      }
+    },
+    "production": {
       "ios": {
         "ascAppId": "6852518624",
         "appName": "Twinzle",
