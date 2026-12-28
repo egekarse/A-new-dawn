@@ -304,7 +304,7 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
 
   const look = async (first = false) => {
     const [o, l, h] = await Promise.all([middleOf(layer.current), middleOf(lives.current), middleOf(hints.current)]);
-    if (!o || !l || !h) return false;
+    if (!o || !l?.w || !h?.w) return false;
     const at = (q: typeof l) => ({ x: q.x + 21 - o.x, y: q.y + q.h / 2 - o.y });
     // Everything in the air reads these, so they change only when a counter has moved.
     const set = (v: SharedValue<Spot>, q: Spot) => {
@@ -315,10 +315,11 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
     return true;
   };
   /** Opens the chest and sends the hearts, the bulbs and the hours to the counters, each with its share. All of it is planned at once. */
-  const begin = async (before: Wallet) => {
+  const begin = async (before: Wallet, tries = 0) => {
     const [o, c, seen] = await Promise.all([middleOf(layer.current), middleOf(stage.current), look(true)]);
     if (!here.current || !till.now()) return;
-    if (!o || !c?.w || !seen) return finish();
+    // On a busy phone the layer can come late.
+    if (!o?.w || !c?.w || !seen) return tries < 20 ? later(() => void begin(before, tries + 1), 50) : finish();
     const box: Box = { x: c.x + c.w / 2 - size / 2 - o.x, y: c.y + 62 - o.y, size };
     const time = timesOf(joy, gems.length);
     const high = middleOfShow(o.w, o.h).gem;
@@ -411,13 +412,26 @@ export function PackWindow({ id, onClose, offered, extra }: { id: ProductId; onC
       return setStep('had');
     }
     ready(SOAR[joy]);
+    opening.current = before;
     setStep('open');
-    // The layer in front of the window has to be there first.
-    later(() => void begin(before), 40);
   });
+  /** What the counters showed when it was paid. The layer in front of the window has to be there before the chest opens. */
+  const opening = useRef<Wallet | null>(null);
+  useEffect(() => {
+    const before = opening.current;
+    opening.current = null;
+    if (step === 'open' && before) later(() => void begin(before), 40);
+    // Once for each purchase.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  const paying = useRef(false);
   const start = async () => {
+    // The sheet of the store takes a while to come, so many touch the button twice. The second touch must not let go of the counters.
+    if (paying.current) return;
+    paying.current = true;
     till.hold();
     const r = await buy(id);
+    paying.current = false;
     // A closed window has let go of the counters already, and another one may hold them by now.
     if (r !== 'done' && here.current) till.put(null);
   };
