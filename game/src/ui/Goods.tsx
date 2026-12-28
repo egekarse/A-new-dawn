@@ -1,6 +1,6 @@
 /** Hearts, hints and the buttons that bring more of them. */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { dayKey } from '../days';
 import { feel, pressed as answer } from '../feel';
 import { fill, useStrings } from '../i18n';
@@ -178,6 +178,24 @@ export function usePrices() {
   return { prices, asked };
 }
 
+/** Apple says that it is paid while its sheet is still up, and may put "You're all set" over the game after it. The sheet leaves for a moment in between. */
+const CLEAR_MS = Platform.OS === 'ios' ? 400 : 0;
+/** Resolves once nothing of the store covers the game any more, so that what happens then is seen. */
+const inFront = () =>
+  new Promise<void>((done) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      clearTimeout(timer);
+      if (AppState.currentState === 'inactive' || AppState.currentState === 'background') return;
+      timer = setTimeout(() => {
+        sub.remove();
+        done();
+      }, CLEAR_MS);
+    };
+    const sub = AppState.addEventListener('change', look);
+    look();
+  });
+
 /** Buys and reports. Nothing is said when the player simply changed their mind. `onDone` takes over what is seen and heard after it. */
 export function useBuy(onDone?: () => void) {
   const [busy, setBusy] = useState<ProductId | null>(null);
@@ -190,6 +208,7 @@ export function useBuy(onDone?: () => void) {
     setBusy(id);
     setLast(null);
     const r = await billing.buy(id).catch((): Bought => 'failed');
+    if (r === 'done') await inFront();
     on.current = false;
     setBusy(null);
     setLast(r);
