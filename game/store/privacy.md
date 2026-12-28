@@ -1,8 +1,8 @@
-# Tıpatıp gizlilik politikası
+# Twinzle gizlilik politikası
 
 Son değişiklik: [YAYIN TARİHİ]
 
-Bu politika Tıpatıp (diğer dillerdeki adıyla Twinzle) için geçerlidir. Oynamak için hesap açman gerekmez. Oyunun kendi sunucusu yoktur.
+Bu politika Twinzle için geçerlidir. Oynamak için hesap açman gerekmez. Oyunun kendi sunucusu yoktur.
 
 ## Veri sorumlusu
 
@@ -88,11 +88,11 @@ aegeanworks.studio@gmail.com
 
 Bu politika değişirse yeni metni burada yayınlar ve üstteki tarihi güncelleriz. Önemli değişiklikleri oyunda da duyururuz.
 
-# Privacy policy for Twinzle (Tıpatıp)
+# Privacy policy for Twinzle
 
 Last changed: [DATE OF PUBLICATION]
 
-This policy applies to Twinzle, called Tıpatıp in Turkish. You do not need an account to play. The game has no server of its own.
+This policy applies to Twinzle. You do not need an account to play. The game has no server of its own.
 
 ## Who is responsible
 
