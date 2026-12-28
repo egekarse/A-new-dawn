@@ -38,7 +38,7 @@ it('hands every purchase out once', () => {
   expect(spendLife(u, T0 + 3 * 3_600_000).lives).toBe(19);
   // Restored from the store account: nothing is handed out a second time.
   expect(grant(u, 'ultimate', 'u2', T0 + 1)).toMatchObject({ lives: 20, hints: 25, freeUntil: u.freeUntil });
-  expect(onOffer(u, T0).map((p) => p.id)).toEqual(['ultimate', 'starter', 'big_pack', 'small_pack', 'lives_5', 'hints_5']);
+  expect(onOffer(u, T0).map((p) => p.id)).toEqual(['ultimate', 'starter', 'small_pack', 'big_pack', 'lives_5', 'hints_5']);
 });
 it('brings back what lasts, but not lives and hints that were handed out before', () => {
   const w = regain(NEW_WALLET, 'ultimate', 'u1');

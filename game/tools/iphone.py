@@ -470,6 +470,43 @@ def play(kind, port):
         holds(p.stored(), lives=15, hints=18)
         p.press('^Continue$')
 
+    def hints():
+        """Five hints, which fly into the counter without a chest."""
+        save = day_save(time.strftime('%Y-%m-%d'), 3)
+        save['wallet']['giftDay'] = time.strftime('%Y-%m-%d')
+        p.stored(save)
+        p.open()
+        p.press('^Shop$', 1.5)
+        p.shot('shop')
+        p.scroll_to(r'^5 Hints\. ')
+        p.press(r'^5 Hints\. ', 1.5)
+        p.press('^Get it · ')
+        p.press(r'^Pay \(test\)$', 0)
+        for i in range(4):
+            p.shot(f'hints-{i}')
+        time.sleep(3)
+        p.shot('hints-bought')
+        holds(p.stored(), lives=5, hints=8)
+        p.press('^Continue$')
+
+    def language():
+        """The language key, on an English iPhone in Türkiye. Each choice counts at once and after a restart."""
+        turkey = ('-AppleLanguages', '(en)', '-AppleLocale', 'en_TR')
+        p.open(*turkey)
+        p.press('^Settings', 1.5)
+        for key, choice, name, then in (('Language', 'English', 'en', 'Language'), ('Language', 'Türkçe', 'tr', 'Dil'), ('Dil', 'Cihaz dili', 'system', 'Language')):
+            p.scroll_to(f'^{key}$')
+            p.press(f'^{key}$', 1.2)
+            p.shot(f'language-before-{name}')
+            p.press(f'^{choice}$', 1.5)
+            p.scroll_to(f'^{then}$')
+            p.shot(f'language-{name}')
+            assert p.stored()['settings']['lang'] == name
+            if name == 'tr':
+                p.open(*turkey)
+                p.press('^Ayarlar', 1.5)
+        p.open()
+
     def old(version):
         """Someone who played an older version gets this one."""
         save = p.stored(old_save(version))
@@ -512,6 +549,8 @@ def play(kind, port):
     check('a reward doubled by an ad, and the big chest', rewards)
     check('the two chests of the daily puzzle', puzzle_chests)
     check('the window of a pack and a purchase', pack)
+    check('five hints from the shop', hints)
+    check('the language key', language)
     for v in (3, 4, 5, 6):
         check(f'a save of version {v}', lambda v=v: old(v))
 

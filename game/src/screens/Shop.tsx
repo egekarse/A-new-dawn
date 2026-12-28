@@ -74,7 +74,7 @@ function Pack(props: CardProps & { troupe: Troupe }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <PackIcon id={p.id} size={tight ? 72 : 90} troupe={troupe} />
           <View style={{ flex: 1, gap: 7, alignItems: 'flex-start' }}>
-            <Txt kind="button" color={ink} numberOfLines={narrow ? 2 : 1}>
+            <Txt kind="button" color={ink} numberOfLines={2}>
               {s.packs[p.id]}
             </Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 6 : 9, backgroundColor: '#FFFDF6', borderRadius: 11, height: 34, paddingHorizontal: tight ? 7 : 9 }}>

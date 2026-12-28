@@ -8,8 +8,8 @@ import { getData, useStore } from './store';
 const ASKED = process.env.EXPO_OS === 'ios';
 
 /** What the packs are called, here and in every text that names them. */
-const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Match', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'Remove ads' };
-const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'İlk Eşleşme', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamları kaldır' };
+const PACKS_EN = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'Welcome Pack', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'Remove ads' };
+const PACKS_TR: typeof PACKS_EN = { ultimate: 'Tam Takım', big_pack: 'Kucak Dolusu', small_pack: 'Cep Dolusu', starter: 'Güzel Bir Başlangıç', lives_5: '5 Can', hints_5: '5 İpucu', no_ads: 'Reklamları kaldır' };
 
 const en = {
   play: 'Play',
@@ -93,7 +93,7 @@ const en = {
   giftFirst: 'Bonus lives are used first.',
   writeUs: 'Contact',
   packs: PACKS_EN,
-  packNotes: { ultimate: 'Permanently remove interstitial ads. Optional rewarded ads remain available.', no_ads: 'Permanently remove interstitial ads. Optional rewarded ads remain available.', starter: 'One-time purchase', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
+  packNotes: { ultimate: 'Permanently remove interstitial ads. Optional rewarded ads remain available.', no_ads: 'Permanently remove interstitial ads. Optional rewarded ads remain available.', starter: 'Special starter offer', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
   offer: 'Limited-time offer',
   offerBuy: 'Get it',
   offerTell: 'Remind me before it ends',
@@ -444,7 +444,7 @@ const tr: typeof en = {
   giftFirst: 'Önce hediye canların kullanılır.',
   writeUs: 'İletişim',
   packs: PACKS_TR,
-  packNotes: { ultimate: 'Araya giren reklamları kalıcı olarak kaldır. İsteğe bağlı ödüllü reklamlar kullanılabilir.', no_ads: 'Araya giren reklamları kalıcı olarak kaldır. İsteğe bağlı ödüllü reklamlar kullanılabilir.', starter: 'Tek seferlik satın alma', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
+  packNotes: { ultimate: 'Araya giren reklamları kalıcı olarak kaldır. İsteğe bağlı ödüllü reklamlar kullanılabilir.', no_ads: 'Araya giren reklamları kalıcı olarak kaldır. İsteğe bağlı ödüllü reklamlar kullanılabilir.', starter: 'Yeni oyunculara özel', big_pack: '', small_pack: '', lives_5: '', hints_5: '' },
   owned: 'Satın alındı',
   offer: 'Sınırlı süreli teklif',
   offerBuy: 'Satın al',

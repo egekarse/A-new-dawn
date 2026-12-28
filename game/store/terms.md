@@ -1,14 +1,14 @@
-# Tıpatıp – Kullanım Şartları
+# Twinzle – Kullanım Şartları
 
 Son güncelleme: [YAYIN TARİHİ]
 
-Bu kullanım şartları, Aegean Works tarafından sunulan Tıpatıp (uluslararası adıyla Twinzle) mobil oyunu için geçerlidir.
+Bu kullanım şartları, Aegean Works tarafından sunulan Twinzle mobil oyunu için geçerlidir.
 
 Bu şartlar, geçerli mevzuat kapsamında tüketici olarak sahip olduğun hakları sınırlamaz.
 
 ## 1. Hizmet sağlayıcı
 
-Tıpatıp, [AD SOYAD] tarafından Aegean Works adıyla sunulmaktadır.
+Twinzle, [AD SOYAD] tarafından Aegean Works adıyla sunulmaktadır.
 
 Adres: [ADRES]
 
@@ -18,7 +18,7 @@ E-posta: aegeanworks.studio@gmail.com
 
 ## 2. Oyunun kullanımı
 
-Tıpatıp'ı kişisel eğlence amacıyla ücretsiz olarak oynayabilirsin. Oyun, isteğe bağlı uygulama içi satın almalar ve reklamlar içerir.
+Twinzle'ı kişisel eğlence amacıyla ücretsiz olarak oynayabilirsin. Oyun, isteğe bağlı uygulama içi satın almalar ve reklamlar içerir.
 
 Geçerli mevzuatın veya ilgili yazılım lisanslarının izin verdiği durumlar dışında oyunu izinsiz kopyalayamaz, yeniden dağıtamaz, satamaz, kaynak kodunu elde etmeye çalışamaz veya değiştirilmiş sürümlerini dağıtamazsın.
 
@@ -99,7 +99,7 @@ Kişisel veriler ve veri işleme süreçleri hakkında daha fazla bilgiye Gizlil
 
 ## 9. Fikri mülkiyet
 
-Tıpatıp ve Twinzle adları, logoları, oyun tasarımları, görselleri, bölümleri, sesleri, müzikleri ve yazılımı üzerindeki ilgili fikri mülkiyet hakları hizmet sağlayıcıya veya ilgili hak sahiplerine aittir.
+Twinzle adı, logosu, oyun tasarımları, görselleri, bölümleri, sesleri, müzikleri ve yazılımı üzerindeki ilgili fikri mülkiyet hakları hizmet sağlayıcıya veya ilgili hak sahiplerine aittir.
 
 Bu içerikler, geçerli mevzuatın veya ilgili lisansların izin verdiği durumlar dışında izinsiz olarak çoğaltılamaz, satılamaz veya dağıtılamaz.
 
@@ -145,7 +145,7 @@ aegeanworks.studio@gmail.com
 
 Last updated: [DATE OF PUBLICATION]
 
-These Terms of Use apply to Twinzle (known as Tıpatıp in Turkish), a mobile game provided by Aegean Works.
+These Terms of Use apply to Twinzle, a mobile game provided by Aegean Works.
 
 Nothing in these terms limits your statutory consumer rights under applicable law.
 
@@ -242,7 +242,7 @@ For further information about personal data and data processing, please refer to
 
 ## 9. Intellectual property
 
-The relevant intellectual property rights in the Twinzle and Tıpatıp names, logos, game designs, artwork, levels, sounds, music and software belong to the service provider or the respective rights holders.
+The relevant intellectual property rights in the Twinzle name, logo, game designs, artwork, levels, sounds, music and software belong to the service provider or the respective rights holders.
 
 These materials may not be reproduced, sold or distributed without permission, except where permitted by applicable law or relevant licences.
 
