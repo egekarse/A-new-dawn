@@ -32,7 +32,6 @@ export type Goal = { x: number; y: number; u: number };
 export type Join = {
   wide: number;
   first: Part;
-  /** Shared by both names, and the same in both. */
   time: { lead: number; lean: number; meet: number; lift: number; rise: number; wave: number; end: number };
   /** How wide the row is by now. A worklet. */
   row: (now: number) => number;
