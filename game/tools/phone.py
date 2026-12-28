@@ -399,8 +399,39 @@ def music():
     find(r'^Endless\.')
 
 
+def ringer():
+    return re.findall(r'mode \(external\) = (\w+)', sh('dumpsys audio'))[:1]
+
+
+def on_silent():
+    """The game follows the media volume, so it is heard on a phone that only vibrates or is silent, also when it is started there."""
+    seen = set()
+    try:
+        for mode in ('VIBRATE', 'SILENT'):
+            sh(f'cmd audio set-ringer-mode {mode}')
+            if ringer() == ['NORMAL']:
+                # Not every Android knows that word. With no volume left the ringer falls silent too.
+                sh('cmd media_session volume --stream 2 --set 0')
+            time.sleep(2)
+            print('    asked for', mode, 'and the ringer is on', ringer(), flush=True)
+            if ringer() in ([], ['NORMAL']):
+                raise RuntimeError('the ringer cannot be switched off')
+            seen.add(ringer()[0])
+            plays(True)
+            sh(f'am force-stop {PKG}')
+            sh(f'am start -W -n {PKG}/.MainActivity')
+            time.sleep(4)
+            plays(True, 20)
+    finally:
+        sh('cmd audio set-ringer-mode NORMAL')
+        sh('cmd media_session volume --stream 2 --set 5')
+    print('    heard while the ringer was on', seen)
+    find(r'^Endless\.')
+
+
 check('the opening with its music', greets)
 check('music', music)
+check('sound while the phone is on vibrate or silent', on_silent)
 check('endless', lambda: (tap(find(r'^Endless\.')), time.sleep(1.2), shot('endless'), sh('input keyevent BACK'), time.sleep(0.8)))
 check('a whole daily game, its stone and its day in the calendar', lambda: daily(DEN))
 # It lasts 58 seconds, and that game takes longer.
@@ -742,6 +773,67 @@ def pack():
     time.sleep(1)
 
 
+def welcome():
+    """The starter pack: its contents fly into the counters, and after that it is gone from the shop."""
+    save = day_save(sh('date +%F').strip(), 3)
+    save['wallet']['giftDay'] = sh('date +%F').strip()
+    stored(save)
+    start()
+    tap(find('^Shop$', wait=15))
+    time.sleep(1.5)
+    tap(scroll_to(r'^Welcome Pack\. '))
+    time.sleep(3)
+    shot('welcome')
+    tap(find(r'^Get it · '))
+    tap(find(r'^Pay \(test\)$'))
+    for i in range(6):
+        shot(f'welcome-{i}')
+    find('^Purchase complete')
+    shot('welcome-bought')
+    holds(stored(), lives=10, hints=8)
+    tap(find('^Continue$'))
+    time.sleep(1)
+
+
+def language():
+    """The language key, on an English phone in Türkiye. Each choice counts at once and after a restart."""
+    sh('setprop persist.sys.timezone Europe/Istanbul')
+    time.sleep(1)
+    save = day_save(sh('date +%F').strip(), 3)
+    save['wallet']['giftDay'] = sh('date +%F').strip()
+    stored(save)
+    start()
+    tap(find('^Settings$', wait=15))
+    time.sleep(1.5)
+    for key, choice, name, then in (('Language', 'English', 'en', 'Language'), ('Language', 'Türkçe', 'tr', 'Dil'), ('Dil', 'Cihaz dili', 'system', 'Language')):
+        tap(scroll_to(f'^{key}$'))
+        time.sleep(1.2)
+        shot(f'language-before-{name}')
+        tap(find(f'^{choice}$'))
+        time.sleep(1.5)
+        scroll_to(f'^{then}$')
+        shot(f'language-{name}')
+        if stored()['settings']['lang'] != name:
+            raise RuntimeError(f'the language is not {name}')
+        if name == 'tr':
+            sh(f'am force-stop {PKG}')
+            start(6)
+            shot('home-tr')
+            tap(find('^Ayarlar$', wait=15))
+            time.sleep(1.5)
+    sh('setprop persist.sys.timezone GMT')
+
+
+def icon():
+    """The icon among the other apps, for the pictures only."""
+    sh('input keyevent HOME')
+    time.sleep(4)
+    sh('input swipe 540 1900 540 500 250')
+    time.sleep(4)
+    shot('icon')
+    sh('input keyevent HOME')
+
+
 def old(version):
     """Someone who played an older version gets this one. Where its APK is at hand the older app itself runs first."""
     save, apk = old_save(version), os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), f'old-{version}.apk')
@@ -762,7 +854,8 @@ def old(version):
         stored(save)
     start(6)
     # Nobody was told about their data before version 7.
-    tap(find('^Continue$', wait=15))
+    if version < 7:
+        tap(find('^Continue$', wait=15))
     # The first reward comes right after it, because more than three levels are solved.
     find('^Day 1, ', wait=15)
     shot(f'old-{version}')
@@ -815,14 +908,29 @@ def reward_reminder():
     shot('reward-reminder-opened')
 
 
-rooted = 'root' in adb('root') and (time.sleep(3), adb('wait-for-device'), 'uid=0' in sh('id'))[2]
+def root():
+    """The connection breaks off when the shell becomes root, sometimes only seconds later. So it has to answer three times in a row."""
+    if 'root' not in adb('root'):
+        return False
+    good, end = 0, time.time() + 60
+    while good < 3 and time.time() < end:
+        time.sleep(2)
+        adb('wait-for-device')
+        good = good + 1 if 'uid=0' in sh('id') else 0
+    return good == 3
+
+
+rooted = root()
 print('root:', rooted)
 sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
 check('a reward, doubled by an ad', doubled)
 check('the big chest of day 7', big_chest)
 check('the two chests of the daily puzzle', puzzle_chests)
 check('the window of a pack and a purchase', pack)
-for v in (3, 4, 5, 6):
+check('the welcome pack', welcome)
+check('the language key', language)
+check('the icon', icon)
+for v in (3, 4, 5, 6, 7):
     check(f'a save of version {v}', lambda v=v: old(v))
 check('a reminder of the reward', reward_reminder)
 

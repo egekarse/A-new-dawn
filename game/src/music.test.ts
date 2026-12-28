@@ -131,7 +131,7 @@ it('is quiet at once in the background, and during an ad also when the app comes
   expect(heard()).toBe(0.45);
   expect(phone.players).toHaveLength(1);
 });
-it('goes on with the next screen after the phone was on silent', () => {
+it('goes on with the next screen after the phone refused to play', () => {
   phone.silent = true;
   music.want(true);
   pass(3);

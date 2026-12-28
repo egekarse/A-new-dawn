@@ -18,8 +18,8 @@ export const ruled = () => told;
 export function prepareSounds() {
   // Android may build the window again. The players are still there.
   if (own.size) return;
-  // Play along with the user's music, and stay quiet when the phone is on silent.
-  setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false })
+  // Play along with the user's music. The sound follows the media volume, also while the phone rings silently or only vibrates (Ege, 28 Dec 2026).
+  setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false })
     .catch(() => {})
     .then(() => void (told = true));
   for (const [name, n] of Object.entries(OWN) as [SoundName, number][]) own.set(name, { players: Array.from({ length: n }, () => createAudioPlayer(SOUNDS[name])), i: 0 });
