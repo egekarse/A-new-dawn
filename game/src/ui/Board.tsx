@@ -27,7 +27,7 @@ import { Gold } from './juice';
 import { useCalm } from './motion';
 import { outline } from './outline';
 import { Txt } from './text';
-import { edgeOf, mix, paperFor, useTheme } from './theme';
+import { edgeOf, mix, paperFor, usedOf, useTheme } from './theme';
 
 /** The pairs of a solved level, and whether it was solved in one go. */
 export type Finished = { pairs: readonly string[]; star: boolean };
@@ -129,7 +129,7 @@ function Paper({ g, u, cells, look, color, number, come }: { g: Game; u: number;
       {number !== undefined && (
         <Txt
           kind="button"
-          color={look === 'used' ? color : t.onPaper}
+          color={look === 'used' ? usedOf(t, color).ink : t.onPaper}
           center
           style={{ position: 'absolute', left: (first[0] - b.x + PAD) * u, top: (first[1] - b.y + PAD) * u + u / 2 - 12, width: u, fontSize: Math.min(18, u * 0.4) }}
         >

@@ -82,6 +82,8 @@ export function mix(a: string, b: string, k: number): string {
 }
 /** The cut edge of the paper, seen under the face. */
 export const edgeOf = (color: string) => mix(color, '#24204A', 0.22);
+/** A used-up shape: pale paper with stripes, and a number that can be read on both. */
+export const usedOf = (t: Theme, color: string) => ({ paper: mix(color, t.well, 0.5), stripe: mix(color, t.well, 0.78), ink: mix(color, '#000000', 0.4) });
 /** The outline of the name on the home screen. */
 export const inkOf = (color: string) => mix(color, '#000000', 0.48);
 

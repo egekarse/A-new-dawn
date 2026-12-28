@@ -70,3 +70,10 @@ export function outline(cells: readonly (readonly [number, number])[], u: number
   }
   return d;
 }
+
+/** Slanted lines over a box of w by h, `step` apart. Cut to a shape they mark one that is used up. */
+export function stripes(w: number, h: number, step: number, x0 = 0, y0 = 0): string {
+  let d = '';
+  for (let x = -h; x < w; x += step) d += `M${x0 + x} ${y0 + h}L${x0 + x + h} ${y0}`;
+  return d;
+}

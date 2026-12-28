@@ -339,7 +339,12 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
     const id = setTimeout(() => setLooked(true), 2200);
     return () => clearTimeout(id);
   }, [looked]);
-  const near = useHover(c.hover, (h) => (!h ? null : h.tooLate ? 'late' : !guided && !taught ? null : h.twin ? 'twin' : 'some'));
+  /** The piece in the air is about to make a shape that is used up. Letting go stays possible: some solutions grow such a shape with the next piece. */
+  const blocked = useHover(c.hover, (h) => (h?.used ? h.key : null));
+  useEffect(() => {
+    if (blocked !== null) feel.no();
+  }, [blocked]);
+  const near = useHover(c.hover, (h) => (!h ? null : !guided && !taught ? null : h.twin ? 'twin' : 'some'));
   const look = !looked && fresh && !near;
   const demo = index < 2 && !before && fresh && !look ? hintFor(level, start, [])!.step : null;
   const step = look ? 'look' : near === 'twin' ? 'drop' : near ? 'near' : 'drag';
@@ -347,7 +352,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
   const coach = useMemo(() => (taught && !lesson && !won && !failed && c.settled ? coachFor(level, c.game, c.past, c.cutting) : null), [taught, lesson, won, failed, c.settled, level, c.game, c.past, c.cutting]);
   const say = !taught || lesson || won ? null : near === 'twin' ? s.coach.drop : !coach ? null : (coach.do === 'put' && !c.past.some((g) => g.placed < c.game.placed) && s.coach.first[taught]) || s.coach[coach.do];
   const tip = say ?? s.tips[String(index + 1)] ?? (index % 15 === 0 ? s.chapterNotes[ch] : undefined);
-  const line = c.early ? s.otherFirst : near === 'late' ? s.already : c.cutting && !tip ? s.snipHere : guided && fresh ? s.guide[step] : tip;
+  const line = c.early ? s.otherFirst : c.cutting && !tip ? s.snipHere : guided && fresh ? s.guide[step] : tip;
 
   const toShop = () => go({ name: 'shop', back: { name: 'level', index } });
   const helps = (small: boolean) => (
@@ -362,7 +367,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <IconBtn name="back" label={s.back} onPress={() => go({ name: 'levels' })} />
         <View style={{ flex: 1 }} />
-        {layout.help && limited && <Lives onPress={toShop} />}
+        {layout.help && limited && <Lives still onPress={toShop} />}
         <IconBtn name="restart" label={s.restart} disabled={!c.past.length || won || (limited && failed)} onPress={() => (limited ? setSheet('restart') : startOver())} />
         <IconBtn name="help" label={s.rules} onPress={() => setRules(true)} />
         {!layout.help && helps(true)}
@@ -388,7 +393,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
           {!(won && c.settled) && (beside || (limited && !layout.help)) && (
             <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 8 }}>
               {beside && <Scissors c={c} now={coach?.do === 'scissors'} quiet={!!taught} />}
-              {limited && !layout.help && <Lives onPress={toShop} />}
+              {limited && !layout.help && <Lives still onPress={toShop} />}
             </View>
           )}
         </View>
@@ -398,7 +403,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
               <Txt style={{ marginTop: 2 }}>{guided ? s.guide.done : last ? s.wonLastBody : under.tell ? s.forStar : lines[said.line]}</Txt>
             </Swap>
           ) : null
-        ) : level.u?.length && near !== 'late' ? (
+        ) : level.u?.length ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: tip ? 2 : 6 }}>
             {tip ? (
               <Txt numberOfLines={2} style={{ flexShrink: 1 }}>
@@ -408,7 +413,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
               <Txt kind="small">{s.usedHere}</Txt>
             )}
             {level.u.map((k) => (
-              <Glyph key={k} shape={k} size={40} cell={11} look="used" />
+              <Glyph key={k} shape={k} size={40} cell={14} look="used" />
             ))}
           </View>
         ) : guided && fresh ? (
@@ -427,6 +432,15 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
             </Txt>
           </Swap>
         ) : null}
+        {/* Where there is no room below the title it covers the title for that moment. */}
+        {blocked !== null && !won && (
+          <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 0, right: 0, top: layout.info.h < 84 ? -3 : 42, height: 44, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 14, paddingHorizontal: 12, backgroundColor: t.surface }}>
+            <Glyph shape={blocked} size={32} cell={13} look="used" />
+            <Txt kind="button" numberOfLines={2} maxFontSizeMultiplier={1.1} style={{ flex: 1, fontSize: Math.min(15.5, layout.info.w * 0.044), lineHeight: 19 }}>
+              {s.already}
+            </Txt>
+          </View>
+        )}
       </View>
       {layout.tool && !(won && c.settled) && (
         <View style={{ position: 'absolute', left: layout.tool.x, top: layout.tool.y, width: layout.tool.w, height: layout.tool.h, alignItems: 'center', justifyContent: 'center' }}>
