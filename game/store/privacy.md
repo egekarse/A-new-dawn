@@ -27,7 +27,7 @@ Reklamları Google AdMob gösterir. AdMob; reklam göstermek, reklamları ölçm
 - gördüğün reklamlar, reklamlarla ve uygulamayla etkileşimin
 - çökme ve performans kayıtları
 
-Google bu verileri kendi adına da işler ve bunun için ayrıca sorumludur. Oyun kişiselleştirilmemiş reklamlar ister. Bu reklamlar da gösterim sayısını sınırlamak ve ölçüm yapmak için cihaz kimliği kullanabilir. Yasanın gerektirdiği yerlerde önce sana sorulur; iznini ayarlardaki "Reklam tercihleri" bölümünden geri alabilirsin. Google'ın verileri nasıl kullandığı: https://policies.google.com/technologies/partner-sites
+Google bu verileri kendi adına da işler ve bunun için ayrıca sorumludur. Android'de oyun kişiselleştirilmemiş reklamlar ister. Bu reklamlar da gösterim sayısını sınırlamak ve ölçüm yapmak için cihaz kimliği kullanabilir. iPhone ve iPad'de kişiselleştirilmiş reklamlar yalnızca gerekli izinleri verirsen gösterilir. Bunun için Apple'ın takip izni penceresi çıkar. İzin verirsen Google, cihaz kimliğini sana daha ilgili reklamlar göstermek ve reklam performansını ölçmek için kullanır. İzin vermezsen sınırlı reklamlar gösterilir ve oynamaya devam edebilirsin. Takip iznini istediğin zaman cihazının ayarlarından değiştirebilirsin. Yasanın gerektirdiği yerlerde ayrıca rızan istenir; bu rızayı oyunun ayarlarındaki "Gizlilik tercihleri" bölümünden geri alabilirsin. Google'ın verileri nasıl kullandığı: https://policies.google.com/technologies/partner-sites
 
 ## Satın almalar
 
@@ -117,7 +117,7 @@ Ads are shown by Google AdMob. To show and measure ads, for analytics and to pre
 - the ads you have seen and how you interact with ads and the app
 - crash and performance data
 
-Google also processes this data on its own behalf and is separately responsible for that. The game requests non-personalised ads. These may still use device identifiers to limit how often an ad is shown and to measure ads. Where the law requires it, you are asked first, and you can withdraw your consent under "Ad choices" in the settings. How Google uses the data: https://policies.google.com/technologies/partner-sites
+Google also processes this data on its own behalf and is separately responsible for that. On Android, the game requests non-personalised ads. These may still use device identifiers to limit how often an ad is shown and to measure ads. On iPhone and iPad, personalised ads are shown only if you give the required permissions. Apple's tracking prompt appears for this. If you allow tracking, Google uses your device ID to show you more relevant ads and to measure advertising performance. If you don't, limited ads are shown and you can continue playing. You can change the tracking permission at any time in your device's settings. Where the law requires it, you are also asked for consent separately; you can withdraw it under "Privacy choices" in the game's settings. How Google uses the data: https://policies.google.com/technologies/partner-sites
 
 ## Purchases
 
