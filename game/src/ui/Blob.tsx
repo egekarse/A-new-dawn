@@ -1,7 +1,7 @@
-import { memo, useMemo } from 'react';
-import Svg, { Path } from 'react-native-svg';
-import { edgeOf, mix, useTheme } from './theme';
-import { outline } from './outline';
+import { memo, useId, useMemo } from 'react';
+import Svg, { ClipPath, Defs, G, Path } from 'react-native-svg';
+import { edgeOf, mix, usedOf, useTheme } from './theme';
+import { outline, stripes } from './outline';
 
 export type Look = 'paper' | 'used' | 'ghost' | 'ring';
 
@@ -24,7 +24,7 @@ export const PAD = 0.14;
 
 /**
  * One piece of cut paper. Draws at the shape's own bounding box plus PAD on every side.
- * used: only the outline is left, because this shape cannot pair again.
+ * used: pale and striped, because this shape cannot pair again. No outline: that looked like a gap to fill.
  */
 export const Blob = memo(function Blob({
   cells,
@@ -41,11 +41,12 @@ export const Blob = memo(function Blob({
   high?: readonly (readonly [number, number])[];
 }) {
   const t = useTheme();
+  const clip = `b${useId().replace(/\W/g, '')}`;
   const b = bounds(cells);
   const id = cells.map((c) => c.join()).join(';');
-  const [face, inner] = useMemo(() => {
+  const face = useMemo(() => {
     const local = cells.map(([x, y]) => [x - b.x, y - b.y] as const);
-    return [outline(local, u, u * 0.045, u * 0.27, u * 0.13, PAD * u), outline(local, u, u * 0.12, u * 0.2, u * 0.2, PAD * u)];
+    return outline(local, u, u * 0.045, u * 0.27, u * 0.13, PAD * u);
     // cells is described fully by id
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, u]);
@@ -64,8 +65,15 @@ export const Blob = memo(function Blob({
       )}
       {look === 'used' && (
         <>
-          <Path d={face} fill={mix(color, t.well, 0.72)} />
-          <Path d={inner} fill="none" stroke={color} strokeWidth={Math.max(1.5, u * 0.06)} />
+          <Defs>
+            <ClipPath id={clip}>
+              <Path d={face} />
+            </ClipPath>
+          </Defs>
+          <Path d={face} fill={usedOf(t, color).paper} />
+          <G clipPath={`url(#${clip})`}>
+            <Path d={stripes(b.w * u, b.h * u, u * 0.3, PAD * u, PAD * u)} fill="none" stroke={usedOf(t, color).stripe} strokeWidth={u * 0.1} />
+          </G>
         </>
       )}
       {look === 'ghost' && <Path d={face} fill={mix(color, t.well, 0.42)} />}

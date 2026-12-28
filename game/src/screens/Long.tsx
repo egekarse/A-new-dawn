@@ -146,6 +146,9 @@ export function LongScreen({ mode, past, go }: { mode: 'endless' | 'daily'; past
   const c = useGame({ start, undoDepth: 1, label, onChange, ending: (g) => (great(g) ? 'win' : 'over') });
   /** A shape in the making that cannot pair any more. */
   const late = useHover(c.hover, (h) => (h?.tooLate ? h.key : null));
+  useEffect(() => {
+    if (late !== null) feel.no();
+  }, [late]);
   const layout = useFrame(c.game, 96, 150, true);
   /** Today was not finished yet when the screen opened, so it may join the week while you watch. */
   const joins = useFact('joins', () => !results.some((r) => r.day === day));

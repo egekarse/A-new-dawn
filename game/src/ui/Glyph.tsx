@@ -1,13 +1,14 @@
-import { memo } from 'react';
-import Svg, { Path } from 'react-native-svg';
+import { memo, useId } from 'react';
+import Svg, { ClipPath, Defs, G, Path } from 'react-native-svg';
 import { keyToPoints } from '../engine/shape';
 import { bounds } from './Blob';
-import { outline } from './outline';
-import { edgeOf, mix, offColor, paperFor, useTheme } from './theme';
+import { outline, stripes } from './outline';
+import { edgeOf, offColor, paperFor, usedOf, useTheme } from './theme';
 
-/** A small shape in a square box, laid flat (wider than tall). used looks as it does on the board: only an outline is left. */
+/** A small shape in a square box, laid flat (wider than tall). used looks as it does on the board: pale and striped. */
 export const Glyph = memo(function Glyph({ shape, size, look, cell, ink }: { shape: string; size: number; look: 'paper' | 'used' | 'off'; cell?: number; /** One flat colour, for a picture on coloured paper. */ ink?: string }) {
   const t = useTheme();
+  const clip = `g${useId().replace(/\W/g, '')}`;
   let pts = keyToPoints(shape).map(([x, y]) => [x, y] as [number, number]);
   let b = bounds(pts);
   if (b.h > b.w) {
@@ -22,8 +23,19 @@ export const Glyph = memo(function Glyph({ shape, size, look, cell, ink }: { sha
   return (
     <Svg width={size} height={size}>
       {look === 'paper' && !ink && u > 9 && <Path d={d} fill={edgeOf(color)} transform={`translate(${ox} ${oy + Math.max(1.4, u * 0.08)})`} />}
-      <Path d={d} fill={look === 'paper' ? color : look === 'used' ? mix(color, t.well, 0.72) : offColor(t)} transform={`translate(${ox} ${oy})`} />
-      {look === 'used' && <Path d={outline(pts, u, u * 0.13, u * 0.2, u * 0.2)} fill="none" stroke={color} strokeWidth={Math.max(1.5, u * 0.07)} transform={`translate(${ox} ${oy})`} />}
+      <Path d={d} fill={look === 'paper' ? color : look === 'used' ? usedOf(t, color).paper : offColor(t)} transform={`translate(${ox} ${oy})`} />
+      {look === 'used' && (
+        <G transform={`translate(${ox} ${oy})`}>
+          <Defs>
+            <ClipPath id={clip}>
+              <Path d={d} />
+            </ClipPath>
+          </Defs>
+          <G clipPath={`url(#${clip})`}>
+            <Path d={stripes(b.w * u, b.h * u, u * 0.42)} fill="none" stroke={usedOf(t, color).stripe} strokeWidth={u * 0.15} />
+          </G>
+        </G>
+      )}
     </Svg>
   );
 });
