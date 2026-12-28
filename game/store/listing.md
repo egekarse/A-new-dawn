@@ -19,10 +19,10 @@ The catch: every shape works only once per game. The easy ones run out quickly, 
 
 • 315 levels in 21 chapters that each play differently: join shapes, cut one into twins, start from an empty board. Every level has a proven solution.
 • Layers: some squares hold two sheets. When twins leave, the lower one stays, and one piece can set off a whole chain.
-• Endless: no clock, just your best score. Every fifth pair leaves a stone, so it pays to build big.
+• Endless: no clock, just your best score. Every fifth match leaves an obstacle, so it pays to build big.
 • Daily: 40 pieces, the same for everyone, every day. Several days in a row bring small gifts. Missed one? The calendar keeps it.
 • A small reward every day you open the game, with a chest on the seventh.
-• Scissors: earn a cut with every larger pair and snip a square out of any shape.
+• Scissors: earn a cut with every larger match and snip a square out of any shape.
 • An album of all 56 shapes of up to six squares.
 • Hints that take you back to the last good position.
 • Phones, foldables and tablets.

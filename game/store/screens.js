@@ -19,12 +19,12 @@ const DATA = { v: 1, solved: [...Array(48).keys()].filter((i) => i !== 41), albu
 // No shape is used up yet, so nothing on the board is striped.
 S.pair.g.used = [];
 const WALLET = { lives: 5, since: 0, freeUntil: 0, ultimate: false, noAds: false, starter: false, hints: 5, receipts: [], day: '', rewards: 0, extra: 0, extraUntil: 0, giftDay: '', giftRow: 3, giftFrom: '', gifts: 1, lifeAds: 0, lastAd: 0, sinceAd: 0, born: 0, seen: 0, offers: 0, offerAt: 0 };
-const PACKS = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'First Match', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'Remove ads' };
+const PACKS = { ultimate: 'The Full Set', big_pack: 'Big Haul', small_pack: 'Pocketful', starter: 'Welcome Pack', lives_5: '5 Lives', hints_5: '5 Hints', no_ads: 'Remove ads' };
 const SHOTS = [
   { id: 'twin', bg: '#1C9C6B', en: 'Make a twin, both vanish', tr: 'Eşini kur, ikisi de kalksın', data: { endless: S.pair.g }, run: async (p, d) => { await d.open('endless'); await d.drag(S.pair.m, 7); await p.mouse.up(); await p.waitForTimeout(370); } },
   { id: 'fuse', bg: '#3552DB', en: 'Pieces that touch become one', tr: 'Değen parçalar birleşir', data: { endless: S.pair.g }, run: async (p, d) => { await d.open('endless'); await d.drag(S.pair.m, 7); await p.waitForTimeout(250); } },
   { id: 'won', bg: '#EE7FAB', dark: true, en: 'Clear the board', tr: 'Tahtayı boşalt', run: async (p, d) => d.open('levels'), level: 130, solve: true },
-  { id: 'stones', bg: '#A32652', en: 'Every fifth pair leaves a stone', tr: 'Her beşinci çift bir taş bırakır', data: { endless: S.stones }, run: async (p, d) => d.open('endless') },
+  { id: 'stones', bg: '#A32652', en: '5 matches, 1 obstacle', tr: '5 eşleşme, 1 engel', data: { endless: S.stones }, run: async (p, d) => d.open('endless') },
   { id: 'levels', bg: '#F2583E', en: '315 levels, all solvable', tr: '315 bölüm, hepsi çözülebilir', run: async (p, d) => d.open('levels') },
   { id: 'cut', bg: '#8A3DB2', en: 'One cut leaves two twins', tr: 'Tek kesik, iki eş', run: async (p, d) => d.open('levels'), level: 35 },
   { id: 'shapes', bg: '#F7B02A', dark: true, en: '56 shapes to find', tr: 'Bulunacak 56 şekil', run: async (p, d) => d.open('shapes') },
