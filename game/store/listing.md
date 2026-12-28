@@ -4,7 +4,7 @@ Names and texts stay within the limits of both stores: name 30, Apple subtitle 3
 
 ## English
 
-**Name:** Twinzle: Twin Shapes
+**Name:** Twinzle: Block Puzzle
 **Apple subtitle:** A calm shape matching puzzle
 **Google short text:** Build two matching shapes and they vanish. A calm block puzzle.
 **Apple keywords:** block,puzzle,polyomino,match,shape,logic,brain,offline,relax,twin,merge,calm
@@ -19,10 +19,10 @@ The catch: every shape works only once per game. The easy ones run out quickly, 
 
 • 315 levels in 21 chapters that each play differently: join shapes, cut one into twins, start from an empty board. Every level has a proven solution.
 • Layers: some squares hold two sheets. When twins leave, the lower one stays, and one piece can set off a whole chain.
-• Endless: no clock, just your best score. Every fifth pair leaves a stone, so it pays to build big.
+• Endless: no clock, just your best score. Every fifth match leaves an obstacle, so it pays to build big.
 • Daily: 40 pieces, the same for everyone, every day. Several days in a row bring small gifts. Missed one? The calendar keeps it.
 • A small reward every day you open the game, with a chest on the seventh.
-• Scissors: earn a cut with every larger pair and snip a square out of any shape.
+• Scissors: earn a cut with every larger match and snip a square out of any shape.
 • An album of all 56 shapes of up to six squares.
 • Hints that take you back to the last good position.
 • Phones, foldables and tablets.
@@ -64,6 +64,7 @@ Oynaması ücretsiz. Reklamlar seyrek çıkar ve bölümün ortasına hiç girme
 - Data safety (Google): data is collected and shared, all of it by AdMob, encrypted in transit. Tick these four, each "collected" and "shared", not optional, for advertising, analytics and fraud prevention: approximate location (from the IP address), app interactions, crash logs and diagnostics, device or other IDs. The game itself collects nothing: saves go to the player's own iCloud or Play Games account.
 - Advertising id (Google): yes, for advertising.
 - App access: everything is open without signing in. Not a news, health, finance or government app. Target age: 13 and over.
+- Notes for Apple's reviewers: `app-review.md`.
 - Privacy label (Apple): the same data, as AdMob's help page for iOS lists it.
 - Account creation: none, so neither store needs a page for deleting accounts.
 - Ads: yes, AdMob. In-app purchases: yes.
