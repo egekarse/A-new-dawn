@@ -23,7 +23,7 @@
       "package": "com.aegeanworks.tipatip",
       "versionCode": 7,
       "adaptiveIcon": {
-        "backgroundColor": "#FFF6EE",
+        "backgroundColor": "#8BCDEF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
