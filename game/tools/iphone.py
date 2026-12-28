@@ -147,13 +147,13 @@ class Phone:
         while home(self.nodes()):
             if time.time() - begin > 150:
                 raise RuntimeError('no ad came')
-            # On a slow Mac Google has no ad ready at the first asking. The button says so for a moment, then asks again.
+            # On a slow Mac Google has no ad ready at the first asking. The button says so until it is pressed again.
             time.sleep(8)
             # Whoever says no gets the ad and its reward all the same.
             if self.tracking(False):
                 print('    said no to tracking', flush=True)
                 continue
-            again = [n for n in self.nodes() if n[0] == 'Watch an ad to double your reward' and n[4] > n[2]]
+            again = [n for n in self.nodes() if n[0] in ('Watch an ad to double your reward', 'No ad available right now') and n[4] > n[2]]
             if again:
                 print('    asks for the ad once more', flush=True)
                 self.tap(*middle(again[-1][2:]))
