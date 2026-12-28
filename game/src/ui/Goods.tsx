@@ -56,7 +56,7 @@ export function Count({ icon, n, color, size = 24 }: { icon: IconName; n: string
 }
 
 /** Lives, and while some are missing the time to the next one. Opens the shop. */
-export function Lives({ onPress }: { onPress?: () => void }) {
+export function Lives({ onPress, still }: { onPress?: () => void; /** Only the number: inside a level a running clock looks like the time left to solve it. */ still?: boolean }) {
   const s = useStrings();
   const t = useTheme();
   const { w, now } = useShown();
@@ -66,7 +66,7 @@ export function Lives({ onPress }: { onPress?: () => void }) {
   // Six of five: the sixth is a gift. Bought lives are a number of their own.
   const n = free ? '∞' : lives - extra > MAX_LIVES ? lives : `${lives}/${MAX_LIVES}`;
   const gift = !free && extra > 0;
-  const time = free ? clock(w.freeUntil - now) : wait === null ? null : clock(wait);
+  const time = still ? null : free ? clock(w.freeUntil - now) : wait === null ? null : clock(wait);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.surface, borderRadius: 13, paddingLeft: 9, paddingRight: 13, height: 38 }}>
       <Pressable
@@ -75,7 +75,7 @@ export function Lives({ onPress }: { onPress?: () => void }) {
           onPress?.();
         }}
         disabled={!onPress}
-        hitSlop={{ top: 8, bottom: 8, left: 12, right: gift ? 0 : 12 }}
+        hitSlop={{ top: 8, bottom: 8, left: 12, right: gift && !still ? 0 : 12 }}
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={free ? s.livesFree : fill(s.livesLeft, { n: lives })}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.6 : 1 })}
@@ -87,7 +87,7 @@ export function Lives({ onPress }: { onPress?: () => void }) {
           </Txt>
         )}
       </Pressable>
-      {gift && <GiftTime />}
+      {gift && !still && <GiftTime />}
     </View>
   );
 }

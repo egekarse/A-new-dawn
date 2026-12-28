@@ -362,7 +362,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
       <View style={{ position: 'absolute', left: layout.head.x, top: layout.head.y, width: layout.head.w, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <IconBtn name="back" label={s.back} onPress={() => go({ name: 'levels' })} />
         <View style={{ flex: 1 }} />
-        {layout.help && limited && <Lives onPress={toShop} />}
+        {layout.help && limited && <Lives still onPress={toShop} />}
         <IconBtn name="restart" label={s.restart} disabled={!c.past.length || won || (limited && failed)} onPress={() => (limited ? setSheet('restart') : startOver())} />
         <IconBtn name="help" label={s.rules} onPress={() => setRules(true)} />
         {!layout.help && helps(true)}
@@ -388,7 +388,7 @@ export function LevelScreen({ index, go }: { index: number; go: Go }) {
           {!(won && c.settled) && (beside || (limited && !layout.help)) && (
             <View style={{ alignSelf: 'center', flexDirection: 'row', gap: 8 }}>
               {beside && <Scissors c={c} now={coach?.do === 'scissors'} quiet={!!taught} />}
-              {limited && !layout.help && <Lives onPress={toShop} />}
+              {limited && !layout.help && <Lives still onPress={toShop} />}
             </View>
           )}
         </View>
