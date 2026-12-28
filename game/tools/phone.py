@@ -908,7 +908,19 @@ def reward_reminder():
     shot('reward-reminder-opened')
 
 
-rooted = 'root' in adb('root') and (time.sleep(3), adb('wait-for-device'), 'uid=0' in sh('id'))[2]
+def root():
+    """The connection breaks off when the shell becomes root, sometimes only seconds later. So it has to answer three times in a row."""
+    if 'root' not in adb('root'):
+        return False
+    good, end = 0, time.time() + 60
+    while good < 3 and time.time() < end:
+        time.sleep(2)
+        adb('wait-for-device')
+        good = good + 1 if 'uid=0' in sh('id') else 0
+    return good == 3
+
+
+rooted = root()
 print('root:', rooted)
 sh(f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')
 check('a reward, doubled by an ad', doubled)
