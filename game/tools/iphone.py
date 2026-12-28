@@ -152,6 +152,7 @@ class Phone:
             # Whoever says no gets the ad and its reward all the same.
             if self.tracking(False):
                 print('    said no to tracking', flush=True)
+                begin = time.time()
                 continue
             again = [n for n in self.nodes() if n[0] in ('Watch an ad to double your reward', 'No ad available right now') and n[4] > n[2]]
             if again:
