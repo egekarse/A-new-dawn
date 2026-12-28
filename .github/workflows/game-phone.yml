@@ -1,4 +1,4 @@
-name: Game (Tıpatıp) on an Android emulator
+name: Game (Twinzle) on an Android emulator
 
 # Plays the last APK of this branch. Runs when the script changes, and after every APK build.
 on:
@@ -18,7 +18,7 @@ jobs:
     outputs: { go: '${{ steps.look.outputs.go }}' }
     steps:
       - id: look
-        env: { GH_TOKEN: '${{ github.token }}', CALLED: "${{ github.workflow != 'Game (Tıpatıp) on an Android emulator' }}", RANGE: '${{ github.event.before }}...${{ github.sha }}' }
+        env: { GH_TOKEN: '${{ github.token }}', CALLED: "${{ github.workflow != 'Game (Twinzle) on an Android emulator' }}", RANGE: '${{ github.event.before }}...${{ github.sha }}' }
         run: |
           app=no
           # The first push of a branch has nothing to compare with, and no old APK either.

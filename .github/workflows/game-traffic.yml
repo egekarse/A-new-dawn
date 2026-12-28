@@ -1,4 +1,4 @@
-name: Game (Tıpatıp), what it sends over the network
+name: Game (Twinzle), what it sends over the network
 
 # Reads the traffic of a simulator build with Google's test ads. Runs when the script or the ad code changes.
 on:

@@ -135,7 +135,7 @@ const NAMES = { endless: /^(Endless|Sonsuz)\./, levels: /^(Levels|Bölümler)\. 
   ];
   for (const dev of DEVICES) for (const lang of ['en', 'tr']) for (const [i, s] of SHOTS.entries()) await job(s, i, lang, dev);
   for (const lang of ['en', 'tr'])
-    await shoot(`<body style="background:#F9EAE1;width:1024px;height:500px;display:flex;align-items:center;gap:44px;padding-left:70px"><img src="data:image/png;base64,${icon}" style="width:380px;height:380px;margin:0 -20px"><div style="color:#2B1830;font-size:150px;line-height:1;padding-bottom:14px">${lang === 'tr' ? 'Tıpatıp' : 'Twinzle'}</div></body>`, 1024, 500, path.join(OUT, 'play', lang, 'feature.png'));
+    await shoot(`<body style="background:#F9EAE1;width:1024px;height:500px;display:flex;align-items:center;gap:44px;padding-left:70px"><img src="data:image/png;base64,${icon}" style="width:380px;height:380px;margin:0 -20px"><div style="color:#2B1830;font-size:150px;line-height:1;padding-bottom:14px">Twinzle</div></body>`, 1024, 500, path.join(OUT, 'play', lang, 'feature.png'));
   await browser.close();
   server.close();
 })();

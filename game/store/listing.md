@@ -20,7 +20,7 @@ The catch: every shape works only once per game. The easy ones run out quickly, 
 • 315 levels in 21 chapters that each play differently: join shapes, cut one into twins, start from an empty board. Every level has a proven solution.
 • Layers: some squares hold two sheets. When twins leave, the lower one stays, and one piece can set off a whole chain.
 • Endless: no clock, just your best score. Every fifth pair leaves a stone, so it pays to build big.
-• Daily: 40 pieces, the same for everyone, every day. Several days in a row bring small gifts. Missed one? The calendar keeps it. Share your largest pair as a small picture.
+• Daily: 40 pieces, the same for everyone, every day. Several days in a row bring small gifts. Missed one? The calendar keeps it.
 • A small reward every day you open the game, with a chest on the seventh.
 • Scissors: earn a cut with every larger pair and snip a square out of any shape.
 • An album of all 56 shapes of up to six squares.
@@ -31,31 +31,31 @@ Free to play. Ads are rare and never interrupt a level. Permanently remove inter
 
 ## Türkçe
 
-**Ad:** Tıpatıp: Eş Şekiller
-**Apple alt başlığı:** Sakin bir şekil bulmacası
-**Google kısa açıklaması:** Aynı iki şekli kur, tahtadan kalksınlar. Sakin bir blok bulmaca.
-**Apple anahtar kelimeleri:** blok,bulmaca,şekil,eşleştirme,zeka,mantık,çevrimdışı,sakin,ikiz,parça,oyun
+**Ad:** Twinzle: Blok Bulmaca
+**Apple alt başlığı:** Tıpatıp aynı şekilleri bul
+**Google kısa açıklaması:** Tıpatıp aynı iki şekli oluştur, ikisi de kaybolsun. Sakin bir blok bulmaca.
+**Apple anahtar kelimeleri:** şekil,eşleştirme,zeka,mantık,çevrimdışı,sakin,ikiz,parça,oyun,tangram,yapboz,beyin
 
 **Tam açıklama**
 
-Aynı olan iki şekil birbirini götürür. Bütün fikir bu, ama düşündüğünden çok daha derin.
+Tıpatıp aynı olan iki şekil birbirini götürür. Bütün fikir bu, ama düşündüğünden çok daha derin.
 
-Bir parçayı tahtaya sürükle. Başka bir parçaya değerse ikisi tek ve daha büyük bir şekil olur. Tahtada bir ikizi varsa, dönmüş ya da aynalanmış olsa bile, uçup onun üstüne oturur ve ikisi birden kalkar.
+Bir parçayı oyun alanına sürükle. Başka bir parçaya değerse ikisi tek ve daha büyük bir şekil olur. Oyun alanında tıpatıp aynısı varsa, döndürülmüş ya da aynadaki gibi ters olsa bile, ikisi eşleşir ve birlikte kaybolur.
 
-İşin püf noktası: her şekil bir oyunda yalnızca bir kez eşleşir. Kolay olanlar çabuk biter; tahtayı boş tutmak için giderek daha büyük ve daha tuhaf ikizler kurman gerekir.
+İşin püf noktası: her şekil bir oyunda yalnızca bir kez eşleşir. Kolay olanlar çabuk biter. Yer açmak için giderek daha büyük ve daha tuhaf şekiller kurman gerekir.
 
-• Her biri başka oynanan 21 başlıkta 315 bölüm: şekilleri birleştir, birini ikiye kes, boş tahtadan başla. Her bölümün kanıtlanmış bir çözümü var.
-• Katlar: bazı karelerde iki kat var. Eşler gidince alttaki kat kalır; tek bir parça bütün bir zinciri başlatabilir.
-• Sonsuz: süre yok, yalnızca en iyi puanın var. Her beşinci çift bir taş bırakır; büyük kurmak kazandırır.
-• Günlük: 40 parça, herkese aynı, her gün yeni. Üst üste oynadığın günler küçük hediyeler getirir. Kaçırdığın gün takvimde seni bekler. En büyük çiftini küçük bir resim olarak paylaş.
+• Her biri başka oynanan 21 başlıkta 315 bölüm: şekilleri birleştir, birini ikiye böl, boş alandan başla. Her bölümün kanıtlanmış bir çözümü var.
+• Katmanlar: bazı karelerde iki katman var. Eşleşen şekiller gidince alttaki kalır; tek bir parça bütün bir zinciri başlatabilir.
+• Sonsuz: süre yok, yalnızca en iyi puanın var. Her 5 eşleşmede bir engel oluşur; büyük şekiller daha çok puan kazandırır.
+• Günlük bulmaca: 40 parça, herkese aynı, her gün yeni. Üst üste oynadığın günler hediye getirir. Kaçırdığın gün takvimde seni bekler.
 • Oyunu açtığın her gün küçük bir ödül, 7. gün bir sandık.
-• Makas: büyük çiftlerle kesme hakkı kazan, istediğin şekilden bir kare çıkar.
-• Altı kareye kadar 56 şeklin hepsini topladığın bir albüm.
-• Seni son doğru konuma geri götüren ipuçları.
+• Makas: büyük eşleşmelerle kesme hakkı kazan, istediğin şekilden bir kare çıkar.
+• Kupalar: en fazla 6 kareden oluşan 56 şeklin hepsini topla.
+• Takıldığında yol gösteren ipuçları.
 • Telefon, katlanabilir telefon ve tablet.
 • Türkçe ve İngilizce.
 
-Oynaması bedava. Reklam seyrek çıkar ve bölümün ortasına hiç girmez. Araya giren reklamları kalıcı olarak kaldırabilir ve isteğe bağlı ödüllü reklamlardan yararlanmaya devam edebilirsin. Sonsuz ve Günlük can götürmez. Hesap açman gerekmez. İnternetsiz çalışır.
+Oynaması ücretsiz. Reklamlar seyrek çıkar ve bölümün ortasına hiç girmez. Araya giren reklamları kalıcı olarak kaldırabilir, isteğe bağlı ödüllü reklamlardan yararlanmaya devam edebilirsin. Sonsuz ve Günlük modları can götürmez. Hesap açman gerekmez. İnternetsiz oynanır.
 
 ## Answers for the store forms
 

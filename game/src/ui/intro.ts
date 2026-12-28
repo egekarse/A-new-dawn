@@ -2,7 +2,7 @@
  * The first moments of the game. The mark of the start picture is one T made of two equal halves. They close up, the other
  * letters come together from halves of their own, the name goes up to its place, and the menu closes up below. Only on a real
  * start, never when the player comes back to the home screen. Everything reads one clock, so nothing can drift apart on a slow
- * phone. What both names share is in Joining.tsx, the rest in Tipatip.tsx and Twinzle.tsx.
+ * phone. The parts are in Joining.tsx, the letters in Twinzle.tsx.
  */
 import { Easing, makeMutable, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { music } from '../music';
@@ -12,9 +12,7 @@ import { useCalm } from './motion';
 export const AT = { menu: 1100, end: 1850 };
 /** TWINZLE, counted from its own start: it needs `lead` ms more before the menu comes. The times of the letters are when their halves meet. */
 export const TW = { lead: 370, lean: 160, meet: 370, open: 410, w: 640, i: 720, n: 800, tip: 860, z: 1110, l: 1180, e: 1250, lift: 1300, rise: 380, wave: 8, end: 1740 };
-/** TIPATIP, the same way and to the same beat. At `part` the finished TIP parts into two, which stand still at `two`. The halves of the A meet between them. */
-export const TT = { lead: 370, lean: 160, meet: 370, open: 410, i: 650, p: 730, part: 820, two: 1120, a: 1250, lift: 1300, rise: 380, wave: 8, end: 1740 };
-/** Only for tools/sounds.py: when the music begins in both. Its first note comes 86 ms later, with the meeting of the first two halves, and its beat goes on in steps of 75 ms. */
+/** Only for tools/sounds.py: when the music begins. Its first note comes 86 ms later, with the meeting of the first two halves, and its beat goes on in steps of 75 ms. */
 export const MUSIC = { at: 268 };
 /** Far below zero until an opening starts it, so that nothing has begun. */
 export const clock = makeMutable(-1000);
