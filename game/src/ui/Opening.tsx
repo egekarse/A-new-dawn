@@ -1,20 +1,17 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { useLang } from '../i18n';
 import { Blob, PAD } from './Blob';
 import { U } from './Joining';
 import { MARK_H, MARK_L, MARK_R, MARK_W } from './mark';
 import { COME, useCalm } from './motion';
 import { useTheme } from './theme';
-import { Tipatip } from './Tipatip';
 import { Twinzle } from './Twinzle';
 
-/** Lies over the first screen exactly where the start picture was. Each name has its own way to open, to the same first bar of the music. With less motion the mark only fades, and the music comes later. */
+/** Lies over the first screen exactly where the start picture was. It opens to the first bar of the music. With less motion the mark only fades, and the music comes later. */
 export function Opening({ onDone }: { onDone: () => void }) {
   const calm = useCalm();
-  const Name = useLang() === 'tr' ? Tipatip : Twinzle;
-  return calm ? <Fade onDone={onDone} /> : <Name onDone={onDone} />;
+  return calm ? <Fade onDone={onDone} /> : <Twinzle onDone={onDone} />;
 }
 
 function Fade({ onDone }: { onDone: () => void }) {

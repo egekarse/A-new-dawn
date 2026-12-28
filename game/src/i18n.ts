@@ -610,7 +610,7 @@ const tr: typeof en = {
   timesOnce: 'Bir kez eşleşti',
   notYet: 'Henüz koleksiyonunda yok',
   system: 'Cihaz dili',
-  game: 'Tıpatıp',
+  game: 'Twinzle',
   language: 'Dil',
   sound: 'Ses efektleri',
   music: 'Müzik',
@@ -622,7 +622,7 @@ const tr: typeof en = {
   howTo: 'Nasıl oynanır?',
   howMore: 'Sonsuz ve Günlük modlarında en az 4 karelik şekilleri eşleştirerek kesme hakkı kazan. Büyük eşleşmeler daha çok puan kazandırır.',
   privacyBody: [
-    ['Oyun verilerin', 'Tıpatıp oynamak için hesap oluşturman gerekmez. İlerlemen cihazında saklanır. Bulut kaydı açıksa iCloud veya Google Play Games hesabında da yedeklenir.'],
+    ['Oyun verilerin', 'Twinzle oynamak için hesap oluşturman gerekmez. İlerlemen cihazında saklanır. Bulut kaydı açıksa iCloud veya Google Play Games hesabında da yedeklenir.'],
     ['Bildirimler', 'Hatırlatmalar cihazında planlanır. Bildirim tercihlerini ayarlardan değiştirebilirsin.'],
     ['Reklamlar', `Reklamlar Google AdMob tarafından sunulur. AdMob, reklam gösterimi ve performans ölçümü için cihaz kimliği ve yaklaşık konum gibi verileri işler. ${ASKED ? 'Kişiselleştirilmiş reklamlar yalnızca gerekli izinleri verirsen gösterilir.' : 'Kişiselleştirilmemiş reklamlar talep ederiz.'}`],
     ['Satın almalar', 'Ödemeler uygulama mağazan üzerinden güvenli bir şekilde gerçekleştirilir. Ödeme bilgilerine erişmeyiz.'],

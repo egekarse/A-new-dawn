@@ -1,4 +1,4 @@
-// Level generator for Tıpatıp. Builds candidate boards backwards from an empty board,
+// Level generator for Twinzle. Builds candidate boards backwards from an empty board,
 // then proves them forwards with an exhaustive solver.
 // g++ -O2 -std=c++20 -o /tmp/levelgen tools/levelgen.cpp && /tmp/levelgen <chapter> <seed> <seconds>
 #include <bits/stdc++.h>

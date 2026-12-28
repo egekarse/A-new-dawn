@@ -5,10 +5,10 @@ import { feel } from '../feel';
 import { PAD } from './Blob';
 import { clock, glide, stage, TW } from './intro';
 import { Closing, Joining, spot, useRide, type Cut, type Goal, type Join } from './Joining';
-import { WORDS, type Part } from './Logo';
+import { WORD, type Part } from './Logo';
 import { edgeOf, mix, useTheme } from './theme';
 
-const { wide: WIDE, parts: PARTS } = WORDS.en;
+const { wide: WIDE, parts: PARTS } = WORD;
 const [T, W, I, N, Z, L, E] = PARTS as [Part, Part, Part, Part, Part, Part, Part];
 const HALF_TURN = 'matrix(-1 0 0 -1 3 3)';
 const MIRROR = 'matrix(1 0 0 -1 0 3)';

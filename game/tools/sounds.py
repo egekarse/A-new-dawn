@@ -309,8 +309,7 @@ def opening(first, letters):
     return whole
 
 
-# TWINZLE, and the four pieces of the menu, each in its place 167 ms after it began to move. The N comes down as the Z. TIPATIP moves to the same beat: TIP, its
-# twin with the N and the Z, and the A with the E.
+# TWINZLE, and the four pieces of the menu, each in its place 167 ms after it began to move. The N comes down as the Z.
 LETTERS = [(TW['w'], 988, 0.15, -0.35), (TW['i'], 1319, 0.18, -0.05), (TW['n'], 1109, 0.24, 0.25), (TW['z'], 740, 0.27, 0.3), (TW['l'], 1175, 0.18, 0.5), (TW['e'], 880, 0.25, 0.6)]
 MENU = [(TW['lead'] + AT['menu'] + 0.07 * k + 0.167, *w) for k, w in enumerate(((1319, 0.09, -0.3), (1109, 0.11, 0.3), (1319, 0.13, -0.2), (988, 0.2, 0.1)))]
 y = opening((740, 0.34, 0), LETTERS + MENU)
