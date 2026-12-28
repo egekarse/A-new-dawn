@@ -37,8 +37,8 @@ jobs:
         run: |
           id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tipatip-apk&per_page=20" --jq "[.artifacts[]|select(.workflow_run.head_branch==\"$GITHUB_REF_NAME\" and .expired==false)][0].id")
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > apk.zip && unzip apk.zip
-          # The real versions 3 to 6, to update them to this one. Once GitHub has dropped them, only their saves are tried.
-          for old in 3:17911854372 4:17917379287 5:17930617065 6:17982578404; do
+          # The real versions 3 to 7, to update them to this one. Once GitHub has dropped them, only their saves are tried.
+          for old in 3:17911854372 4:17917379287 5:17930617065 6:17982578404 7:17995457519; do
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${old#*:}/zip" > old.zip && unzip -p old.zip tipatip.apk > "old-${old%:*}.apk" || rm -f "old-${old%:*}.apk"
           done
           ls -l

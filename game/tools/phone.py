@@ -742,6 +742,67 @@ def pack():
     time.sleep(1)
 
 
+def welcome():
+    """The starter pack: its contents fly into the counters, and after that it is gone from the shop."""
+    save = day_save(sh('date +%F').strip(), 3)
+    save['wallet']['giftDay'] = sh('date +%F').strip()
+    stored(save)
+    start()
+    tap(find('^Shop$', wait=15))
+    time.sleep(1.5)
+    tap(scroll_to(r'^Welcome Pack\. '))
+    time.sleep(3)
+    shot('welcome')
+    tap(find(r'^Get it · '))
+    tap(find(r'^Pay \(test\)$'))
+    for i in range(6):
+        shot(f'welcome-{i}')
+    find('^Purchase complete')
+    shot('welcome-bought')
+    holds(stored(), lives=10, hints=8)
+    tap(find('^Continue$'))
+    time.sleep(1)
+
+
+def language():
+    """The language key, on an English phone in Türkiye. Each choice counts at once and after a restart."""
+    sh('setprop persist.sys.timezone Europe/Istanbul')
+    time.sleep(1)
+    save = day_save(sh('date +%F').strip(), 3)
+    save['wallet']['giftDay'] = sh('date +%F').strip()
+    stored(save)
+    start()
+    tap(find('^Settings$', wait=15))
+    time.sleep(1.5)
+    for key, choice, name, then in (('Language', 'English', 'en', 'Language'), ('Language', 'Türkçe', 'tr', 'Dil'), ('Dil', 'Cihaz dili', 'system', 'Language')):
+        tap(scroll_to(f'^{key}$'))
+        time.sleep(1.2)
+        shot(f'language-before-{name}')
+        tap(find(f'^{choice}$'))
+        time.sleep(1.5)
+        scroll_to(f'^{then}$')
+        shot(f'language-{name}')
+        if stored()['settings']['lang'] != name:
+            raise RuntimeError(f'the language is not {name}')
+        if name == 'tr':
+            sh(f'am force-stop {PKG}')
+            start(6)
+            shot('home-tr')
+            tap(find('^Ayarlar$', wait=15))
+            time.sleep(1.5)
+    sh('setprop persist.sys.timezone GMT')
+
+
+def icon():
+    """The icon among the other apps, for the pictures only."""
+    sh('input keyevent HOME')
+    time.sleep(4)
+    sh('input swipe 540 1900 540 500 250')
+    time.sleep(4)
+    shot('icon')
+    sh('input keyevent HOME')
+
+
 def old(version):
     """Someone who played an older version gets this one. Where its APK is at hand the older app itself runs first."""
     save, apk = old_save(version), os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), f'old-{version}.apk')
@@ -762,7 +823,8 @@ def old(version):
         stored(save)
     start(6)
     # Nobody was told about their data before version 7.
-    tap(find('^Continue$', wait=15))
+    if version < 7:
+        tap(find('^Continue$', wait=15))
     # The first reward comes right after it, because more than three levels are solved.
     find('^Day 1, ', wait=15)
     shot(f'old-{version}')
@@ -822,7 +884,10 @@ check('a reward, doubled by an ad', doubled)
 check('the big chest of day 7', big_chest)
 check('the two chests of the daily puzzle', puzzle_chests)
 check('the window of a pack and a purchase', pack)
-for v in (3, 4, 5, 6):
+check('the welcome pack', welcome)
+check('the language key', language)
+check('the icon', icon)
+for v in (3, 4, 5, 6, 7):
     check(f'a save of version {v}', lambda v=v: old(v))
 check('a reminder of the reward', reward_reminder)
 
