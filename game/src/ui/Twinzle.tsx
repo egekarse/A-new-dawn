@@ -79,9 +79,9 @@ function Tipping({ i, b, goal }: { i: number; b: number; goal: Goal | null }) {
  * the T. The halves of W, I and N meet next to it, and it says TWIN. Then the N gets a twin of its own, which tips over its
  * corner and is the Z. L and E close, and the name goes up to its place while the menu comes.
  */
-export function Twinzle({ onDrawn, onDone }: { onDrawn: () => void; onDone: () => void }) {
+export function Twinzle({ go, onDrawn, onDone }: { go: boolean; onDrawn: () => void; onDone: () => void }) {
   return (
-    <Joining join={JOIN} beats={BEATS} onDrawn={onDrawn} onDone={onDone}>
+    <Joining join={JOIN} beats={BEATS} go={go} onDrawn={onDrawn} onDone={onDone}>
       {(b, goal) => (
         <>
           <Closing join={JOIN} i={3} p={N} cut={CUTS.n} at={TW.n} b={b} goal={goal} />

@@ -54,7 +54,7 @@ hole = nd.binary_dilation(both, iterations=5)
 bare = cv2.inpaint(a.astype(np.uint8), hole.astype(np.uint8), 5, cv2.INPAINT_TELEA).astype(np.float32)
 d = bare - sky
 alpha = np.maximum(np.where(d > 0, d / np.maximum(255 - sky, 1), -d / np.maximum(sky, 1)).max(2), 0)
-alpha = np.clip((alpha - 0.05) / 0.95, 0, 1)
+alpha = np.clip((alpha - 0.07) / 0.93, 0, 1)
 rgb = np.clip(sky + d / np.maximum(alpha, 0.02)[..., None], 0, 255)
 # Solid pieces stay solid.
 alpha = np.clip(alpha * 1.05, 0, 1)
@@ -106,11 +106,13 @@ fly = middle(burst, NEAR)
 fly.resize((768, 768), Image.LANCZOS).save(art / 'burst.png', optimize=True)
 under = middle(shade)
 under.resize((512, 512), Image.LANCZOS).save(art / 'shade.png', optimize=True)
-out = under
+# On the sky itself: Expo makes smaller copies of this one, and that turns light that can be seen through dark.
+out = Image.new('RGBA', under.size, '#8BCDEF')
+out.alpha_composite(under)
 for layer in (fly, middle(right), middle(left)):
     out = Image.alpha_composite(out, layer)
-out.save(ASSETS / 'splash-icon.png', optimize=True)
-q = np.asarray(out)[..., 3]
+out.convert('RGB').save(ASSETS / 'splash-icon.png', optimize=True)
+q = np.asarray(Image.alpha_composite(fly, middle(left)))[..., 3]
 qy, qx = np.where(q > 60)
 far = np.hypot(qx - 511.5, qy - 511.5).max() / 1024 * SPAN * 32
 print('square', u, 'high', (y1 - y0) / u, 'pad', pad / u, 'sky', sky[H // 2, 20], 'farthest %.1f dp of 96' % far, 'width %.1f' % (SPAN * 32))

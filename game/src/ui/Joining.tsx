@@ -210,7 +210,7 @@ export function Closing({ join, i, p, cut, at, b, goal }: { join: Join; i: numbe
 }
 
 /** Lies over the first screen exactly where the start picture was, and runs the opening of a name. children: the letters after the first. */
-export function Joining({ join, beats, onDrawn, onDone, children }: { join: Join; /** The mark is there: the start picture may go. */ onDrawn: () => void; /** What the hand feels after the first two have met, and when. */ beats: readonly (readonly [number, () => void])[]; onDone: () => void; children: (b: number, goal: Goal | null) => ReactNode }) {
+export function Joining({ join, beats, go, onDrawn, onDone, children }: { join: Join; /** The start picture is gone. */ go: boolean; /** The mark is there: the start picture may go. */ onDrawn: () => void; /** What the hand feels after the first two have met, and when. */ beats: readonly (readonly [number, () => void])[]; onDone: () => void; children: (b: number, goal: Goal | null) => ReactNode }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
   const { wide, time } = join;
@@ -237,8 +237,8 @@ export function Joining({ join, beats, onDrawn, onDone, children }: { join: Join
       setOn(true);
       leave = run({ lead: time.lead, beats: [[time.meet, feel.drop], ...beats], end: time.end + 400, onDone });
     };
-    // Not before its pictures are there, or it would run behind the start picture.
-    const stop = !drawn ? () => {} : whenNamed((name) =>
+    // Not before its pictures are there and the start picture is gone, or it would run behind that one.
+    const stop = !drawn || !go ? () => {} : whenNamed((name) =>
       box.current?.measureInWindow((x, y, w, h) => {
         if (!w) return;
         setGoal({ x: name.x - x - w / 2, y: name.y - y - h / 2, u: name.u });
@@ -246,13 +246,13 @@ export function Joining({ join, beats, onDrawn, onDone, children }: { join: Join
       }),
     );
     // Whatever happens, the game opens.
-    const late = setTimeout(begin, 700);
+    const late = setTimeout(begin, go ? 700 : 2500);
     return () => {
       stop();
       clearTimeout(late);
       leave();
     };
-  }, [onDone, beats, time, drawn]);
+  }, [onDone, beats, time, drawn, go]);
   const paper = useAnimatedStyle(() => {
     const now = clock.value + time.lead;
     return { opacity: 1 - stage(now, time.lift + 100, 300), backgroundColor: interpolateColor(stage(now, 0, 420), [0, 1], [SKY, t.bg]) };
