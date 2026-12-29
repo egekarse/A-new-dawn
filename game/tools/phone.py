@@ -354,10 +354,10 @@ def from_launcher():
     size = [int(v) for v in re.findall(r'\d+', sh('wm size'))[-2:]]
     sh(f'input swipe {size[0] // 2} {size[1] * 4 // 5} {size[0] // 2} {size[1] // 5} 200')
     icon = find('^Twinzle$')
-    film = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '9', '/sdcard/start.mp4'])
+    film = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '16', '/sdcard/start.mp4'])
     time.sleep(1.5)
     tap(icon)
-    film.wait(timeout=30)
+    film.wait(timeout=40)
     subprocess.run(['adb', 'pull', '/sdcard/start.mp4', 'phone/start.mp4'], check=True)
 
 
