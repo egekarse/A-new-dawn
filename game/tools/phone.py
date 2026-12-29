@@ -925,9 +925,8 @@ def reward_reminder():
 
 
 def root():
-    """The connection breaks off when the shell becomes root, sometimes only seconds later. So it has to answer three times in a row."""
-    if 'root' not in adb('root'):
-        return False
+    """The connection breaks off when the shell becomes root, sometimes only seconds later and sometimes before adb has said a word. So it has to answer three times in a row."""
+    adb('root')
     good, end = 0, time.time() + 60
     while good < 3 and time.time() < end:
         time.sleep(2)
