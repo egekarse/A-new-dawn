@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { feel } from '../feel';
 import { Blob, PAD } from './Blob';
+import { Around, Glossy, GlossyArm, Loaded, Middle, NEEDED, SKY, TALL } from './Glossy';
 import { clock, glide, run, stage, whenNamed } from './intro';
 import { Drawn, type Part } from './Logo';
-import { MARK_H, MARK_L, MARK_R } from './mark';
+import { MARK_H } from './mark';
 import { THEME, useTheme } from './theme';
 
-/** As large as on the start picture: tools/icons.mjs draws it 160 wide, with 0.8 of that for four squares. */
+/** As large as on the start picture: tools/opening-art.py draws that 5.625 squares wide, and app.json shows it 180 wide. */
 export const U = 32;
-const ARM = [[0, 0], [1, 0]] as const;
 
 /** One half of a letter, and how to turn it into the other one, in the squares of the letter. other: the other one, where it is not alike. */
 export type Cut = { d: string; turn?: string; other?: string };
@@ -89,11 +89,37 @@ function Scrap({ join: { wide, time }, s, b, color }: { join: Join; s: (typeof S
 
 export const spot = (x: number, b: number) => ({ position: 'absolute' as const, left: x * b, top: 0 });
 
+/** The mark is a little lower than three squares and stands in their middle. */
+const LOW = (MARK_H - TALL) / 2;
+
 /** The start picture always has the light colours. */
 const coral = THEME.paper[1]!;
 const blue = THEME.paper[3]!;
 
-/** The mark. Its halves close up, the second hides behind the first, and there is one T. */
+/** What flies around the mark on the icon flies on, out of the picture. */
+function Away({ lead }: { lead: number }) {
+  const style = useAnimatedStyle(() => {
+    const k = stage(clock.value + lead, 0, 330);
+    return { opacity: 1 - k * k, transform: [{ scale: 1 + 0.55 * (1 - (1 - k) * (1 - k)) }] };
+  });
+  const shadow = useAnimatedStyle(() => ({ opacity: 1 - stage(clock.value + lead, 0, 170) }));
+  return (
+    <>
+      <Middle>
+        <Animated.View style={shadow}>
+          <Around name="shade" u={U} />
+        </Animated.View>
+      </Middle>
+      <Middle>
+        <Animated.View style={style}>
+          <Around name="burst" u={U} />
+        </Animated.View>
+      </Middle>
+    </>
+  );
+}
+
+/** The mark, as the icon shows it. Its halves close up, the second hides behind the first, and there is one T, which becomes a letter of the name. */
 function First({ join, b, goal }: { join: Join; b: number; goal: Goal | null }) {
   const t = useTheme();
   const { time, first: T } = join;
@@ -108,7 +134,13 @@ function First({ join, b, goal }: { join: Join; b: number; goal: Goal | null }) 
   const right = useAnimatedStyle(() => ({ transform: [{ translateX: apart(clock.value + time.lead) * U }] }));
   const arm = useAnimatedStyle(() => ({ transform: [{ translateX: U * stage(clock.value + time.lead, time.meet - 10, 80) }] }));
   const halves = useAnimatedStyle(() => ({ opacity: clock.value + time.lead < time.meet + 70 ? 1 : 0 }));
-  const whole = useAnimatedStyle(() => ({ opacity: clock.value + time.lead < time.meet + 70 ? 0 : 1 }));
+  // Seen from above first and then flat like the other letters, which is a little higher.
+  const whole = useAnimatedStyle(() => {
+    const now = clock.value + time.lead;
+    const k = stage(now, time.meet + 70, 170);
+    return { opacity: now < time.meet + 70 || k >= 1 ? 0 : 1, transform: [{ translateY: (0.045 - LOW) * k * U }, { scaleX: 1 - 0.03 * k }, { scaleY: 1 + (2.965 / TALL - 1) * k }] };
+  });
+  const flat = useAnimatedStyle(() => ({ opacity: stage(clock.value + time.lead, time.meet + 70, 150) }));
   const soft = useAnimatedStyle(() => {
     const hit = shake(stage(clock.value + time.lead, time.meet, 380));
     return { transform: [{ scaleX: 1 - 0.16 * hit }, { scaleY: 1 + 0.12 * hit }] };
@@ -117,19 +149,20 @@ function First({ join, b, goal }: { join: Join; b: number; goal: Goal | null }) 
     <Animated.View style={[{ position: 'absolute', left: 1.5 * b - 1.5 * U, top: 1.5 * b - 1.5 * U, width: 3 * U, height: MARK_H * U }, ride]}>
       <Animated.View style={[{ flex: 1 }, soft]}>
         <Animated.View style={[StyleSheet.absoluteFill, halves]}>
-          <Animated.View style={[{ position: 'absolute', left: (1 - PAD) * U, top: -PAD * U }, right]}>
-            <Blob cells={MARK_R} u={U} color={blue} />
+          <Animated.View style={[StyleSheet.absoluteFill, right]}>
+            <Glossy name="right" u={U} x={1} y={LOW} />
           </Animated.View>
           <Animated.View style={[StyleSheet.absoluteFill, left]}>
-            <Animated.View style={[{ position: 'absolute', left: -PAD * U, top: -PAD * U }, arm]}>
-              <Blob cells={ARM} u={U} color={coral} />
+            <Animated.View style={[{ position: 'absolute', left: -U, top: LOW * U, width: 3 * U, height: TALL * U }, arm]}>
+              <GlossyArm u={U} />
             </Animated.View>
-            <View style={{ position: 'absolute', left: -PAD * U, top: -PAD * U }}>
-              <Blob cells={MARK_L} u={U} color={coral} />
-            </View>
+            <Glossy name="left" u={U} y={LOW} />
           </Animated.View>
         </Animated.View>
-        <Animated.View style={[{ position: 'absolute', left: -PAD * U, top: -PAD * U }, whole]}>
+        <Animated.View style={[{ position: 'absolute', left: 0, top: LOW * U, width: 3 * U, height: TALL * U, transformOrigin: 'top' }, whole]}>
+          <Glossy name="whole" u={U} />
+        </Animated.View>
+        <Animated.View style={[{ position: 'absolute', left: -PAD * U, top: -PAD * U }, flat]}>
           <Blob cells={T.look as (readonly [number, number])[]} u={U} color={t.paper[1]!} />
         </Animated.View>
       </Animated.View>
@@ -177,13 +210,22 @@ export function Closing({ join, i, p, cut, at, b, goal }: { join: Join; i: numbe
 }
 
 /** Lies over the first screen exactly where the start picture was, and runs the opening of a name. children: the letters after the first. */
-export function Joining({ join, beats, onDone, children }: { join: Join; /** What the hand feels after the first two have met, and when. */ beats: readonly (readonly [number, () => void])[]; onDone: () => void; children: (b: number, goal: Goal | null) => ReactNode }) {
+export function Joining({ join, beats, onDrawn, onDone, children }: { join: Join; /** The mark is there: the start picture may go. */ onDrawn: () => void; /** What the hand feels after the first two have met, and when. */ beats: readonly (readonly [number, () => void])[]; onDone: () => void; children: (b: number, goal: Goal | null) => ReactNode }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
   const { wide, time } = join;
   const box = useRef<ComponentRef<typeof View>>(null);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [on, setOn] = useState(false);
+  const [drawn, setDrawn] = useState(false);
+  const there = useRef(new Set<string>());
+  const loaded = useCallback((name: string) => {
+    there.current.add(name);
+    if (NEEDED.every((n) => there.current.has(n))) setDrawn(true);
+  }, []);
+  useEffect(() => {
+    if (drawn) onDrawn();
+  }, [drawn, onDrawn]);
   // On phones the row is as large as the name, so it only has to go up. On anything larger it is as large as the mark.
   const b = Math.max(goal?.u ?? 0, Math.min(U, (width - 40) / wide));
   useEffect(() => {
@@ -195,7 +237,8 @@ export function Joining({ join, beats, onDone, children }: { join: Join; /** Wha
       setOn(true);
       leave = run({ lead: time.lead, beats: [[time.meet, feel.drop], ...beats], end: time.end + 400, onDone });
     };
-    const stop = whenNamed((name) =>
+    // Not before its pictures are there, or it would run behind the start picture.
+    const stop = !drawn ? () => {} : whenNamed((name) =>
       box.current?.measureInWindow((x, y, w, h) => {
         if (!w) return;
         setGoal({ x: name.x - x - w / 2, y: name.y - y - h / 2, u: name.u });
@@ -209,22 +252,28 @@ export function Joining({ join, beats, onDone, children }: { join: Join; /** Wha
       clearTimeout(late);
       leave();
     };
-  }, [onDone, beats, time]);
-  const paper = useAnimatedStyle(() => ({ opacity: 1 - stage(clock.value + time.lead, time.lift + 100, 300) }));
+  }, [onDone, beats, time, drawn]);
+  const paper = useAnimatedStyle(() => {
+    const now = clock.value + time.lead;
+    return { opacity: 1 - stage(now, time.lift + 100, 300), backgroundColor: interpolateColor(stage(now, 0, 420), [0, 1], [SKY, t.bg]) };
+  });
   return (
-    <View ref={box} collapsable={false} style={[StyleSheet.absoluteFill, { zIndex: 90, alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.bg }, paper]} />
-      <View style={{ width: wide * b, height: 3 * b }}>
-        {on && (
-          <>
-            {SCRAPS.map((s, i) => (
-              <Scrap key={i} join={join} s={s} b={b} color={i % 2 ? coral : blue} />
-            ))}
-            {children(b, goal)}
-          </>
-        )}
-        <First join={join} b={b} goal={goal} />
+    <Loaded.Provider value={loaded}>
+      <View ref={box} collapsable={false} style={[StyleSheet.absoluteFill, { zIndex: 90, alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Animated.View style={[StyleSheet.absoluteFill, paper]} />
+        <Away lead={time.lead} />
+        <View style={{ width: wide * b, height: 3 * b }}>
+          {on && (
+            <>
+              {SCRAPS.map((s, i) => (
+                <Scrap key={i} join={join} s={s} b={b} color={i % 2 ? coral : blue} />
+              ))}
+              {children(b, goal)}
+            </>
+          )}
+          <First join={join} b={b} goal={goal} />
+        </View>
       </View>
-    </View>
+    </Loaded.Provider>
   );
 }

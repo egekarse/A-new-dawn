@@ -346,6 +346,21 @@ check('the phone asks about reminders, once back at home', back_home)
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
 
 
+def from_launcher():
+    """A tap on the icon in the launcher, filmed: the icon grows into the start picture, and that into the opening. The pictures of it go into the log."""
+    sh(f'am force-stop {PKG}')
+    sh('input keyevent HOME')
+    time.sleep(1.5)
+    size = [int(v) for v in re.findall(r'\d+', sh('wm size'))[-2:]]
+    sh(f'input swipe {size[0] // 2} {size[1] * 4 // 5} {size[0] // 2} {size[1] // 5} 200')
+    icon = find('^Twinzle$')
+    film = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '9', '/sdcard/start.mp4'])
+    time.sleep(1.5)
+    tap(icon)
+    film.wait(timeout=30)
+    subprocess.run(['adb', 'pull', '/sdcard/start.mp4', 'phone/start.mp4'], check=True)
+
+
 def greets():
     """The music begins with the opening and goes on in the menu: with nobody touching the phone it is heard, and does not stop again."""
     sh(f'am force-stop {PKG}')
@@ -429,6 +444,7 @@ def on_silent():
     find(r'^Endless\.')
 
 
+check('from the launcher into the opening', from_launcher)
 check('the opening with its music', greets)
 check('music', music)
 check('sound while the phone is on vibrate or silent', on_silent)

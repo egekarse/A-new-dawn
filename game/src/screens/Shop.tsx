@@ -119,7 +119,7 @@ function Extra({ art, text }: { art: ArtName; text: string }) {
   );
 }
 
-/** One thing alone. `long` takes the whole row and has room for its note. */
+/** One thing alone. `long` takes the whole row, with its price at the end. What it holds stands in its window. */
 function Single({ long, ...props }: CardProps & { long?: boolean }) {
   const { p, price, owned } = props;
   const s = useStrings();
@@ -128,7 +128,6 @@ function Single({ long, ...props }: CardProps & { long?: boolean }) {
   const { width, fontScale } = useWindowDimensions();
   const room = width / Math.min(1.25, fontScale);
   const small = room < 300;
-  // On a narrow screen the note gets the whole width, and the price stands under it.
   const under = !long || room < 355;
   const cost = owned ? (
     <Icon name="check" size={20} color={t.ink} />
@@ -146,7 +145,6 @@ function Single({ long, ...props }: CardProps & { long?: boolean }) {
             <Txt kind="button" numberOfLines={1} style={{ fontSize: 15.5, lineHeight: 21 }}>
               {s.packs[p.id]}
             </Txt>
-            {long && <Txt kind="small">{s.packNotes[p.id]}</Txt>}
             {under && cost}
           </View>
           {!under && cost}
@@ -219,13 +217,26 @@ export function ShopScreen({ back, go }: { back?: Route; go: Go }) {
             </>
           )}
         </View>
-        <Txt center accessibilityLiveRegion="polite" style={{ minHeight: 28, marginTop: 12 }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => {
+            answer();
+            billing.restore().then(setRestored);
+          }}
+          style={({ pressed }) => ({ alignSelf: 'center', minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, marginTop: 14, opacity: pressed ? 0.6 : 1 })}
+        >
+          <Txt center style={{ textDecorationLine: 'underline' }}>
+            {s.restore}
+          </Txt>
+        </Pressable>
+        <Txt kind="small" center accessibilityLiveRegion="polite" style={{ minHeight: 22 }}>
           {said ?? ''}
         </Txt>
-        <Btn label={s.restore} quiet onPress={() => billing.restore().then(setRestored)} />
-        <Txt kind="small" center style={{ marginTop: 14 }}>
-          {billing.test ? s.testShop : s.shopNote}
-        </Txt>
+        {billing.test && (
+          <Txt kind="small" center style={{ marginTop: 6 }}>
+            {s.testShop}
+          </Txt>
+        )}
         {billing.test && !w.noAds && (
           <View style={{ marginTop: 14 }}>
             <Btn

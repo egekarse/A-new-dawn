@@ -100,6 +100,9 @@ export default function App() {
     started = true;
     setOpening(false);
   }, []);
+  /** The opening shows the mark by now. */
+  const [drawn, setDrawn] = useState(!opening);
+  const onDrawn = useCallback(() => setDrawn(true), []);
   // Unfolding can change how many pixels a point has. Text and drawings keep the old number, so the screen is built again.
   const { scale } = useWindowDimensions();
   const settings = useStore((d) => d.settings);
@@ -136,8 +139,17 @@ export default function App() {
     return () => app.remove();
   }, []);
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
+    if (!ready) return;
+    // The start picture stays until the opening has the same mark in the same place. Whatever happens, it goes.
+    let frame = 0;
+    const go = () => void SplashScreen.hideAsync().catch(() => {});
+    if (drawn) frame = requestAnimationFrame(() => (frame = requestAnimationFrame(go)));
+    const late = setTimeout(go, drawn ? 100 : 600);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(late);
+    };
+  }, [ready, drawn]);
   useEffect(() => {
     if (ready && settings.music) music.loud(gainOf(settings.musicLevel));
   }, [ready, settings.music, settings.musicLevel]);
@@ -195,7 +207,7 @@ export default function App() {
               {ready && <GiftNote />}
               {ready && <AdStage />}
               {ready && <PayStage />}
-              {ready && opening && <Opening onDone={opened} />}
+              {ready && opening && <Opening onDrawn={onDrawn} onDone={opened} />}
               {ready &&
                 [show.before, show].map((q) => q && <Screen key={`${scale} ${q.id}`} route={q.route} way={show.way} leaving={q.id !== show.id} first={q.id === 0} go={go} calm={calm} />)}
             </View>

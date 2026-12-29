@@ -1,5 +1,5 @@
 // Draws the flat marks from the same outline code the game uses. Usage: node tools/icons.mjs
-// The app icon itself is a picture from Ege (28 Dec 2026): tools/app-icon.webp holds it, tools/app-icon.py makes icon, store-icon-512, favicon and android-icon-foreground from it.
+// The app icon itself is a picture from Ege (28 Dec 2026): tools/app-icon.webp holds it, tools/app-icon.py makes icon, store-icon-512, favicon and android-icon-foreground from it, and tools/opening-art.py the start picture and the parts of the opening.
 import { Resvg } from '@resvg/resvg-js';
 import { writeFileSync } from 'node:fs';
 import { outline } from '../src/ui/outline.ts';
@@ -24,4 +24,3 @@ const save = (name, o) => writeFileSync(new URL(`../assets/${name}.png`, import.
 save('android-icon-monochrome', { size: 1024, share: 0.43, mono: '#FFFFFF' });
 // Android shows only the outline of this one, in the status bar.
 save('notification-icon', { size: 96, share: 0.92, mono: '#FFFFFF' });
-save('splash-icon', { size: 512, share: 0.8 });
