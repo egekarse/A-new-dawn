@@ -14,7 +14,7 @@ import type { Reminders } from './types';
 // While the game is open nothing has to call the player back to it.
 Notifications.setNotificationHandler({ handleNotification: async () => ({ shouldShowBanner: false, shouldShowList: false, shouldPlaySound: false, shouldSetBadge: false }) });
 
-function planNow(): Note[] {
+function planNow(sent: readonly number[]): Note[] {
   const d = getData();
   const now = Date.now();
   const w = grown(d.wallet, now);
@@ -33,6 +33,7 @@ function planNow(): Note[] {
     best: d.best,
     missing: FAMILIES.flat().filter((k) => !d.album[k]).length,
     offerEnd: left ? now + left : null,
+    sent,
   });
 }
 
@@ -50,6 +51,18 @@ async function said(): Promise<Said> {
   }
 }
 
+/** The times of the last plan. Those that have passed by the next one have come, and count for their day. */
+const TIMES = 'tipatip/reminded';
+
+async function times(): Promise<number[]> {
+  try {
+    const all: unknown = JSON.parse((await AsyncStorage.getItem(TIMES)) ?? '[]');
+    return Array.isArray(all) ? all.filter((q): q is number => typeof q === 'number') : [];
+  } catch {
+    return [];
+  }
+}
+
 async function send(n: Note & { text?: number }) {
   const { s, lang } = stringsNow();
   const end = new Date(Date.now() + offerLeft(getData().wallet, Date.now()));
@@ -64,12 +77,16 @@ async function send(n: Note & { text?: number }) {
 async function write() {
   if (Date.now() < sampleTill) return;
   await Notifications.cancelAllScheduledNotificationsAsync();
+  const now = Date.now();
+  const sent = (await times()).filter((q) => q <= now && q > now - 2 * 86_400_000);
+  await AsyncStorage.setItem(TIMES, JSON.stringify(sent));
   const { remind: on, offers } = getData().settings;
   if ((!on && !offers) || !(await Notifications.getPermissionsAsync()).granted) return;
   const { s } = stringsNow();
   await Notifications.setNotificationChannelAsync('play', { name: s.remind, importance: Notifications.AndroidImportance.DEFAULT });
   await Notifications.setNotificationChannelAsync('offer', { name: s.remindOffers, importance: Notifications.AndroidImportance.DEFAULT });
-  const next = say(planNow(), await said(), getData().results.length > 0, Date.now());
+  const next = say(planNow(sent), await said(), getData().results.length > 0, now);
+  await AsyncStorage.setItem(TIMES, JSON.stringify([...sent, ...next.notes.map((n) => n.at)]));
   await AsyncStorage.setItem(SAID, JSON.stringify(next.said));
   for (const n of next.notes) await send(n);
 }

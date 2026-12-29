@@ -3,7 +3,7 @@ import { DAYS, mayAsk, plan, type State } from './plan';
 
 const H = 3_600_000;
 const day = (h: number, m = 0) => new Date(2027, 0, 15, h, m).getTime();
-const S: State = { now: day(8), remind: true, offers: true, streak: 0, playedToday: false, reward: null, fullAt: null, level: 20, best: 300, missing: 12, offerEnd: null };
+const S: State = { now: day(8), remind: true, offers: true, streak: 0, playedToday: false, reward: null, fullAt: null, level: 20, best: 300, missing: 12, offerEnd: null, sent: [] };
 /** Always the same luck. */
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
@@ -25,6 +25,41 @@ it('sends two a day at most, at other times each day and never at night', () => 
     }
   expect(plan(S, dice(5)).length).toBeLessThanOrEqual(DAYS * 2);
   expect(new Set(plan(S, dice(5)).map((n) => new Date(n.at).getMinutes())).size).toBeGreaterThan(8);
+});
+it('still comes in the evening to someone who plays every day', () => {
+  // Opened at nine, at half past four and at six: what was planned before is gone each time.
+  for (const h of [9, 16.5, 18]) {
+    const today = plan({ ...S, now: day(Math.floor(h), (h % 1) * 60) }, dice(7)).filter((n) => new Date(n.at).getDate() === 15);
+    expect(today.length).toBe(h === 9 ? 2 : 1);
+    expect(today[0]!.at).toBeGreaterThanOrEqual(day(Math.floor(h), (h % 1) * 60) + 2 * H);
+  }
+  expect(plan({ ...S, now: day(21) }, dice(7)).some((n) => new Date(n.at).getDate() === 15)).toBe(false);
+});
+it('never has two close to each other, nor more than two of its own a day, however often it is planned anew', () => {
+  for (let seed = 1; seed < 80; seed++) {
+    const luck = dice(seed * 77);
+    const offerEnd = day(0) + (24 + luck() * 40) * H;
+    let came: number[] = [];
+    let waiting: number[] = [];
+    let offers = 0;
+    for (let now = day(0, 5); now < day(0) + 72 * H; now += (0.3 + luck() * 6) * H) {
+      came = [...came, ...waiting.filter((q) => q <= now)];
+      const list = plan({ ...S, now, sent: came, offerEnd: now < offerEnd && now > offerEnd - 24 * H ? offerEnd : null }, luck);
+      offers = Math.max(offers, list.filter((n) => n.key === 'offer').length);
+      waiting = list.map((n) => n.at);
+      const all = [...came, ...waiting];
+      all.forEach((q, i) => i && expect(q - all[i - 1]!).toBeGreaterThanOrEqual(3 * H - 60_000));
+      for (const d of [15, 16, 17]) expect(all.filter((q) => new Date(q).getDate() === d).length).toBeLessThanOrEqual(3);
+    }
+    expect(offers).toBeLessThanOrEqual(1);
+  }
+});
+it('gives the evening to the offer when both would come together', () => {
+  // As on 29 December: the offer ends at 23:12.
+  const list = plan({ ...S, now: day(9), fullAt: day(10), offerEnd: day(23, 12) }, dice(3)).filter((n) => new Date(n.at).getDate() === 15);
+  const [offer] = list.filter((n) => n.key === 'offer');
+  expect(offer!.at).toBe(day(20, 12));
+  for (const n of list) if (n !== offer) expect(Math.abs(n.at - offer!.at)).toBeGreaterThanOrEqual(3 * H);
 });
 it('talks about days in a row only on the day they are at stake', () => {
   const on = (playedToday: boolean) => plan({ ...S, streak: 4, playedToday }, dice(3)).filter((n) => n.key === 'streak').map((n) => new Date(n.at).getDate());

@@ -945,7 +945,7 @@ check('the window of a pack and a purchase', pack)
 check('the welcome pack', welcome)
 check('the language key', language)
 check('the icon', icon)
-for v in (3, 4, 5, 6, 7):
+for v in (3, 4, 5, 6, 7, 8):
     check(f'a save of version {v}', lambda v=v: old(v))
 check('a reminder of the reward', reward_reminder)
 
