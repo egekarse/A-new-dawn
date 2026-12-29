@@ -21,7 +21,7 @@
     },
     "android": {
       "package": "com.aegeanworks.tipatip",
-      "versionCode": 8,
+      "versionCode": 9,
       "adaptiveIcon": {
         "backgroundColor": "#8BCDEF",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -48,8 +48,8 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 160,
-          "backgroundColor": "#9CC8DB"
+          "imageWidth": 180,
+          "backgroundColor": "#8BCDEF"
         }
       ],
       [

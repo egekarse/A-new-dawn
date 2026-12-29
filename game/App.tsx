@@ -35,6 +35,10 @@ import { leaveGame } from './src/useGame';
 import { ThemeContext, THEME } from './src/ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+// The first screen shows the same picture, so there is nothing to fade.
+SplashScreen.setOptions({ duration: 0, fade: false });
+/** How long the phone needs to take the start picture away once it is told to. The opening waits for it, or its first moves would run unseen. */
+const LIFT = Platform.select({ android: 220, ios: 60, default: 0 });
 
 /** Where the last touch went down. New screens grow from there. */
 const touch = { x: 0, y: 0 };
@@ -100,6 +104,11 @@ export default function App() {
     started = true;
     setOpening(false);
   }, []);
+  /** The opening shows the mark by now. */
+  const [drawn, setDrawn] = useState(!opening);
+  const onDrawn = useCallback(() => setDrawn(true), []);
+  /** The start picture is gone, and the opening may move. */
+  const [bare, setBare] = useState(false);
   // Unfolding can change how many pixels a point has. Text and drawings keep the old number, so the screen is built again.
   const { scale } = useWindowDimensions();
   const settings = useStore((d) => d.settings);
@@ -136,8 +145,23 @@ export default function App() {
     return () => app.remove();
   }, []);
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
-  }, [ready]);
+    if (!ready) return;
+    // The start picture stays until the opening has the same mark in the same place. Whatever happens, it goes.
+    let frame = 0;
+    let lifted: ReturnType<typeof setTimeout>;
+    const go = () => {
+      clearTimeout(late);
+      SplashScreen.hideAsync().catch(() => {});
+      lifted = setTimeout(() => setBare(true), LIFT);
+    };
+    if (drawn) frame = requestAnimationFrame(() => (frame = requestAnimationFrame(go)));
+    const late = setTimeout(go, drawn ? 100 : 600);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(late);
+      clearTimeout(lifted);
+    };
+  }, [ready, drawn]);
   useEffect(() => {
     if (ready && settings.music) music.loud(gainOf(settings.musicLevel));
   }, [ready, settings.music, settings.musicLevel]);
@@ -195,7 +219,7 @@ export default function App() {
               {ready && <GiftNote />}
               {ready && <AdStage />}
               {ready && <PayStage />}
-              {ready && opening && <Opening onDone={opened} />}
+              {ready && opening && <Opening go={bare} onDrawn={onDrawn} onDone={opened} />}
               {ready &&
                 [show.before, show].map((q) => q && <Screen key={`${scale} ${q.id}`} route={q.route} way={show.way} leaving={q.id !== show.id} first={q.id === 0} go={go} calm={calm} />)}
             </View>

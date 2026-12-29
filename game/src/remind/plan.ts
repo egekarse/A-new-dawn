@@ -26,9 +26,15 @@ export type State = {
   missing: number;
   /** When the Ultimate pack goes off sale. null: it is not on sale. */
   offerEnd: number | null;
+  /** When reminders of the last days have come. The plan is made anew each time, so it has to be told. */
+  sent: readonly number[];
 };
 
 const HOUR = 3_600_000;
+/** Nothing comes sooner than this after the game was last open. */
+const REST = 2 * HOUR;
+/** Two reminders are at least this far apart. A phone that sleeps delivers late, and close ones would then come together. */
+const APART = 3 * HOUR;
 /** Someone who stays away longer than this has said no in their own way. */
 export const DAYS = 14;
 /** One in the first span and one in the second, at a time drawn anew for every day. Local hours, never at night. */
@@ -50,8 +56,35 @@ const at = (now: number, day: number, hour: number) => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + day, Math.floor(hour), Math.round((hour % 1) * 60)).getTime();
 };
 
+/** Once for each offer: about three hours before the end, or the evening before when that would be at night. */
+function offerAt(s: State): number | null {
+  if (!s.offers || s.offerEnd === null) return null;
+  let when = s.offerEnd - 3 * HOUR;
+  const d = new Date(when);
+  const hour = d.getHours() + d.getMinutes() / 60;
+  if (hour < 10) when = at(when, -1, 20);
+  else if (hour > 21.5) when = at(when, 0, 21);
+  return when > s.now + REST && s.sent.every((q) => when - q >= APART) ? when : null;
+}
+
+/** A free time in a span of a day. null: it has had its reminder, the player was just here, or the offer is too close and takes its place. */
+function timeIn(s: State, day: number, [from, to]: readonly [number, number], offer: number | null, rand: () => number): number | null {
+  const open = at(s.now, day, from);
+  const end = at(s.now, day, to);
+  if (s.sent.some((q) => q >= open && q <= end)) return null;
+  let a = Math.max(open, s.now + REST, ...s.sent.map((q) => q + APART));
+  let b = end;
+  if (offer !== null && offer - APART < b && offer + APART > a) {
+    // Before the offer or after it, wherever there is more room.
+    if (offer - APART - a >= b - offer - APART) b = offer - APART;
+    else a = offer + APART;
+  }
+  return b < a ? null : a + rand() * (b - a);
+}
+
 export function plan(s: State, rand: () => number = Math.random): Note[] {
   const out: Note[] = [];
+  const offer = offerAt(s);
   if (s.remind) {
     const pool: Omit<Note, 'at'>[] = [
       { key: 'coffee', to: 'home' },
@@ -81,12 +114,10 @@ export function plan(s: State, rand: () => number = Math.random): Note[] {
     let livesTold = s.fullAt === null;
     for (let day = 0; day < DAYS; day++) {
       let reward = rewardOn(s.reward, day);
-      SPANS.forEach(([from, to], span) => {
-        // Today only what has not begun yet and is not right after playing. That also keeps it at two a day.
-        if (!day && s.now > at(s.now, 0, from) - 2 * HOUR) return;
-        const when = at(s.now, day, from + rand() * (to - from));
+      const times = SPANS.map((span) => timeIn(s, day, span, offer, rand)).filter((t) => t !== null);
+      times.forEach((when, i) => {
         // The days in a row can only be saved on the first day that is still open.
-        if (span === 1 && s.streak > 1 && day === (s.playedToday ? 1 : 0)) out.push({ at: when, key: 'streak', to: 'daily', n: s.streak });
+        if (i === times.length - 1 && s.streak > 1 && day === (s.playedToday ? 1 : 0)) out.push({ at: when, key: 'streak', to: 'daily', n: s.streak });
         else if (reward) {
           out.push({ at: when, ...reward });
           last = reward.key;
@@ -98,15 +129,7 @@ export function plan(s: State, rand: () => number = Math.random): Note[] {
       });
     }
   }
-  if (s.offers && s.offerEnd !== null) {
-    // Once for each offer: about three hours before the end, or the evening before when that would be at night.
-    let when = s.offerEnd - 3 * HOUR;
-    const d = new Date(when);
-    const hour = d.getHours() + d.getMinutes() / 60;
-    if (hour < 10) when = at(when, -1, 20);
-    else if (hour > 21.5) when = at(when, 0, 21);
-    if (when > s.now + 2 * HOUR) out.push({ at: when, key: 'offer', to: 'shop' });
-  }
+  if (offer !== null) out.push({ at: offer, key: 'offer', to: 'shop' });
   return out.sort((a, b) => a.at - b.at);
 }
 

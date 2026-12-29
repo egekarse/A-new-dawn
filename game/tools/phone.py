@@ -346,6 +346,21 @@ check('the phone asks about reminders, once back at home', back_home)
 check('progress survives a restart', lambda: (sh(f'am force-stop {PKG}'), sh(f'am start -W -n {PKG}/.MainActivity'), time.sleep(2), find(r'^Levels\. 1[12] of')))
 
 
+def from_launcher():
+    """A tap on the icon in the launcher, filmed: the icon grows into the start picture, and that into the opening. The pictures of it go into the log."""
+    sh(f'am force-stop {PKG}')
+    sh('input keyevent HOME')
+    time.sleep(1.5)
+    size = [int(v) for v in re.findall(r'\d+', sh('wm size'))[-2:]]
+    sh(f'input swipe {size[0] // 2} {size[1] * 4 // 5} {size[0] // 2} {size[1] // 5} 200')
+    icon = find('^Twinzle$')
+    film = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '16', '/sdcard/start.mp4'])
+    time.sleep(1.5)
+    tap(icon)
+    film.wait(timeout=40)
+    subprocess.run(['adb', 'pull', '/sdcard/start.mp4', 'phone/start.mp4'], check=True)
+
+
 def greets():
     """The music begins with the opening and goes on in the menu: with nobody touching the phone it is heard, and does not stop again."""
     sh(f'am force-stop {PKG}')
@@ -429,6 +444,7 @@ def on_silent():
     find(r'^Endless\.')
 
 
+check('from the launcher into the opening', from_launcher)
 check('the opening with its music', greets)
 check('music', music)
 check('sound while the phone is on vibrate or silent', on_silent)
@@ -909,9 +925,8 @@ def reward_reminder():
 
 
 def root():
-    """The connection breaks off when the shell becomes root, sometimes only seconds later. So it has to answer three times in a row."""
-    if 'root' not in adb('root'):
-        return False
+    """The connection breaks off when the shell becomes root, sometimes only seconds later and sometimes before adb has said a word. So it has to answer three times in a row."""
+    adb('root')
     good, end = 0, time.time() + 60
     while good < 3 and time.time() < end:
         time.sleep(2)
@@ -930,7 +945,7 @@ check('the window of a pack and a purchase', pack)
 check('the welcome pack', welcome)
 check('the language key', language)
 check('the icon', icon)
-for v in (3, 4, 5, 6, 7):
+for v in (3, 4, 5, 6, 7, 8):
     check(f'a save of version {v}', lambda v=v: old(v))
 check('a reminder of the reward', reward_reminder)
 
