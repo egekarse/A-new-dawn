@@ -1,0 +1,86 @@
+{
+  "expo": {
+    "name": "Twinzle",
+    "locales": {
+      "en": { "ios": { "CFBundleDisplayName": "Twinzle", "NSUserTrackingUsageDescription": "Your permission helps Google show you more relevant ads and measure advertising performance. You can continue playing even if you decline." }, "android": { "app_name": "Twinzle" } },
+      "tr": { "ios": { "CFBundleDisplayName": "Twinzle", "NSUserTrackingUsageDescription": "İznin, Google'ın sana daha ilgili reklamlar göstermesine ve reklam performansını ölçmesine yardımcı olur. İzin vermesen de oynamaya devam edebilirsin." }, "android": { "app_name": "Twinzle" } }
+    },
+    "slug": "tipatip",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#9CC8DB",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.aegeanworks.tipatip",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSUserTrackingUsageDescription": "Your permission helps Google show you more relevant ads and measure advertising performance. You can continue playing even if you decline."
+      }
+    },
+    "android": {
+      "package": "com.aegeanworks.tipatip",
+      "versionCode": 9,
+      "adaptiveIcon": {
+        "backgroundColor": "#8BCDEF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Twinzle"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "backgroundColor": "#8BCDEF"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      "expo-font",
+      "expo-asset",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "en",
+              "tr"
+            ],
+            "android": [
+              "en",
+              "tr"
+            ]
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "eas": { "projectId": "095b4a1b-0c3b-43b1-8ad8-f6d621803dc5" }
+    }
+  }
+}

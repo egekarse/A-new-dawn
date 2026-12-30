@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["AdIdModule"] },
+  "android": { "modules": ["expo.modules.adid.AdIdModule"] }
+}

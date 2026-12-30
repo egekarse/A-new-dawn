@@ -1,0 +1,84 @@
+name: Game (Twinzle), what it sends over the network
+
+# Reads the traffic of a simulator build with Google's test ads. Runs when the script or the ad code changes.
+on:
+  push:
+    paths: ['game/tools/traffic*.py', 'game/modules/ad-id/**', 'game/src/shop/ads.native.ts', '.github/workflows/game-traffic.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-traffic-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  traffic:
+    if: ${{ !github.event.repository.private }}
+    # The arm64 Macs are faster but sometimes out of reach, so the slow ones try as well.
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    defaults: { run: { working-directory: game } }
+    env: { EXPO_PUBLIC_TEST_SHOP: '1' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: game/package-lock.json }
+      - run: npm ci
+      - uses: actions/cache/restore@v4
+        id: built
+        with:
+          path: game/one
+          key: tipatip-traffic-${{ runner.arch }}-${{ hashFiles('game/src/**', 'game/assets/**', 'game/modules/**', 'game/*.json', 'game/*.js', 'game/*.ts*') }}
+      - name: Build the app
+        if: steps.built.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          npx expo prebuild -p ios
+          scheme=$(basename ios/*.xcworkspace .xcworkspace)
+          xcodebuild -jobs $(( $(sysctl -n hw.ncpu) - 1 )) -workspace "ios/$scheme.xcworkspace" -scheme "$scheme" -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath ios/build ARCHS=$(uname -m) ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual COMPILER_INDEX_STORE_ENABLE=NO \
+            > build.log 2>&1 || { grep -E 'error:|BUILD FAILED' build.log | head -40; tail -40 build.log; exit 1; }
+          mkdir -p "one" && cp -R ios/build/Build/Products/Release-iphonesimulator/*.app "one/"
+      - uses: actions/cache/save@v4
+        if: steps.built.outputs.cache-hit != 'true'
+        with: { path: game/one, key: '${{ steps.built.outputs.cache-primary-key }}' }
+      - name: Build the test driver
+        run: |
+          mkdir ../driver && cd ../driver && npm pack appium-webdriveragent@17.5.1 >/dev/null && tar xzf *.tgz
+          xcodebuild build-for-testing -project package/WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath out ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO > driver.log 2>&1 || { grep -E 'error:' driver.log | head; tail -20 driver.log; exit 1; }
+      - name: Listen
+        run: |
+          python3 -m venv /tmp/m && /tmp/m/bin/pip install -q mitmproxy
+          # GitHub's own connection must stay as it is.
+          nohup /tmp/m/bin/mitmdump -q --listen-port 8888 --ignore-hosts '(github|githubusercontent|actions|azure|windows\.net|npmjs)' -s tools/traffic-log.py > mitm.log 2>&1 &
+          for _ in $(seq 30); do [ -f ~/.mitmproxy/mitmproxy-ca-cert.pem ] && break; sleep 1; done
+          udid=$(python3 - <<'PY'
+          import sys
+          sys.argv = ['', '', '', 'iPhone']
+          sys.path.insert(0, 'tools')
+          from iphone import newest
+          print(newest('iPhone')[2])
+          PY
+          )
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b >/dev/null
+          xcrun simctl keychain "$udid" add-root-cert ~/.mitmproxy/mitmproxy-ca-cert.pem
+          networksetup -listallnetworkservices
+          s=$(networksetup -listnetworkserviceorder | grep -B1 "$(route -n get default | awk '/interface/{print $2}')" | head -1 | sed 's/^([0-9]*) //')
+          echo "service: $s"
+          sudo networksetup -setproxybypassdomains "$s" localhost 127.0.0.1 '*.github.com' '*.githubusercontent.com' '*.actions.githubusercontent.com' '*.windows.net'
+          sudo networksetup -setwebproxy "$s" 127.0.0.1 8888
+          sudo networksetup -setsecurewebproxy "$s" 127.0.0.1 8888
+          scutil --proxy
+      - run: python3 tools/traffic.py one/*.app ../driver/out
+      - if: always()
+        run: |
+          for x in web secureweb; do networksetup -listallnetworkservices | tail -n +2 | while read -r s; do sudo networksetup -set${x}proxystate "$s" off; done; done
+          sort mitm.log | uniq -c | sort -rn | head -60
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'tipatip-traffic-${{ matrix.os }}', path: "game/traffic.jsonl\ngame/iphone", retention-days: 14 }
