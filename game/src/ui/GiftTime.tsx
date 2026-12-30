@@ -158,9 +158,6 @@ function Note({ spot }: { spot: Spot }) {
           <Txt kind="small" color={t.onPaper} style={{ fontVariant: ['tabular-nums'] }}>
             {fill(s.giftLeft, { t: clock(Math.max(0, extraUntil - now)) })}
           </Txt>
-          <Txt kind="small" color={t.onPaper}>
-            {s.giftFirst}
-          </Txt>
         </View>
       </Animated.View>
     </View>
